@@ -1,0 +1,78 @@
+// Words drawn inside the video, by video language. The page's own text is in the other files here.
+export const VIDEO_TEXT = {
+  vi: {
+    num: 'vi-VN',
+    subtitle: 'Nhật ký di chuyển',
+    trip: 'Chuyến',
+    places: 'ĐIỂM ĐẾN',
+    other: 'KHÁC',
+    km: 'KI-LÔ-MÉT',
+    counts: {
+      plane: 'CHUYẾN BAY',
+      train: 'CHUYẾN TÀU',
+      car: 'Ô TÔ',
+      bus: 'XE KHÁCH',
+      motorbike: 'XE MÁY',
+      ship: 'TÀU THỦY',
+      walk: 'ĐI BỘ',
+    },
+    date: (y, m, d) => `${d}/${m}/${y}`,
+  },
+  en: {
+    num: 'en-US',
+    subtitle: 'Travel log',
+    trip: 'Trip',
+    places: 'DESTINATIONS',
+    other: 'OTHER',
+    km: 'KILOMETRES',
+    counts: {
+      plane: 'FLIGHTS',
+      train: 'TRAIN RIDES',
+      car: 'CAR RIDES',
+      bus: 'BUS RIDES',
+      motorbike: 'MOTORBIKE RIDES',
+      ship: 'BOAT RIDES',
+      walk: 'WALKS',
+    },
+    date: (y, m, d) =>
+      new Date(Date.UTC(y, m - 1, d))
+        .toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' })
+        .replace('Sept', 'Sep'),
+  },
+  ja: {
+    num: 'ja-JP',
+    subtitle: '旅の記録',
+    trip: '旅',
+    places: '訪問地',
+    other: 'その他',
+    km: 'キロメートル',
+    counts: {
+      plane: '飛行機',
+      train: '列車',
+      car: '車',
+      bus: 'バス',
+      motorbike: 'バイク',
+      ship: '船',
+      walk: '徒歩',
+    },
+    date: (y, m, d) => `${y}年${m}月${d}日`,
+  },
+  zh: {
+    num: 'zh-CN',
+    subtitle: '旅行日志',
+    trip: '行程',
+    places: '目的地',
+    other: '其他',
+    km: '公里',
+    counts: {
+      plane: '航班',
+      train: '火车',
+      car: '汽车',
+      bus: '客车',
+      motorbike: '摩托车',
+      ship: '轮船',
+      walk: '步行',
+    },
+    date: (y, m, d) => `${y}年${m}月${d}日`,
+  },
+};

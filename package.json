@@ -1,0 +1,29 @@
+{
+  "name": "travel-animator",
+  "version": "1.0.1",
+  "description": "Turns a trip into a vertical map video",
+  "license": "GPL-3.0-only",
+  "private": true,
+  "repository": "github:KindaRusty/travel-animator",
+  "type": "module",
+  "scripts": {
+    "start": "node server.js --open",
+    "test": "node --test --test-force-exit --test-concurrency=1 \"tests/*.test.js\""
+  },
+  "dependencies": {
+    "@fontsource/be-vietnam-pro": "^5.3.1",
+    "@fontsource/dancing-script": "^5.3.1",
+    "@fontsource/lexend": "^5.3.1",
+    "@fontsource/lora": "^5.3.1",
+    "@fontsource/montserrat": "^5.3.1",
+    "@fontsource/nunito": "^5.3.1",
+    "@fontsource/patrick-hand": "^5.3.1",
+    "@fontsource/playfair-display": "^5.3.1",
+    "flag-icons": "^7.9.0",
+    "heic-to": "^1.6.7",
+    "puppeteer-core": "^26.3.0",
+    "three": "^0.188.0",
+    "topojson-client": "^3.1.0",
+    "world-atlas": "^2.0.2"
+  }
+}

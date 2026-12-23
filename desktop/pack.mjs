@@ -1,0 +1,34 @@
+// Collects what the Windows app needs at run time into <target>: server, page, map data and the used
+// parts of node_modules.   node desktop/pack.mjs <target folder>
+import fs from 'node:fs';
+import path from 'node:path';
+import { webModules } from '../tools/web-files.mjs';
+
+const root = path.resolve(import.meta.dirname, '..');
+const target = path.resolve(process.argv[2]);
+// Starts empty, so files removed from the project do not stay in the app. Only ever this build folder.
+if (target !== path.join(root, 'build/desktop/out/_internal/app'))
+  throw new Error('unexpected target ' + target);
+fs.rmSync(target, { recursive: true, force: true });
+const copy = (from, to = from, filter) =>
+  fs.cpSync(path.join(root, from), path.join(target, to), { recursive: true, dereference: true, filter });
+
+for (const f of ['server.js', 'render.js', 'video.js', 'audio.py', 'sfx.py', 'package.json', 'web']) copy(f);
+for (const f of ['earth16k.jpg', 'region.jpg', 'places.json']) copy(`assets/${f}`);
+webModules(root, target);
+
+// puppeteer-core and everything it depends on.
+const seen = new Set();
+const add = name => {
+  if (seen.has(name)) return;
+  seen.add(name);
+  const info = JSON.parse(fs.readFileSync(path.join(root, 'node_modules', name, 'package.json'), 'utf8'));
+  copy(`node_modules/${name}`, undefined, f => !/\.(map|d\.ts|d\.mts|d\.cts|tsbuildinfo)$/.test(f));
+  for (const dep of Object.keys(info.dependencies || {}))
+    if (fs.existsSync(path.join(root, 'node_modules', dep))) add(dep);
+};
+add('puppeteer-core');
+
+const bin = 'tools/pylib/imageio_ffmpeg/binaries';
+for (const f of fs.readdirSync(path.join(root, bin))) if (f.endsWith('.exe')) copy(`${bin}/${f}`);
+console.log('packed', target);

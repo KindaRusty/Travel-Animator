@@ -1,0 +1,136 @@
+<!doctype html>
+<!-- The studio page: home screen, editor, dialog and toast. web/app.js fills and drives it. -->
+<html lang="vi">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title></title>
+    <link
+      rel="icon"
+      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23ffe04a'/><path d='M5 23Q16 0 27 23' fill='none' stroke='%231a1a1d' stroke-width='3.5' stroke-linecap='round'/></svg>"
+    />
+    <link rel="stylesheet" href="/node_modules/@fontsource/be-vietnam-pro/400.css" />
+    <link rel="stylesheet" href="/node_modules/@fontsource/be-vietnam-pro/500.css" />
+    <link rel="stylesheet" href="/node_modules/@fontsource/be-vietnam-pro/600.css" />
+    <link rel="stylesheet" href="/node_modules/@fontsource/be-vietnam-pro/800.css" />
+    <link rel="stylesheet" href="/web/app.css" />
+    <script type="importmap">
+      { "imports": { "three": "/node_modules/three/build/three.module.js" } }
+    </script>
+    <script src="/node_modules/topojson-client/dist/topojson-client.min.js"></script>
+  </head>
+  <body>
+    <div id="home" hidden>
+      <nav>
+        <span data-i18n="app.title"></span
+        ><span class="navset"
+          ><button class="btn gear" data-i18n-label="set.title" data-i18n-title="set.title">
+            <svg
+              viewBox="0 0 24 24"
+              width="20"
+              height="20"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              aria-hidden="true"
+            >
+              <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
+              <circle cx="16" cy="7" r="3" />
+              <circle cx="8" cy="17" r="3" />
+            </svg></button
+          ><select class="uilang" data-i18n-label="ui.lang"></select
+        ></span>
+      </nav>
+      <section class="hero">
+        <div>
+          <h1 data-i18n="home.h1"></h1>
+          <p data-i18n="home.intro"></p>
+          <button class="btn main" id="new" data-i18n="home.create"></button>
+        </div>
+        <div class="table" id="table"></div>
+      </section>
+      <section class="shelf">
+        <h2 data-i18n="home.projects"></h2>
+        <div class="cards" id="cards"></div>
+      </section>
+      <div class="foot-home"><button class="reset" id="sources" data-i18n="src.title"></button></div>
+    </div>
+
+    <div id="editor" hidden>
+      <header>
+        <button class="btn" id="back" data-i18n="nav.projects"></button>
+        <input class="name" id="name" data-i18n-label="new.name" maxlength="120" />
+        <button class="btn" id="undo" data-i18n="nav.undo"></button
+        ><button class="btn" id="redo" data-i18n="nav.redo"></button>
+        <button class="note saved" id="saved" data-i18n-title="nav.history"></button><span class="sp"></span>
+        <div class="seg" id="ratio" role="group" data-i18n-label="ratio.label">
+          <button data-v="0.7" data-i18n-title="ratio.73">7:3</button
+          ><button data-v="0.6" data-i18n-title="ratio.64">6:4</button
+          ><button data-v="0.5" data-i18n-title="ratio.55">5:5</button>
+        </div>
+        <button class="btn main" id="export" data-i18n="nav.export"></button>
+        <button class="btn gear" data-i18n-label="set.title" data-i18n-title="set.title">
+          <svg
+            viewBox="0 0 24 24"
+            width="20"
+            height="20"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="2"
+            stroke-linecap="round"
+            aria-hidden="true"
+          >
+            <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
+            <circle cx="16" cy="7" r="3" />
+            <circle cx="8" cy="17" r="3" />
+          </svg></button
+        ><select class="uilang" data-i18n-label="ui.lang"></select>
+      </header>
+      <aside id="side">
+        <div id="tabs" role="tablist"></div>
+        <div id="panel" role="tabpanel"></div>
+      </aside>
+      <div
+        id="split"
+        role="separator"
+        aria-orientation="vertical"
+        data-i18n-label="split.label"
+        aria-valuemin="35"
+        aria-valuemax="80"
+        tabindex="0"
+      ></div>
+      <main id="stage">
+        <div id="phone">
+          <canvas id="out"></canvas>
+          <div id="wait" data-i18n="globe.loading"></div>
+        </div>
+        <div id="play">
+          <button class="btn" id="pp" disabled data-i18n="play.play"></button
+          ><span id="time">0:00 / 0:00</span>
+          <div class="seg" id="lang" role="group" data-i18n-label="video.text"></div>
+          <span class="note" id="hint"></span>
+        </div>
+      </main>
+      <section id="route" data-i18n-label="route.label">
+        <div id="track">
+          <div id="ruler" aria-hidden="true"></div>
+          <div id="blocks"></div>
+          <div id="head">
+            <div id="knob" role="slider" tabindex="0" data-i18n-label="route.knob" aria-valuemin="0"></div>
+          </div>
+        </div>
+      </section>
+    </div>
+    <div id="toast" role="status" hidden></div>
+    <div id="update" role="status" hidden></div>
+    <div id="upload" hidden>
+      <span role="status"></span>
+      <div class="bar"><i></i></div>
+      <button class="btn" id="stopup" data-i18n="btn.cancel"></button>
+    </div>
+    <dialog id="dlg"></dialog>
+    <input type="file" id="pickfile" hidden />
+    <script type="module" src="/web/app.js"></script>
+  </body>
+</html>

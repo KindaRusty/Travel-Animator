@@ -1,0 +1,153 @@
+// Short video: fake files rejected, exact frame counts, an MP4 export with video, picture and sound in sync.
+import test, { before, after } from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { FFMPEG } from '../render.js';
+import { startServer, tempDir } from './helpers.js';
+
+let S, tmp, id, file;
+const ff = (...a) => execFileSync(FFMPEG, ['-v', 'error', ...a], { maxBuffer: 1 << 28 });
+before(async () => {
+  S = await startServer();
+  tmp = tempDir();
+  // Dark blue background; a white flash and a beep together at second 2.
+  ff(
+    '-y',
+    '-f',
+    'lavfi',
+    '-i',
+    'color=c=0x203060:s=640x360:r=30:d=6',
+    '-f',
+    'lavfi',
+    '-i',
+    'sine=frequency=1000:sample_rate=48000:duration=6',
+    '-vf',
+    "drawbox=c=white:t=fill:enable='between(t,2,2.099)'",
+    '-af',
+    "volume=enable='not(between(t,2,2.099))':volume=0",
+    '-c:v',
+    'libx264',
+    '-pix_fmt',
+    'yuv420p',
+    '-c:a',
+    'aac',
+    '-shortest',
+    path.join(tmp, 'v.mp4'),
+  );
+  id = (
+    await S.api('/api/projects', 'POST', {
+      name: 'Video test',
+      place: { id: 'n-a', name: { vi: 'Đà Nẵng', en: 'Da Nang' }, code: 'VN', lat: 16.05, lon: 108.2 },
+    })
+  ).body.id;
+});
+after(async () => {
+  await S?.stop();
+  if (tmp) fs.rmSync(tmp, { recursive: true, force: true });
+});
+
+const upload = data => S.api(`/api/projects/${id}/upload?kind=video`, 'POST', data);
+
+test('video upload: fake files are blocked, real ones are measured', { timeout: 60000 }, async () => {
+  assert.equal((await upload(new TextEncoder().encode('only words, not a video'))).status, 400);
+  assert.equal(
+    (await upload(new TextEncoder().encode('\0\0\0\x18ftypisom but the rest is junk'))).status,
+    400,
+  );
+  assert.equal((await upload(new TextEncoder().encode('#EXTM3U\nfile:///C:/Windows/win.ini'))).status, 400);
+  assert.deepEqual(fs.readdirSync(path.join(S.dir, id, 'media')), []);
+  const r = await upload(fs.readFileSync(path.join(tmp, 'v.mp4')));
+  assert.equal(r.status, 200);
+  file = r.body.file;
+  assert.deepEqual([r.body.dur, r.body.w, r.body.h, r.body.hasAudio], [6, 640, 360, true]);
+});
+
+test(
+  'exact frame count, even near the end of the file; bad ranges rejected',
+  { timeout: 120000 },
+  async () => {
+    const get = (q, f = file) =>
+      fetch(`${S.base}/projects/${id}/frames/${f}?${q}`).then(async r => {
+        await r.arrayBuffer();
+        return r.status;
+      });
+    const dir = path.join(S.dir, id, '.cache', 'frames'),
+      count = () => fs.readdirSync(dir).map(d => fs.readdirSync(path.join(dir, d)).length);
+    // Two simultaneous requests for one range cut it only once.
+    assert.deepEqual(
+      await Promise.all([get('s=4.7&l=1.3&c=x&n=0'), get('s=4.7&l=1.3&c=x&n=38')]),
+      [200, 200],
+    );
+    assert.deepEqual(count(), [39]);
+    assert.equal(await get('s=4.7&l=1.3&c=x&n=39'), 404);
+    for (const q of ['s=5.5&l=1&c=x&n=0', 's=0&l=9&c=x&n=0', 's=0.05&l=1&c=x&n=0', 's=0&l=1&c=z&n=0'])
+      assert.equal(await get(q), 400, q);
+    assert.equal(await get('s=0&l=1&c=x&n=0', 'v-missing.mp4'), 404);
+  },
+);
+
+test('MP4 export with video: picture and sound within 1 frame', { timeout: 600000 }, async t => {
+  const p = (await S.api('/api/projects/' + id)).body;
+  p.places['n-b'] = { id: 'n-b', name: { vi: 'Huế', en: 'Hue' }, code: 'VN', lat: 16.46, lon: 107.59 };
+  p.stops = [
+    {
+      id: 's',
+      to: 'n-b',
+      by: 'car',
+      date: '',
+      stay: null,
+      media: [
+        {
+          id: 'm',
+          file,
+          kind: 'video',
+          name: 'v',
+          caption: { vi: '', en: '' },
+          crop: null,
+          blur: [],
+          thumb: false,
+          dur: 6,
+          w: 640,
+          h: 360,
+          hasAudio: true,
+          clip: { start: 1, len: 2, sound: true },
+        },
+      ],
+    },
+  ];
+  p.show.outro = false;
+  p.audio = { ...p.audio, music: 'none', sfxVol: 0 };
+  assert.equal((await S.api('/api/projects/' + id, 'PUT', p)).status, 200);
+  const job = (await S.api(`/api/projects/${id}/export`, 'POST', { langs: ['vi'], quality: 'small' })).body;
+  let j;
+  do {
+    await new Promise(r => setTimeout(r, 500));
+    j = (await S.api('/api/jobs/' + job.id)).body;
+  } while (['queued', 'running'].includes(j.status));
+  assert.equal(j.status, 'done', j.error);
+  const mp4 = path.join(S.dir, id, 'exports', j.items[0].file);
+  // Picture: the flash is where the white pixel count jumps and drops after 3 frames (the photo pop glow fades slowly).
+  const W = 270,
+    H = 480,
+    raw = ff('-i', mp4, '-vf', `scale=${W}:${H}`, '-f', 'rawvideo', '-pix_fmt', 'gray', '-');
+  const white = Array.from({ length: raw.length / (W * H) }, (_, i) => {
+    let n = 0;
+    for (let k = i * W * H; k < (i + 1) * W * H; k++) if (raw[k] > 225) n++;
+    return n;
+  });
+  const flash = white.findIndex(
+    (n, i) => i > 30 && n - white[i - 1] > 2000 && white[i + 3] - white[i - 1] < 500,
+  );
+  // Sound: the first loud enough sample.
+  const pcm = ff('-i', mp4, '-vn', '-ac', '1', '-ar', '48000', '-f', 's16le', '-');
+  let beep = 0;
+  while (beep < pcm.length / 2 && Math.abs(pcm.readInt16LE(beep * 2)) < 3000) beep++;
+  assert.ok(flash > 0 && beep < pcm.length / 2, `no flash (${flash}) or no beep`);
+  const off = beep / 48000 - flash / 30;
+  t.diagnostic(
+    `flash at ${(flash / 30).toFixed(3)} s, beep at ${(beep / 48000).toFixed(3)} s, ${(off * 1000).toFixed(1)} ms apart`,
+  );
+  assert.ok(Math.abs(off) < 1 / 30, `${off} s apart`);
+});

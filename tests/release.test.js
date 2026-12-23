@@ -1,0 +1,36 @@
+// Updates of the Windows app: the signature format, and private keys that must stay out of the repository.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import crypto from 'node:crypto';
+import fs from 'node:fs';
+import path from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { ROOT, tempDir } from './helpers.js';
+import { writeUpdate } from '../desktop/release.mjs';
+
+test('update.txt is signed and any change breaks the signature', () => {
+  const dir = tempDir(),
+    { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
+  process.env.TEST_PORT = '1'; // A key of the test, not the owner's.
+  try {
+    writeUpdate(dir, Buffer.from('installer'), '1.2.3', privateKey);
+    const text = fs.readFileSync(path.join(dir, 'update.txt')),
+      sig = Buffer.from(fs.readFileSync(path.join(dir, 'update.sig'), 'utf8').trim(), 'hex'),
+      ok = data => crypto.verify('sha256', data, { key: publicKey, dsaEncoding: 'ieee-p1363' }, sig);
+    assert.match(
+      String(text),
+      /^TravelAnimator windows\nversion=1\.2\.3\nfile=\S+\.exe\nsize=9\nsha256=[0-9a-f]{64}\n$/,
+    );
+    assert.equal(sig.length, 64);
+    assert.ok(ok(text));
+    assert.ok(!ok(Buffer.from(String(text).replace('1.2.3', '1.2.4'))));
+  } finally {
+    delete process.env.TEST_PORT;
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test('private keys are ignored by git', () => {
+  for (const f of ['desktop/key/update-key.pem', 'android/key/release.keystore', 'android/key/password.txt'])
+    assert.equal(execFileSync('git', ['check-ignore', f], { cwd: ROOT }).toString().trim(), f);
+});

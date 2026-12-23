@@ -1,0 +1,423 @@
+<!doctype html>
+<!-- Window of the installer. setup.cpp sends the facts and the progress; buttons send one word back.
+     desktop/setup_pack.py puts the fonts and setup-text.js into this file. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Travel Animator</title>
+    <style>
+      /*FONTS*/
+      :root {
+        --ink: #17181c;
+        --soft: #54565e;
+        --line: #dfe0dc;
+        --yellow: #ffe04a;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      html,
+      body {
+        height: 100%;
+        overflow: hidden;
+        user-select: none;
+      }
+      body {
+        display: grid;
+        grid-template-columns: 300px 1fr;
+        color: var(--ink);
+        background: #fff;
+        font:
+          500 15px/1.5 'Be Vietnam Pro',
+          system-ui,
+          sans-serif;
+      }
+      :lang(ja) {
+        font-family: 'Be Vietnam Pro', 'Yu Gothic UI', 'Hiragino Sans', sans-serif;
+      }
+      :lang(zh-Hans) {
+        font-family: 'Be Vietnam Pro', 'Microsoft YaHei UI', 'PingFang SC', sans-serif;
+      }
+      button,
+      select {
+        font: inherit;
+        color: inherit;
+      }
+      :focus-visible {
+        outline: 3px solid var(--ink);
+        outline-offset: 2px;
+      }
+      .bar {
+        position: fixed;
+        inset: 0 0 auto 0;
+        height: 48px;
+        app-region: drag;
+      }
+      .tools {
+        position: fixed;
+        top: 8px;
+        right: 10px;
+        display: flex;
+        gap: 4px;
+        app-region: no-drag;
+      }
+      .tools button {
+        width: 36px;
+        height: 32px;
+        border: 0;
+        border-radius: 8px;
+        background: none;
+        display: grid;
+        place-items: center;
+      }
+      .tools button:hover,
+      select:hover {
+        background: #f0f0ec;
+      }
+      select {
+        height: 32px;
+        border: 0;
+        border-radius: 8px;
+        background: none;
+        padding: 0 6px;
+        font-size: 14px;
+      }
+      .side {
+        background: var(--yellow);
+        position: relative;
+      }
+      .side svg {
+        position: absolute;
+        inset: 0;
+        width: 100%;
+        height: 100%;
+      }
+      .side p {
+        position: absolute;
+        left: 28px;
+        bottom: 24px;
+        font-size: 14px;
+      }
+      main {
+        padding: 72px 40px 32px;
+        display: flex;
+        flex-direction: column;
+        min-width: 0;
+      }
+      h1 {
+        font-size: 28px;
+        line-height: 1.2;
+        font-weight: 800;
+        letter-spacing: -0.02em;
+        text-wrap: balance;
+      }
+      :lang(ja) h1,
+      :lang(zh-Hans) h1 {
+        font-weight: 700;
+        letter-spacing: 0;
+      }
+      .note {
+        color: var(--soft);
+        margin-top: 8px;
+        max-width: 46ch;
+      }
+      .rows {
+        margin-top: 22px;
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 1fr auto;
+        align-items: center;
+        gap: 2px 16px;
+        padding: 10px 0;
+        border-top: 1px solid var(--line);
+      }
+      .row span {
+        font-size: 14px;
+        color: var(--soft);
+      }
+      .row b {
+        grid-row: 2;
+        font-weight: 500;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+      .row button {
+        grid-row: 1 / 3;
+        grid-column: 2;
+      }
+      .btn {
+        height: 40px;
+        padding: 0 16px;
+        border: 1px solid var(--line);
+        border-radius: 10px;
+        background: #fff;
+      }
+      .btn:hover {
+        border-color: var(--ink);
+      }
+      .btn.main {
+        background: var(--ink);
+        border-color: var(--ink);
+        color: #fff;
+        padding: 0 24px;
+      }
+      .btn.main:hover {
+        background: #000;
+      }
+      label {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 12px 0;
+        border-top: 1px solid var(--line);
+      }
+      input {
+        width: 20px;
+        height: 20px;
+        accent-color: var(--ink);
+      }
+      .foot {
+        margin-top: auto;
+        display: flex;
+        align-items: center;
+        justify-content: flex-end;
+        gap: 10px;
+      }
+      .foot p {
+        margin-right: auto;
+        font-size: 14px;
+        color: var(--soft);
+      }
+      .path {
+        margin-top: 12px;
+        overflow-wrap: anywhere;
+        user-select: text;
+      }
+      .count {
+        font-size: 64px;
+        line-height: 1;
+        font-weight: 800;
+        letter-spacing: -0.03em;
+        margin-top: 28px;
+        font-variant-numeric: tabular-nums;
+      }
+      [hidden] {
+        display: none !important;
+      }
+      #plane {
+        transition: offset-distance 0.4s linear;
+      }
+      #flown {
+        transition: stroke-dashoffset 0.4s linear;
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #plane,
+        #flown {
+          transition: none;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div class="side" aria-hidden="true">
+      <!-- The plane flies along the route while the files are copied. -->
+      <svg viewBox="0 0 300 540" fill="none" stroke-linecap="round">
+        <path
+          d="M46 430C30 300 90 190 150 230S190 330 236 96"
+          stroke="#17181c"
+          stroke-width="3"
+          stroke-dasharray="1 10"
+          opacity=".55"
+        />
+        <path
+          id="flown"
+          d="M46 430C30 300 90 190 150 230S190 330 236 96"
+          stroke="#17181c"
+          stroke-width="4"
+          pathLength="100"
+          stroke-dasharray="100 200"
+          stroke-dashoffset="100"
+        />
+        <circle cx="46" cy="430" r="8" fill="#17181c" />
+        <circle cx="236" cy="96" r="13" fill="#fff" stroke="#17181c" stroke-width="4" />
+        <g id="plane" style="offset-path: path('M46 430C30 300 90 190 150 230S190 330 236 96')">
+          <path
+            transform="rotate(90) scale(1.5)"
+            d="M0-17c2 0 3 3 3 6v6l14 9v4L3 4v8l5 4v3l-8-2-8 2v-3l5-4V4l-14 4V4l14-9v-6c0-3 1-6 3-6z"
+            fill="#fff"
+            stroke="#17181c"
+            stroke-width="1.6"
+            stroke-linejoin="round"
+          />
+        </g>
+      </svg>
+      <p id="version"></p>
+    </div>
+    <div class="bar"></div>
+    <div class="tools">
+      <select id="lang">
+        <option value="vi" lang="vi">Vietnamese</option>
+        <option value="en" lang="en">English</option>
+        <option value="ja" lang="ja">Japanese</option>
+        <option value="zh" lang="zh-Hans">Chinese</option>
+      </select>
+      <button id="min">
+        <svg width="12" height="12" stroke="currentColor" stroke-width="1.6"><path d="M1 6h10" /></svg>
+      </button>
+      <button id="x">
+        <svg width="12" height="12" stroke="currentColor" stroke-width="1.6">
+          <path d="M1 1l10 10M11 1L1 11" />
+        </svg>
+      </button>
+    </div>
+    <main aria-live="polite"></main>
+    <script>
+      /*TEXT*/
+      const NAMES = { vi: 'vi', en: 'en', ja: 'ja', zh: 'zh-Hans' };
+      const $ = s => document.querySelector(s),
+        main = $('main');
+      const send = (...words) => window.chrome.webview.postMessage(words.join('\n'));
+      const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+      let lang = navigator.language.slice(0, 2);
+      if (!TEXT[lang]) lang = 'en';
+      let facts = null,
+        view = 'start',
+        percent = 0,
+        error = '',
+        desktop = true,
+        wipe = false;
+      const t = (key, vars = {}) => TEXT[lang][key].replace(/\{(\w+)\}/g, (_, k) => vars[k]);
+      const size = n =>
+        n >= 1e9
+          ? `${(n / 2 ** 30).toLocaleString(lang, { maximumFractionDigits: 1 })} GB`
+          : `${Math.round(n / 2 ** 20)} MB`;
+      const newer = (a, b) => a.localeCompare(b, 'en', { numeric: true });
+      const btn = (key, act, kind = '') => `<button class="btn ${kind}" data-act="${act}">${t(key)}</button>`;
+      const head = (title, note, vars) =>
+        `<h1>${esc(t(title, vars))}</h1><p class="note">${note ? esc(t(note, vars)) : ''}</p>`;
+
+      const VIEWS = {
+        start() {
+          if (facts.mode === 'uninstall')
+            return (
+              head('remove', 'removeNote') +
+              `<p class="path">${esc(facts.projects)}</p><div class="rows"><label><input type="checkbox" id="wipe" ` +
+              `${wipe ? 'checked' : ''}>${t('wipe')}</label></div>` +
+              `<div class="foot">${btn('cancel', 'close')}${btn('goRemove', 'uninstall', 'main')}</div>`
+            );
+          const order = facts.old ? newer(facts.version, facts.old) : 0;
+          const kind =
+            !facts.there || !facts.old ? 'install' : order > 0 ? 'renew' : order < 0 ? 'older' : 'again';
+          return (
+            head(kind, kind + 'Note', facts) +
+            `<div class="rows"><div class="row"><span>${t('folder')}</span><b title="${esc(facts.dir)}">${esc(facts.dir)}</b>` +
+            `${btn('change', 'folder')}</div><div class="row"><span>${t('projects')}</span>` +
+            `<b title="${esc(facts.projects)}">${esc(facts.projects)}</b>${btn('change', 'projects')}</div>` +
+            `<label><input type="checkbox" id="desktop" ${desktop ? 'checked' : ''}>${t('desktop')}</label></div>` +
+            `<div class="foot"><p>${t('space', { size: size(facts.size), free: size(facts.free) })}</p>` +
+            `${btn(kind === 'renew' ? 'goRenew' : 'go', 'install', 'main')}</div>`
+          );
+        },
+        work() {
+          const title = { install: 'working', update: 'updating', uninstall: 'removing' }[facts.mode];
+          return (
+            head(title, facts.mode === 'uninstall' ? '' : 'workingNote', facts) +
+            `<p class="count" role="progressbar" aria-valuenow="${percent}">${percent}%</p>`
+          );
+        },
+        done() {
+          if (facts.mode === 'uninstall')
+            return (
+              head('removed', 'removedNote') +
+              `<p class="path">${esc(facts.projects)}</p><div class="foot">${btn('close', 'close', 'main')}</div>`
+            );
+          return (
+            head('done', 'doneNote') +
+            `<div class="foot">${btn('close', 'close')}${btn('run', 'run', 'main')}</div>`
+          );
+        },
+        error() {
+          return (
+            head('failed', 'e.' + error) +
+            (facts.mode === 'uninstall' ? '' : `<p class="note">${t('kept')}</p>`) +
+            `<div class="foot">${btn('close', 'close')}${btn('retry', 'retry', 'main')}</div>`
+          );
+        },
+      };
+      function draw() {
+        if (!facts) return;
+        document.documentElement.lang = NAMES[lang];
+        main.innerHTML = VIEWS[view]();
+        $('#version').textContent = 'Travel Animator ' + facts.version;
+        $('#lang').value = lang;
+        $('#lang').ariaLabel = t('language');
+        $('#min').ariaLabel = t('minimize');
+        $('#x').ariaLabel = t('close');
+        $('#x').disabled = view === 'work';
+        main.querySelector('.main')?.focus({ focusVisible: false });
+        fly();
+      }
+      function fly() {
+        const k = view === 'done' ? 100 : view === 'work' ? percent : 0;
+        $('#plane').style.offsetDistance = k + '%';
+        $('#flown').style.strokeDashoffset = 100 - k;
+      }
+      main.onclick = e => {
+        const act = e.target.dataset.act;
+        if (e.target.id === 'desktop') desktop = e.target.checked;
+        if (e.target.id === 'wipe') wipe = e.target.checked;
+        if (!act) return;
+        if (act === 'projects') return send(act, facts.projects);
+        if (act === 'retry' && facts.mode !== 'update') {
+          view = 'start';
+          return draw();
+        }
+        if (['install', 'uninstall', 'retry'].includes(act)) {
+          view = 'work';
+          percent = 0;
+          draw();
+        }
+        if (act === 'install') send(act, facts.projects, desktop ? 1 : 0);
+        else if (act === 'uninstall') send(act, wipe ? 1 : 0);
+        else send(act);
+      };
+      $('#lang').onchange = e => {
+        lang = e.target.value;
+        draw();
+      };
+      $('#min').onclick = () => send('minimize');
+      $('#x').onclick = () => send('close');
+      addEventListener('keydown', e => e.key === 'Escape' && view !== 'work' && send('close'));
+      window.chrome.webview.addEventListener('message', ({ data }) => {
+        if (data.type === 'start') {
+          facts = data;
+          view = data.mode === 'update' ? 'work' : 'start';
+        } else if (data.type === 'folder') {
+          facts = data;
+        } else if (data.type === 'projects') {
+          facts.projects = data.projects;
+        } else if (data.type === 'progress') {
+          percent = data.p;
+          const count = main.querySelector('.count');
+          if (count) {
+            count.textContent = percent + '%';
+            count.ariaValueNow = percent;
+          }
+          return fly();
+        } else if (data.type === 'done') {
+          facts = { ...data, projects: facts.projects };
+          view = 'done';
+          if (data.mode === 'update') setTimeout(() => send('run'), 900);
+        } else if (data.type === 'error') {
+          error = data.key;
+          view = 'error';
+        }
+        draw();
+      });
+      send('ready');
+    </script>
+  </body>
+</html>

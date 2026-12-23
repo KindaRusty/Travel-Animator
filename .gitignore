@@ -1,0 +1,23 @@
+# Private data: photos, projects, videos, itineraries
+projects/
+photos/
+output/
+trip*.json
+# Downloaded, or can be made again
+node_modules/
+.npm-cache/
+tools/pylib/
+assets/
+__pycache__/
+build/
+dist/
+tools/android/
+android/key/
+desktop/key/
+*.lnk
+# Test runs, private notes and settings of this computer
+.test/
+.claude/
+docs/PHASE-2.md
+docs/WEB-PLAN.md
+docs/HOSTING-PLAN.md

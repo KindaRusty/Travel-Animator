@@ -1,0 +1,4 @@
+# Microsoft's header and library, not code of this project.
+desktop/webview2/** linguist-vendored
+*.bat text eol=crlf
+*.cmd text eol=crlf

@@ -1,0 +1,50 @@
+<!doctype html>
+<!-- The page export and tests drive: it builds one project and draws a frame on request (window.frame). -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <link rel="icon" href="data:," />
+    <title>Video export frame</title>
+    <script type="importmap">
+      { "imports": { "three": "/node_modules/three/build/three.module.js" } }
+    </script>
+    <script src="/node_modules/topojson-client/dist/topojson-client.min.js"></script>
+  </head>
+  <body style="margin: 0; background: #000">
+    <canvas id="out"></canvas>
+    <script type="module">
+      import { createEngine } from '/web/engine.js';
+      import { retry, note } from '/web/shared.js';
+      const query = new URLSearchParams(location.search);
+      const out = document.getElementById('out');
+      const response = await retry(() => fetch(query.get('src')));
+      if (!response.ok) {
+        window.PAGE_ERROR = note('e.projectRead');
+        throw new Error(window.PAGE_ERROR.error);
+      }
+      const engine = await createEngine(out, { quality: 1 });
+      const project = await retry(() => response.clone().json());
+      window.EVENTS = await engine.setProject(project, query.get('lang') || 'vi');
+      const shot = (t, k) => {
+        engine.renderAt(t);
+        return out.toDataURL('image/jpeg', k).slice(23);
+      };
+      // With videos, wait for the right frame before drawing; otherwise answer at once.
+      window.frame = (t, k = 0.96) => {
+        const wait = engine.prepare(t);
+        return wait ? wait.then(() => shot(t, k)) : shot(t, k);
+      };
+      // For the version without a server: draws without making a JPEG.
+      window.CANVAS = out;
+      window.draw = async t => {
+        await engine.prepare(t);
+        engine.renderAt(t);
+      };
+      window.vehicleAt = engine.vehicleAt;
+      window.hide = engine.hide;
+      window.GPU = engine.gpu;
+      engine.renderAt(0);
+      window.READY = true;
+    </script>
+  </body>
+</html>
