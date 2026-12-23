@@ -1,4 +1,4 @@
-// Versions and signatures of the Windows app.
+// Versions of the Windows app, and signatures of the updates of both apps.
 //   node desktop/release.mjs prepare <build folder>   version.h, update_key.h and setup.rc for the compiler
 //   node desktop/release.mjs sign                     dist/release: everything a GitHub release needs
 // The first run makes the signing key. desktop/key/update-key.pem is private: whoever has it can make
@@ -16,7 +16,8 @@ const version = process.env.TEST_VERSION || info.version;
 const repo = info.repository.replace(/^github:/, '');
 const PRIVATE = at('desktop/key/update-key.pem'),
   PUBLIC = at('desktop/update-key.pub.pem');
-const NAME = 'TravelAnimator-Setup.exe';
+const NAME = 'TravelAnimator-Setup.exe',
+  APK = 'TravelAnimator.apk';
 if (!/^\d{1,4}\.\d{1,4}\.\d{1,4}$/.test(version))
   throw new Error('package.json: version must look like 1.2.3');
 
@@ -53,32 +54,38 @@ function sign() {
   if (header.includes('UPDATE_TEST')) throw new Error('This is a test build. Run desktop\\build.bat again.');
   if (!header.includes(`"${version}"`))
     throw new Error('The version in package.json changed. Run desktop\\build.bat again.');
+  const phone = fs.readFileSync(at('build/apk/Config.java'), 'utf8');
+  if (!phone.includes(`VERSION = "${version}"`) || !phone.includes('TEST = ""'))
+    throw new Error('The APK is a test build or of another version. Run node android/build.mjs again.');
   const out = at('dist/release');
   fs.mkdirSync(out, { recursive: true });
   const data = fs.readFileSync(at('dist', NAME));
   const sums = [[NAME, data]];
   fs.writeFileSync(path.join(out, NAME), data);
-  const apk = at('dist/TravelAnimator.apk');
-  if (fs.existsSync(apk)) {
-    sums.push(['TravelAnimator.apk', fs.readFileSync(apk)]);
-    fs.copyFileSync(apk, path.join(out, 'TravelAnimator.apk'));
-  }
+  const apk = fs.readFileSync(at('dist', APK));
+  sums.push([APK, apk]);
+  fs.writeFileSync(path.join(out, APK), apk);
   writeUpdate(out, data, version);
+  writeUpdate(out, apk, version, { android: true });
   const hash = d => crypto.createHash('sha256').update(d).digest('hex');
   fs.writeFileSync(path.join(out, 'SHA256SUMS.txt'), sums.map(([n, d]) => `${hash(d)}  ${n}\n`).join(''));
   console.log(`dist/release is ready for v${version} of ${repo}`);
 }
 
-/** update.txt describes the installer, update.sig proves that it comes from the owner of the key. */
-export function writeUpdate(out, data, v, key = fs.readFileSync(PRIVATE)) {
+/**
+ * update.txt describes the installer, update.sig proves that it comes from the owner of the key. The APK has
+ * update-android.txt and .sig; the first line keeps one from being passed off as the other.
+ */
+export function writeUpdate(out, data, v, { android = false, key = fs.readFileSync(PRIVATE) } = {}) {
+  const name = android ? 'update-android' : 'update';
   const sha256 = crypto.createHash('sha256').update(data).digest('hex');
-  const text = `TravelAnimator windows\nversion=${v}\nfile=${NAME}\nsize=${data.length}\nsha256=${sha256}\n`;
+  const text = `TravelAnimator ${android ? 'android' : 'windows'}\nversion=${v}\nfile=${android ? APK : NAME}\nsize=${data.length}\nsha256=${sha256}\n`;
   const sig = crypto.sign('sha256', Buffer.from(text), { key, dsaEncoding: 'ieee-p1363' });
   const der = k => crypto.createPublicKey(k).export({ type: 'spki', format: 'der' }).toString('base64');
   if (!process.env.TEST_PORT && der(key) !== der(fs.readFileSync(PUBLIC)))
     throw new Error('desktop/key/update-key.pem does not belong to desktop/update-key.pub.pem');
-  fs.writeFileSync(path.join(out, 'update.txt'), text);
-  fs.writeFileSync(path.join(out, 'update.sig'), sig.toString('hex') + '\n');
+  fs.writeFileSync(path.join(out, name + '.txt'), text);
+  fs.writeFileSync(path.join(out, name + '.sig'), sig.toString('hex') + '\n');
 }
 
 if (process.argv[2] === 'prepare') prepare(process.argv[3]);

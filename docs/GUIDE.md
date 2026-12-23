@@ -15,11 +15,12 @@
 - To uninstall: Windows Settings > Apps > Travel Animator. Projects and videos stay.
 - Each time it opens, the app asks GitHub whether there is a newer version and shows a card with "Update", "Later" and "Skip this version". This can be switched off in Settings. Nothing is downloaded before you press "Update", and only files signed by the owner of this project are accepted. See `docs/RELEASING.md`.
 
-**The Android app** needs Android 10 or later and does not use the Internet:
+**The Android app** needs Android 10 or later and works without the Internet:
 
 - Copy the APK to the phone and tap it to install. Android asks for permission to install apps from this source.
 - Tap the video to enlarge it, tap again to shrink it.
 - The page language and the text language of the video are under the Settings button.
+- Each time it opens, the app looks for a newer version on GitHub, like the Windows app. Press "Update" to download it. The first time, Android asks you to allow Travel Animator to install updates; then confirm, and open the app again when it is done. Projects are kept. The check can be switched off in Settings.
 - Finished videos go to the gallery, under Movies/Travel Animator. Keep the app open while it exports.
 - Uninstalling the app deletes the projects on the phone. Projects cannot yet be moved between the phone and the computer.
 

@@ -159,6 +159,11 @@ export default {
   'warn.untranslated': '{n} chữ chưa có bản {language}; video sẽ dùng ngôn ngữ khác.',
   'ver.found': 'Đã có bản {v}',
   'ver.about': 'Bạn đang dùng bản {now}. Cần tải {size} MB. App sẽ lưu dự án, đóng lại, cập nhật rồi tự mở.',
+  'ver.aboutPhone':
+    'Bạn đang dùng bản {now}. Cần tải {size} MB, sau đó Android hỏi bạn có cho cài không. Dự án được giữ nguyên.',
+  'ver.ready':
+    'Bản mới đã tải xong và qua kiểm tra. Lần đầu, Android sẽ hỏi bạn có cho app này cài bản cập nhật không. Cài xong, bạn mở lại app.',
+  'ver.install': 'Cài đặt',
   'ver.go': 'Cập nhật',
   'ver.later': 'Để sau',
   'ver.skip': 'Bỏ qua bản này',

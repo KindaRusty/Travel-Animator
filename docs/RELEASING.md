@@ -1,6 +1,6 @@
 # Releasing a new version
 
-The Windows app looks for a new version each time it opens. It reads the newest release of the public GitHub repository named in `package.json` (`repository`).
+Both apps look for a new version each time they open. They read the newest release of the public GitHub repository named in `package.json` (`repository`).
 
 ## Steps
 
@@ -17,14 +17,15 @@ gh release create v1.1.0 (Get-ChildItem dist\release\*).FullName --repo KindaRus
 |---|---|
 | `TravelAnimator-Setup.exe` | installer, also used by updates |
 | `update.txt`, `update.sig` | version, size and SHA-256 of the installer, and their signature |
-| `TravelAnimator.apk` | Android app |
+| `TravelAnimator.apk` | Android app, also used by updates |
+| `update-android.txt`, `update-android.sig` | the same for the APK |
 | `SHA256SUMS.txt` | for people who want to compare what they downloaded |
 
 ## The two private keys
 
 | Key | Signs | If it is lost | If somebody else gets it |
 |---|---|---|---|
-| `desktop/key/update-key.pem` | Windows updates | installed apps can no longer update; everybody must install by hand once | they can make updates your users' apps accept, if they can also publish in your repository |
+| `desktop/key/update-key.pem` | updates of both apps | installed apps can no longer update; everybody must install by hand once | they can make updates your users' apps accept, if they can also publish in your repository |
 | `android/key/` | the APK | phones refuse the new version over the old one | they can make an APK that installs over yours |
 
 Both folders are excluded from git. Keep a copy on a USB stick or in a password manager, never on GitHub.
@@ -38,6 +39,8 @@ An update is accepted only when all of this is true (`desktop/update.cpp`):
 3. The installer has exactly the signed size and SHA-256. Anything else is deleted and never started.
 4. The version is higher than the installed one, so an old release with a known fault cannot be offered again.
 5. Windows' antivirus program has scanned the file, and the file stays locked from the last check until it starts.
+
+The Android app follows rules 1 to 4 with `update-android.txt` (`android/src/vn/travelanimator/Updater.java`). It writes the download straight into an install session of Android, which other apps cannot reach, and drops the session when anything is wrong. Android then checks that the APK has the same `android/key` signature as the installed app, and asks the person before installing. The page inside the app cannot use the network at all.
 
 The installer (`desktop/setup.cpp`):
 
@@ -55,3 +58,5 @@ What this cannot do:
 ## Testing updates
 
 `TEST_PORT=9444 TEST_VERSION=1.1.0` in the environment of `desktop\build.bat` gives a build that asks `http://127.0.0.1:9444` instead of GitHub. `release.mjs sign` refuses such builds. Build again without them afterwards.
+
+The same two variables work for `node android/build.mjs --debug`; let the phone or emulator reach the computer with `adb reverse tcp:9444 tcp:9444`.

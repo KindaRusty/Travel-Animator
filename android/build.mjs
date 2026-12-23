@@ -15,7 +15,11 @@ const sdk = path.join(tools, 'sdk/build-tools/35.0.0');
 const platform = path.join(tools, 'sdk/platforms/android-35/android.jar');
 const debug = process.argv.includes('--debug');
 const work = at('build', debug ? 'apk-debug' : 'apk');
-const { version } = JSON.parse(fs.readFileSync(at('package.json'), 'utf8'));
+const info = JSON.parse(fs.readFileSync(at('package.json'), 'utf8'));
+const version = process.env.TEST_VERSION || info.version;
+const repo = info.repository.replace(/^github:/, '');
+// Test builds ask a server on the computer (adb reverse) instead of GitHub. See docs/RELEASING.md.
+const test = process.env.TEST_PORT ? `http://127.0.0.1:${+process.env.TEST_PORT}/` : '';
 const [major, minor, patch] = version.split('.').map(Number);
 const env = { ...process.env, JAVA_HOME: path.join(tools, 'jdk') };
 const run = (exe, ...args) =>
@@ -29,14 +33,39 @@ execFileSync(process.execPath, [at('tools/build-www.mjs'), at('build/www')], { s
 fs.rmSync(path.join(work, 'assets/www'), { recursive: true, force: true });
 fs.cpSync(at('build/www'), path.join(work, 'assets/www'), { recursive: true });
 
+const key64 = fs
+  .readFileSync(at('desktop/update-key.pub.pem'), 'utf8')
+  .replace(/-----[^-]+-----/g, '')
+  .replace(/\s/g, '');
+fs.writeFileSync(
+  path.join(work, 'Config.java'),
+  `package vn.travelanimator;
+
+/** Made by android/build.mjs. */
+final class Config {
+    static final String VERSION = "${version}";
+    static final String TEST = "${test}";
+    static final String LATEST = "${test ? test + 'latest/' : `https://github.com/${repo}/releases/latest/download/`}";
+    static final String FILES = "${test || `https://github.com/${repo}/releases/download/`}";
+    static final String KEY = "${key64}";
+}
+`,
+);
+const manifest = fs.readFileSync(at('android/AndroidManifest.xml'), 'utf8');
+fs.writeFileSync(
+  path.join(work, 'AndroidManifest.xml'),
+  test ? manifest.replace('<application', '<application android:usesCleartextTraffic="true"') : manifest,
+);
+
 run(path.join(sdk, 'aapt2.exe'), 'compile', '--dir', at('android/res'), '-o', 'res.zip');
 // prettier-ignore
-run(path.join(sdk, 'aapt2.exe'), 'link', '-o', 'app.apk', '-I', platform, '--manifest', at('android/AndroidManifest.xml'),
+run(path.join(sdk, 'aapt2.exe'), 'link', '-o', 'app.apk', '-I', platform, '--manifest', 'AndroidManifest.xml',
   '--replace-version', '--version-name', version, '--version-code', String(major * 10000 + minor * 100 + patch),
   ...(debug ? ['--debug-mode'] : []), 'res.zip');
 // prettier-ignore
 java('javac', '-nowarn', '--release', '11', '-encoding', 'utf8', '-classpath', platform, '-d', 'classes',
-  at('android/src/vn/travelanimator/MainActivity.java'), at('android/src/vn/travelanimator/Encoder.java'));
+  ...['MainActivity', 'Encoder', 'Updater', 'InstallResult'].map(n => at(`android/src/vn/travelanimator/${n}.java`)),
+  'Config.java');
 const classes = fs
   .readdirSync(path.join(work, 'classes'), { recursive: true })
   .filter(f => f.endsWith('.class'))

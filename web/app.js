@@ -289,18 +289,22 @@ addEventListener('beforeunload', e => {
   }
 });
 
-/** The Windows app calls this when its window is closed: save first, ask while a video is being exported. */
-window.closeApp = async () => {
-  const answer = text => window.chrome.webview.postMessage(text);
-  if ((dirty || sending) && !(await save())) return answer('stay');
+/** Saves, and asks while a video is being exported; true when the app may be closed. */
+async function mayClose() {
+  if ((dirty || sending) && !(await save())) return false;
   const job = exportsInfo?.job;
   const busy = project && job && ['queued', 'running'].includes(job.status);
-  answer(!busy || (await confirmBox('close.title', 'close.text', 'close.yes')) ? 'close' : 'stay');
-};
+  return !busy || !!(await confirmBox('close.title', 'close.text', 'close.yes'));
+}
+/** The Windows app calls this when its window is closed. */
+window.closeApp = async () => window.chrome.webview.postMessage((await mayClose()) ? 'close' : 'stay');
 
-// ───────── updates (Windows app only; the work is done in desktop/update.cpp) ─────────
+// ───────── updates (in the two apps; the work is done in desktop/update.cpp and Updater.java) ─────────
 const AUTO_CHECK = 'studio.checkUpdates',
   SKIPPED = 'studio.skippedVersion';
+// The app around the page: WebView2 on Windows, window.TA on Android, nothing in a browser.
+const onPhone = !!window.TA?.update;
+const toApp = word => (onPhone ? window.TA.update(word) : window.chrome.webview.postMessage(word));
 let appVersion = null,
   askedByHand = false;
 const checksUpdates = () => localStorage.getItem(AUTO_CHECK) !== '0';
@@ -320,7 +324,7 @@ function updateNews({ state, version, size, p }) {
     $('#update').dataset.version = version;
     const vars = { now: appVersion, size: Math.round(size / 2 ** 20) };
     updateCard(
-      `<b${mark('ver.found', { v: version })}></b>` + line('ver.about', vars),
+      `<b${mark('ver.found', { v: version })}></b>` + line(onPhone ? 'ver.aboutPhone' : 'ver.about', vars),
       btn('ver.skip', 'skip') + btn('ver.later', 'later') + btn('ver.go', 'update', 'main'),
     );
   } else if (state === 'loading') {
@@ -335,28 +339,34 @@ function updateNews({ state, version, size, p }) {
       bar.value = p;
       $('#update p').textContent = T('ver.loading', { p });
     }
+  } else if (state === 'ready' && onPhone) {
+    // Android asks before installing. The card stays for a second try, for example after an export.
+    updateCard(line('ver.ready'), btn('ver.later', 'later') + btn('ver.install', 'install', 'main'));
+    install();
   } else if (state === 'waiting') updateCard(line('ver.waiting'), btn('btn.close', 'later'));
   else if (state === 'failed') updateCard(line('ver.failed'), btn('btn.close', 'later'));
   else if (state === 'cancelled') updateCard('');
   else if (byHand && (state === 'none' || state === 'offline')) say('ver.' + state, {}, 6000);
 }
+const install = async () => (await mayClose()) && toApp('install');
 $('#update').onclick = e => {
   const act = e.target.dataset.ver;
   if (!act) return;
   if (act === 'skip') localStorage.setItem(SKIPPED, $('#update').dataset.version);
-  if (act === 'update' || act === 'cancel') window.chrome.webview.postMessage(act);
+  if (act === 'update' || act === 'cancel') toApp(act);
+  if (act === 'install') return install();
   if (act === 'update') updateNews({ state: 'loading', p: 0 });
   else updateCard('');
 };
-if (window.chrome?.webview) {
-  window.chrome.webview.addEventListener('message', ({ data }) => {
-    if (data.type === 'update') updateNews(data);
-    if (data.type !== 'hello') return;
-    appVersion = data.version;
-    if (checksUpdates()) window.chrome.webview.postMessage('check');
-  });
-  window.chrome.webview.postMessage('hello');
-}
+/** Messages of the app. */
+window.fromApp = data => {
+  if (data.type === 'update') updateNews(data);
+  if (data.type !== 'hello') return;
+  appVersion = data.version;
+  if (checksUpdates()) toApp('check');
+};
+if (window.chrome?.webview) window.chrome.webview.addEventListener('message', e => window.fromApp(e.data));
+if (window.chrome?.webview || onPhone) toApp('hello');
 
 // ───────── preview ─────────
 let again = null,
@@ -3351,7 +3361,7 @@ const settings = () =>
         };
         d.querySelector('#checknow').onclick = () => {
           askedByHand = true;
-          window.chrome.webview.postMessage('check');
+          toApp('check');
           d.close();
         };
       }

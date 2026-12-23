@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- No INTERNET permission: everything runs and stays on the phone. -->
+<!-- Everything runs and stays on the phone. The two permissions serve Updater.java alone: it looks for a new
+     version on GitHub and hands it to Android, which asks before installing. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
     package="vn.travelanimator"
     android:versionCode="1"
     android:versionName="1.0">
   <uses-sdk android:minSdkVersion="29" android:targetSdkVersion="35" />
+  <uses-permission android:name="android.permission.INTERNET" />
+  <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
   <queries>
     <intent>
       <action android:name="android.intent.action.VIEW" />
@@ -30,5 +33,6 @@
         <category android:name="android.intent.category.LAUNCHER" />
       </intent-filter>
     </activity>
+    <receiver android:name=".InstallResult" android:exported="false" />
   </application>
 </manifest>

@@ -168,6 +168,11 @@ export default {
   'ver.found': 'Version {v} is available',
   'ver.about':
     'You have {now}. The download is {size} MB. The app saves your project, closes, updates and opens again.',
+  'ver.aboutPhone':
+    'You have {now}. The download is {size} MB, then Android asks you to confirm. Your projects are kept.',
+  'ver.ready':
+    'The new version is downloaded and checked. The first time, Android asks you to allow this app to install updates. Open the app again after installing.',
+  'ver.install': 'Install',
   'ver.go': 'Update',
   'ver.later': 'Later',
   'ver.skip': 'Skip this version',

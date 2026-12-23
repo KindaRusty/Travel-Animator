@@ -12,6 +12,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
 import android.provider.MediaStore;
+import android.provider.Settings;
 import android.util.Base64;
 import android.util.Log;
 import android.view.View;
@@ -39,6 +40,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import org.json.JSONObject;
 
 /** Shows the studio page, which is packed in assets/www, and lends it the few things a page cannot do. */
 public class MainActivity extends Activity {
@@ -47,10 +49,12 @@ public class MainActivity extends Activity {
     private static final String START = "https://" + HOST + "/";
     private static final String TAG = "TravelAnimator";
     private static final int PICK = 1;
+    private static final int ALLOW = 2;
 
     private FrameLayout root;
     private WebView web;
     private ValueCallback<Uri[]> picking;
+    private Updater updater;
 
     @Override
     protected void onCreate(Bundle state) {
@@ -75,7 +79,16 @@ public class MainActivity extends Activity {
                 return answer(request);
             }
         });
+        // The page itself never uses the network; only Updater does.
+        ServiceWorkerController.getInstance().getServiceWorkerWebSettings().setBlockNetworkLoads(true);
+        updater = new Updater(getApplicationContext(), this::tell);
+        updater.forgetDownloads();
         openPage();
+    }
+
+    /** Passes a message of the updater to the page. */
+    private void tell(JSONObject message) {
+        runOnUiThread(() -> web.evaluateJavascript("window.fromApp && fromApp(" + message + ")", null));
     }
 
     private void openPage() {
@@ -90,6 +103,7 @@ public class MainActivity extends Activity {
         s.setMediaPlaybackRequiresUserGesture(false);
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(false);
+        s.setBlockNetworkLoads(true);
         s.setTextZoom(100);
         web.setOverScrollMode(View.OVER_SCROLL_NEVER);
         web.addJavascriptInterface(new Bridge(), "TA");
@@ -195,8 +209,26 @@ public class MainActivity extends Activity {
         }
     }
 
+    /**
+     * Installs a downloaded update. Android first wants this app to be allowed to install anything at all: its
+     * settings are opened here, because its own installer gives up when the person returns from them.
+     */
+    private void installUpdate() {
+        if (getPackageManager().canRequestPackageInstalls()) {
+            updater.install();
+            return;
+        }
+        try {
+            startActivityForResult(new Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+                Uri.parse("package:" + getPackageName())), ALLOW);
+        } catch (RuntimeException e) {
+            updater.install();
+        }
+    }
+
     @Override
     protected void onActivityResult(int request, int result, Intent data) {
+        if (request == ALLOW && getPackageManager().canRequestPackageInstalls()) updater.install();
         if (request != PICK || picking == null) return;
         List<Uri> files = new ArrayList<>();
         if (result == RESULT_OK && data != null) {
@@ -215,7 +247,7 @@ public class MainActivity extends Activity {
         });
     }
 
-    /** Called from web/local/server.js as window.TA. */
+    /** Called from web/local/ and web/app.js as window.TA. */
     private final class Bridge {
         private final Map<String, OutputStream> writing = new ConcurrentHashMap<>();
 
@@ -225,6 +257,19 @@ public class MainActivity extends Activity {
                 if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
                 else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             });
+        }
+
+        /** Words of the update card in web/app.js; the answers arrive in window.fromApp. */
+        @JavascriptInterface
+        public void update(String word) {
+            switch (word) {
+                case "hello": updater.hello(); break;
+                case "check": updater.check(); break;
+                case "update": updater.download(); break;
+                case "cancel": updater.cancel(); break;
+                case "install": runOnUiThread(MainActivity.this::installUpdate); break;
+                default: Log.w(TAG, "unknown word " + word);
+            }
         }
 
         private Encoder encoder;

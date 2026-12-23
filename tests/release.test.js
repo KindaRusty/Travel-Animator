@@ -1,4 +1,4 @@
-// Updates of the Windows app: the signature format, and private keys that must stay out of the repository.
+// Updates of the two apps: the signature format, and private keys that must stay out of the repository.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import crypto from 'node:crypto';
@@ -13,7 +13,12 @@ test('update.txt is signed and any change breaks the signature', () => {
     { privateKey, publicKey } = crypto.generateKeyPairSync('ec', { namedCurve: 'prime256v1' });
   process.env.TEST_PORT = '1'; // A key of the test, not the owner's.
   try {
-    writeUpdate(dir, Buffer.from('installer'), '1.2.3', privateKey);
+    writeUpdate(dir, Buffer.from('installer'), '1.2.3', { key: privateKey });
+    writeUpdate(dir, Buffer.from('apk'), '1.2.3', { key: privateKey, android: true });
+    assert.match(
+      fs.readFileSync(path.join(dir, 'update-android.txt'), 'utf8'),
+      /^TravelAnimator android\nversion=1\.2\.3\nfile=\S+\.apk\nsize=3\n/,
+    );
     const text = fs.readFileSync(path.join(dir, 'update.txt')),
       sig = Buffer.from(fs.readFileSync(path.join(dir, 'update.sig'), 'utf8').trim(), 'hex'),
       ok = data => crypto.verify('sha256', data, { key: publicKey, dsaEncoding: 'ieee-p1363' }, sig);
