@@ -15,6 +15,7 @@
     <script type="module">
       import { createEngine } from '/web/engine.js';
       import { retry, note } from '/web/shared.js';
+      import { openEncoder } from '/web/encoder.js';
       const query = new URLSearchParams(location.search);
       const out = document.getElementById('out');
       const response = await retry(() => fetch(query.get('src')));
@@ -40,6 +41,7 @@
         await engine.prepare(t);
         engine.renderAt(t);
       };
+      window.openEncoder = quality => openEncoder(out, window.draw, quality);
       window.vehicleAt = engine.vehicleAt;
       window.hide = engine.hide;
       window.GPU = engine.gpu;

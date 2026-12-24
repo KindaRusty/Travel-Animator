@@ -758,7 +758,14 @@ export async function createEngine(out, { quality = 1 } = {}) {
   // LITE is set on phones with little memory.
   const lite = window.LITE || window.parent.LITE,
     wide = lite ? 4096 : gl.capabilities.maxTextureSize < 16384 ? 8192 : 0;
-  let earthImg = await createImageBitmap(await get('/assets/earth16k.jpg', r => r.blob()), {
+  // The export page of the Windows version draws once and closes, so once a map picture is on the graphics
+  // card its copy in memory (0.3 to 0.5 GB each) can go. Elsewhere it stays: a lost WebGL context needs it.
+  const upload = tex => {
+    if (quality < 1 || window.parent !== window) return;
+    gl.initTexture(tex);
+    tex.image.close();
+  };
+  const earthImg = await createImageBitmap(await get('/assets/earth16k.jpg', r => r.blob()), {
     imageOrientation: 'flipY',
     ...(wide ? { resizeWidth: wide, resizeHeight: wide / 2 } : {}),
   });
@@ -767,6 +774,7 @@ export async function createEngine(out, { quality = 1 } = {}) {
   earthTex.anisotropy = 16;
   earthTex.wrapS = THREE.RepeatWrapping;
   earthTex.needsUpdate = true;
+  upload(earthTex);
   const ATM = 'vec3(.28,.56,1.)';
   const earth = new THREE.Mesh(
     new THREE.SphereGeometry(1, 384, 192),
@@ -824,6 +832,7 @@ export async function createEngine(out, { quality = 1 } = {}) {
     tex.flipY = false;
     tex.anisotropy = 16;
     tex.needsUpdate = true;
+    upload(tex);
     const m = earth.material.clone();
     m.uniforms = { map: { value: tex }, sun: earth.material.uniforms.sun };
     m.transparent = true;

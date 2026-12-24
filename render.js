@@ -71,6 +71,22 @@ async function openCapturePage(page, url, check) {
   }
 }
 
+/** Puts the video chip's H.264 stream and the soundtrack into one file, without encoding the picture again. */
+function mux(stream, wav, seconds, part, signal) {
+  // prettier-ignore
+  const args = [
+    '-y', '-loglevel', 'error',
+    '-f', 'h264', '-framerate', String(FPS), '-i', stream,
+    '-i', wav,
+    '-map', '0:v', '-map', '1:a', '-c:v', 'copy',
+    '-bsf:v', 'h264_metadata=video_full_range_flag=0:colour_primaries=1:transfer_characteristics=1:matrix_coefficients=1',
+    '-c:a', 'aac', '-b:a', '192k',
+    // Not -shortest: with a raw stream it drops the whole soundtrack.
+    '-t', String(seconds), '-video_track_timescale', '15360', '-movflags', '+faststart', part,
+  ];
+  return run(FFMPEG, args, { signal });
+}
+
 /** ffmpeg reading JPEG frames on stdin plus the soundtrack, writing H.264 + AAC to `part`. */
 function startEncoder(wav, quality, part) {
   const colors =
@@ -78,10 +94,11 @@ function startEncoder(wav, quality, part) {
   // prettier-ignore
   const args = [
     '-y', '-loglevel', 'error',
-    '-f', 'image2pipe', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', '-',
+    '-f', 'image2pipe', '-threads', '2', '-c:v', 'mjpeg', '-framerate', String(FPS), '-i', '-',
     '-i', wav,
     '-vf', colors,
-    '-c:v', 'libx264', '-preset', 'slow', ...(QUALITY[quality] || QUALITY.good),
+    // Every extra thread and frame of look-ahead holds more pictures in memory.
+    '-c:v', 'libx264', '-preset', 'medium', '-threads', '6', '-rc-lookahead', '24', ...(QUALITY[quality] || QUALITY.good),
     '-colorspace', 'bt709', '-color_primaries', 'bt709', '-color_trc', 'bt709', '-color_range', 'tv',
     '-c:a', 'aac', '-b:a', '192k',
     '-shortest', '-movflags', '+faststart', part,
@@ -98,13 +115,52 @@ async function pageError(browser, error) {
   return known && String(error.message).includes(known.error) ? fail('e.page', { error: known }) : error;
 }
 
+const BATCH = 15; // Frames per call: one answer from the page every half second of video.
+/** Writes the frames to `file`, encoded in the page by the video chip. */
+async function encodeInPage(page, count, file, check, onProgress) {
+  const inPage = (what, ...args) =>
+    page.evaluate(what, ...args).catch(e => {
+      throw fail('e.encode', { error: String(e.message).split('\n')[0] });
+    });
+  const out = await fs.promises.open(file, 'w');
+  try {
+    for (let i = 0; i < count; i += BATCH) {
+      check();
+      const to = Math.min(count, i + BATCH);
+      await out.write(Buffer.from(await inPage((a, b) => window.encodeFrames(a, b), i, to), 'base64'));
+      onProgress(i / count);
+    }
+    const { data, made } = await inPage(() => window.encodeEnd());
+    if (made !== count) throw fail('e.encode', { error: `${made} / ${count}` });
+    await out.write(Buffer.from(data, 'base64'));
+  } finally {
+    await out.close();
+  }
+}
+
+/** Renders with the video chip; on computers without one, or when it fails, with the processor. */
+export async function renderVideo(options) {
+  let sound; // Mixed once, even when the video is started again.
+  const mix = options.audio;
+  options = { ...options, audio: events => (sound ||= mix(events)) };
+  if (process.env.TRAVEL_ENCODER !== 'cpu')
+    try {
+      return await render(options, true);
+    } catch (e) {
+      if (!['e.encode', 'e.noEncoder'].includes(e.key)) throw e;
+      if (e.key === 'e.encode') console.warn('Video chip failed, using the processor:', e.message);
+    }
+  return render(options, false);
+}
+
 /**
  * Renders one language to `dest`. `src` is the URL path of the project JSON on server `base`;
  * `audio(events)` returns a WAV file.
  */
-export async function renderVideo({ base, src, lang, quality, dest, audio, onProgress = () => {}, signal }) {
+async function render({ base, src, lang, quality, dest, audio, onProgress = () => {}, signal }, chip) {
   const browser = await openChrome();
   const part = dest.replace(/\.mp4$/, '.part.mp4');
+  const stream = dest.replace(/\.mp4$/, '.part.h264');
   let encoder, fault;
   try {
     const page = await browser.newPage();
@@ -120,37 +176,49 @@ export async function renderVideo({ base, src, lang, quality, dest, audio, onPro
       `${base}/web/capture.html?src=${encodeURIComponent(src)}&lang=${lang}`,
       check,
     );
+    if (chip && !(await page.evaluate(q => window.openEncoder(q), quality).catch(() => false)))
+      throw fail('e.noEncoder');
     const events = await page.evaluate(() => window.EVENTS);
     const count = Math.round(events.duration * FPS);
-    const wav = await audio(events);
-    check();
     fs.mkdirSync(path.dirname(dest), { recursive: true });
-    encoder = startEncoder(wav, quality, part);
-    let log = '';
-    encoder.stderr.on('data', chunk => (log += chunk));
-    encoder.stdin.on('error', () => {});
-    const done = new Promise((ok, no) => {
-      encoder.on('error', no);
-      encoder.on('close', status => {
-        if (!status) return ok();
-        no(fail('e.command', { command: 'ffmpeg', status, details: log.slice(-300) }));
-      });
-    });
-    done.catch(e => (fault ||= e));
-    for (let i = 0; i < count; i++) {
+    if (chip) {
+      // The picture barely uses the processor, so the soundtrack is mixed at the same time.
+      const mixed = audio(events);
+      mixed.catch(e => (fault ||= e));
+      await encodeInPage(page, count, stream, check, onProgress);
+      const wav = await mixed;
       check();
-      const jpeg = Buffer.from(await page.evaluate(t => window.frame(t), i / FPS), 'base64');
-      const drained = () => new Promise(r => encoder.stdin.once('drain', r));
-      if (!encoder.stdin.write(jpeg)) await Promise.race([drained(), done]);
-      if (i % 15 === 0) onProgress(i / count);
+      await mux(stream, wav, count / FPS, part, signal);
+    } else {
+      const wav = await audio(events);
+      check();
+      encoder = startEncoder(wav, quality, part);
+      let log = '';
+      encoder.stderr.on('data', chunk => (log += chunk));
+      encoder.stdin.on('error', () => {});
+      const done = new Promise((ok, no) => {
+        encoder.on('error', no);
+        encoder.on('close', status => {
+          if (!status) return ok();
+          no(fail('e.command', { command: 'ffmpeg', status, details: log.slice(-300) }));
+        });
+      });
+      done.catch(e => (fault ||= e));
+      for (let i = 0; i < count; i++) {
+        check();
+        const jpeg = Buffer.from(await page.evaluate(t => window.frame(t), i / FPS), 'base64');
+        const drained = () => new Promise(r => encoder.stdin.once('drain', r));
+        if (!encoder.stdin.write(jpeg)) await Promise.race([drained(), done]);
+        if (i % 15 === 0) onProgress(i / count);
+      }
+      encoder.stdin.end();
+      await done;
     }
-    encoder.stdin.end();
-    await done;
     check();
     fs.renameSync(part, dest);
     onProgress(1);
     const [gpu] = await page.evaluate(() => window.GPU);
-    return { duration: events.duration, size: fs.statSync(dest).size, gpu };
+    return { duration: events.duration, size: fs.statSync(dest).size, gpu, chip };
   } catch (e) {
     throw await pageError(browser, e);
   } finally {
@@ -162,6 +230,7 @@ export async function renderVideo({ base, src, lang, quality, dest, audio, onPro
       });
     }
     fs.rmSync(part, { force: true });
+    fs.rmSync(stream, { force: true });
     await closeChrome(browser);
   }
 }
