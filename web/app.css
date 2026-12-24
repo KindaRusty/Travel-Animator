@@ -10,6 +10,9 @@
   --soft: #f6f5f3;
   --mark: #ffe04a;
   --r: 12px;
+  /* Corner sizes of the interface style (Settings): 1 = as designed, 0 = square. */
+  --round: 1;
+  --pill: 1;
 }
 * {
   box-sizing: border-box;
@@ -70,7 +73,7 @@ h3 {
 .btn {
   min-height: 40px;
   padding: 0 16px;
-  border-radius: 10px;
+  border-radius: calc(10px * var(--round));
   border: 1px solid var(--line);
   background: var(--paper);
   font-weight: 500;
@@ -107,7 +110,7 @@ header {
 header .name {
   font-weight: 600;
   border: 1px solid transparent;
-  border-radius: 8px;
+  border-radius: calc(8px * var(--round));
   padding: 6px 8px;
   width: 210px;
   background: none;
@@ -136,13 +139,13 @@ header .seg {
 .seg {
   display: inline-flex;
   background: var(--soft);
-  border-radius: 10px;
+  border-radius: calc(10px * var(--round));
   padding: 3px;
 }
 .seg button {
   min-height: 34px;
   padding: 0 12px;
-  border-radius: 8px;
+  border-radius: calc(8px * var(--round));
   font-weight: 500;
   color: var(--body);
 }
@@ -174,7 +177,7 @@ header .seg {
   content: '';
   width: 4px;
   height: 48px;
-  border-radius: 4px;
+  border-radius: calc(4px * var(--round));
   background: #b4afa8;
 }
 #split:hover::before,
@@ -291,7 +294,7 @@ header .seg {
   min-height: 42px;
   padding: 0 12px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: calc(8px * var(--round));
   background: var(--paper);
   color: var(--ink);
   font-size: 16px;
@@ -310,7 +313,7 @@ header .seg {
   min-height: 38px;
   padding: 0 14px;
   border: 1px solid var(--line);
-  border-radius: 99px;
+  border-radius: calc(99px * var(--pill));
   font-size: 15px;
 }
 .chips [aria-pressed='true'] {
@@ -327,7 +330,7 @@ header .seg {
   background: #fff;
   padding: 4px 4px 20px;
   border: 1px solid var(--line);
-  border-radius: 4px;
+  border-radius: calc(4px * var(--round));
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.08);
 }
 .shots img {
@@ -349,7 +352,7 @@ header .seg {
   width: 100%;
   padding: 18px 12px;
   border: 1.5px dashed #a8a39c;
-  border-radius: var(--r);
+  border-radius: calc(var(--r) * var(--round));
   text-align: center;
   color: var(--body);
 }
@@ -399,13 +402,13 @@ header .seg {
   bottom: 3px;
   padding: 2px 2px 2px 3px;
   background: #fff;
-  border-radius: 3px;
+  border-radius: calc(3px * var(--round));
 }
 .trim {
   position: relative;
   height: 34px;
   margin: 6px 14px;
-  border-radius: 8px;
+  border-radius: calc(8px * var(--round));
   background: var(--line);
   touch-action: none;
 }
@@ -421,7 +424,7 @@ header .seg {
   width: 24px;
   height: 44px;
   margin-left: -12px;
-  border-radius: 8px;
+  border-radius: calc(8px * var(--round));
   border: 3px solid var(--ink);
   background: #fff;
   cursor: ew-resize;
@@ -440,7 +443,7 @@ header .seg {
   width: min(420px, 94vw);
   background: #fff;
   border: 2px solid var(--ink);
-  border-radius: 12px;
+  border-radius: calc(12px * var(--round));
   padding: 12px 14px;
   z-index: 98;
   box-shadow: 0 6px 24px rgba(0, 0, 0, 0.25);
@@ -457,7 +460,7 @@ header .seg {
 .sw {
   width: 44px;
   height: 26px;
-  border-radius: 99px;
+  border-radius: calc(99px * var(--pill));
   background: #c9c5bf;
   position: relative;
   flex: none;
@@ -487,7 +490,7 @@ header .seg {
 .looks button {
   text-align: left;
   border: 1px solid var(--line);
-  border-radius: var(--r);
+  border-radius: calc(var(--r) * var(--round));
   padding: 6px 6px 8px;
   font-size: 15px;
   font-weight: 500;
@@ -495,7 +498,7 @@ header .seg {
 .looks svg {
   display: block;
   width: 100%;
-  border-radius: 8px;
+  border-radius: calc(8px * var(--round));
   margin-bottom: 6px;
 }
 .looks [aria-pressed='true'] {
@@ -509,7 +512,7 @@ header .seg {
   justify-content: space-between;
   gap: 10px;
   padding: 9px 12px;
-  border-radius: 8px;
+  border-radius: calc(8px * var(--round));
   border-bottom: 1px solid var(--line);
 }
 .fonts span {
@@ -543,7 +546,7 @@ header .seg {
   height: 42px;
   margin-top: 4px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: calc(8px * var(--round));
   padding: 3px;
   background: #fff;
 }
@@ -566,6 +569,7 @@ header .seg {
   font-variant-numeric: tabular-nums;
 }
 input[type='range'] {
+  touch-action: pan-y; /* A vertical swipe scrolls; see the slider guard in app.js. */
   -webkit-appearance: none;
   appearance: none;
   display: block;
@@ -580,7 +584,7 @@ input[type='range'] {
 }
 input[type='range']::-webkit-slider-runnable-track {
   height: 6px;
-  border-radius: 6px;
+  border-radius: calc(6px * var(--round));
   background: var(--track);
 }
 input[type='range']::-webkit-slider-thumb {
@@ -595,7 +599,7 @@ input[type='range']::-webkit-slider-thumb {
 }
 input[type='range']::-moz-range-track {
   height: 6px;
-  border-radius: 6px;
+  border-radius: calc(6px * var(--round));
   background: var(--track);
 }
 input[type='range']::-moz-range-thumb {
@@ -649,7 +653,7 @@ input[type='range']:focus-visible::-moz-range-thumb {
   align-self: center;
   aspect-ratio: 9/16;
   background: #05070f;
-  border-radius: 18px;
+  border-radius: calc(18px * var(--round));
   overflow: hidden;
   position: relative;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.25);
@@ -741,7 +745,7 @@ input[type='range']:focus-visible::-moz-range-thumb {
   right: -5px;
   width: 22px;
   height: 24px;
-  border-radius: 6px;
+  border-radius: calc(6px * var(--round));
   background: var(--ink) radial-gradient(#fff 1.4px, transparent 1.8px) 3px 2px / 8px 7px;
   cursor: grab;
   visibility: hidden;
@@ -762,7 +766,7 @@ input[type='range']:focus-visible::-moz-range-thumb {
   align-items: center;
   justify-content: center;
   border: 1.5px dashed #a8a39c;
-  border-radius: 10px;
+  border-radius: calc(10px * var(--round));
   font-size: 14px;
   color: var(--quiet);
 }
@@ -785,14 +789,14 @@ input[type='range']:focus-visible::-moz-range-thumb {
   padding-top: 6px;
   text-align: left;
   position: relative;
-  border-radius: 10px;
+  border-radius: calc(10px * var(--round));
 }
 .stop .pile {
   display: flex;
   height: 64px;
   align-items: center;
   justify-content: center;
-  border-radius: 10px;
+  border-radius: calc(10px * var(--round));
   background: var(--soft);
   border: 1px solid var(--line);
   gap: 4px;
@@ -810,7 +814,7 @@ input[type='range']:focus-visible::-moz-range-thumb {
   height: 46px;
   object-fit: cover;
   border: 2px solid #fff;
-  border-radius: 3px;
+  border-radius: calc(3px * var(--round));
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.25);
 }
 .stop i {
@@ -884,7 +888,7 @@ input[type='range']:focus-visible::-moz-range-thumb {
   padding: 16px max(4vw, 16px);
   font-weight: 600;
 }
-#home nav span {
+#home nav > span:first-child {
   flex: 1;
 }
 .hero {
@@ -916,7 +920,7 @@ input[type='range']:focus-visible::-moz-range-thumb {
   margin: 0;
   background: #fff;
   padding: 8px 8px 0;
-  border-radius: 4px;
+  border-radius: calc(4px * var(--round));
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.22);
   width: 34%;
 }
@@ -952,7 +956,7 @@ input[type='range']:focus-visible::-moz-range-thumb {
 .cards button {
   text-align: left;
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: calc(16px * var(--round));
   overflow: hidden;
   background: #fff;
 }
@@ -1050,7 +1054,7 @@ input[type='range']:focus-visible::-moz-range-thumb {
   margin-top: 4px;
   padding: 6px 12px;
   border: 1px solid var(--line);
-  border-radius: 8px;
+  border-radius: calc(8px * var(--round));
   text-align: left;
   white-space: normal;
 }
@@ -1104,7 +1108,7 @@ input[type='range']:focus-visible::-moz-range-thumb {
 }
 .warnbox {
   background: #fff3c4;
-  border-radius: 10px;
+  border-radius: calc(10px * var(--round));
   padding: 10px 12px;
   margin-top: 12px;
   font-size: 14px;
@@ -1115,7 +1119,7 @@ input[type='range']:focus-visible::-moz-range-thumb {
 }
 .bar {
   height: 8px;
-  border-radius: 9px;
+  border-radius: calc(9px * var(--round));
   background: var(--line);
   overflow: hidden;
   margin: 6px 0 12px;
@@ -1143,7 +1147,7 @@ input[type='range']:focus-visible::-moz-range-thumb {
 }
 dialog {
   border: 0;
-  border-radius: 16px;
+  border-radius: calc(16px * var(--round));
   padding: 0;
   width: min(94vw, 560px);
   max-height: 94vh;
@@ -1206,7 +1210,7 @@ dialog .foot.stick {
 .hits button {
   text-align: left;
   padding: 8px 12px;
-  border-radius: 8px;
+  border-radius: calc(8px * var(--round));
   min-height: 42px;
   white-space: normal;
 }
@@ -1221,7 +1225,7 @@ dialog .foot.stick {
 #map {
   width: 100%;
   height: 300px;
-  border-radius: 12px;
+  border-radius: calc(12px * var(--round));
   border: 1px solid var(--line);
   margin-top: 12px;
   cursor: crosshair;
@@ -1247,7 +1251,7 @@ dialog .foot.stick {
   width: 36px;
   height: 36px;
   border: 0;
-  border-radius: 9px;
+  border-radius: calc(9px * var(--round));
   background: var(--ink);
   color: #fff;
   font-size: 22px;
@@ -1258,7 +1262,7 @@ dialog .foot.stick {
   position: relative;
   overflow: clip;
   margin-top: 12px;
-  border-radius: 12px;
+  border-radius: calc(12px * var(--round));
 }
 .bend #map {
   height: 362px;
@@ -1332,7 +1336,7 @@ dialog .foot.stick {
   width: min(420px, calc(100vw - 32px));
   background: #fff;
   border: 1px solid var(--ink);
-  border-radius: 14px;
+  border-radius: calc(14px * var(--round));
   padding: 18px;
   z-index: 98;
 }
@@ -1363,13 +1367,13 @@ dialog .foot.stick {
   background: var(--ink);
   color: #fff;
   padding: 12px 18px;
-  border-radius: 10px;
+  border-radius: calc(10px * var(--round));
   z-index: 99;
   max-width: 90vw;
 }
 .cards article {
   border: 1px solid var(--line);
-  border-radius: 16px;
+  border-radius: calc(16px * var(--round));
   overflow: hidden;
   background: #fff;
   display: flex;
@@ -1412,7 +1416,7 @@ video {
   display: block;
   margin: 0 auto;
   background: #000;
-  border-radius: 12px;
+  border-radius: calc(12px * var(--round));
 }
 .src td {
   padding: 8px 12px 8px 0;
@@ -1471,7 +1475,7 @@ video {
   #phone {
     grid-column: 2;
     height: 100%;
-    border-radius: 12px;
+    border-radius: calc(12px * var(--round));
   }
   #play {
     grid-column: 3;
@@ -1570,7 +1574,7 @@ video {
   left: 5px;
   min-width: 22px;
   height: 22px;
-  border-radius: 11px;
+  border-radius: calc(11px * var(--round));
   background: var(--mark);
   border: 1.5px solid var(--ink);
   font-size: 13px;
@@ -1598,7 +1602,7 @@ video {
   gap: 4px;
   padding: 4px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: calc(10px * var(--round));
   font-size: 13px;
   line-height: 1.25;
   text-align: center;
@@ -1616,7 +1620,7 @@ video {
   display: block;
   width: 100%;
   aspect-ratio: 3 / 4;
-  border-radius: 6px;
+  border-radius: calc(6px * var(--round));
   background: var(--soft);
   object-fit: cover;
 }
@@ -1634,7 +1638,7 @@ video {
   background: #8fc3e8;
   border: 3px solid #fff;
   border-bottom-width: 9px;
-  border-radius: 2px;
+  border-radius: calc(2px * var(--round));
 }
 .picks.enter button:hover b,
 .picks.enter button:focus-visible b,
@@ -1725,7 +1729,7 @@ video {
   min-height: 40px;
   padding: 0 6px;
   border: 1px solid var(--line);
-  border-radius: 10px;
+  border-radius: calc(10px * var(--round));
   background: var(--paper);
   font-size: 14px;
   cursor: pointer;
@@ -1786,4 +1790,122 @@ option:lang(zh-Hans) {
 :lang(ja) .new .note,
 :lang(zh-Hans) .new .note {
   text-wrap: balance;
+}
+
+/* ── interface look, chosen in Settings: corners, edges and accent change the app only, never the video ── */
+:root[data-corner='square'] {
+  --round: 0;
+  --pill: 0;
+}
+:root[data-corner='slight'] {
+  --round: 0.45;
+  --pill: 0.1;
+}
+:root[data-corner='bevel'],
+:root[data-corner='notch'] {
+  --round: 0.9;
+  --pill: 0.14;
+}
+:root[data-corner='bevel']
+  :is(
+    .btn,
+    .cards article,
+    .cards .new,
+    .pick,
+    .picks button,
+    .seg,
+    .seg button,
+    .drop,
+    .uilang,
+    .langbox,
+    dialog,
+    .shots button
+  ) {
+  corner-shape: bevel;
+}
+:root[data-corner='notch']
+  :is(
+    .btn,
+    .cards article,
+    .cards .new,
+    .pick,
+    .picks button,
+    .seg,
+    .seg button,
+    .drop,
+    .uilang,
+    .langbox,
+    dialog,
+    .shots button
+  ) {
+  corner-shape: notch;
+}
+/* Bold edges: black outlines and hard shadows. */
+:root[data-edge='bold']
+  :is(.btn, .cards article, .cards .new, .pick, .picks button, .seg, .drop, .uilang, .langbox),
+:root[data-edge='bold'] :is(.field input:not([type='range']), .field select, #panel select) {
+  border: 2px solid var(--ink);
+}
+:root[data-edge='bold'] :is(.btn, .cards article, .pick) {
+  box-shadow: 3px 3px 0 var(--ink);
+}
+:root[data-edge='bold'] :is(.btn, .cards article, .pick):active:not(:disabled) {
+  transform: translate(2px, 2px);
+  box-shadow: 1px 1px 0 var(--ink);
+}
+:root[data-edge='bold'] :is(.cards .new, .drop) {
+  border-style: dashed;
+  box-shadow: none;
+}
+:root[data-edge='bold'] dialog {
+  border: 3px solid var(--ink);
+  box-shadow: 8px 8px 0 var(--ink);
+}
+/* No edges: flat gray fills and soft shadows instead of lines. */
+:root[data-edge='none'] {
+  --line: #eeebe7;
+}
+:root[data-edge='none'] :is(.btn:not(.main), .pick, .picks button, .uilang, .langbox),
+:root[data-edge='none'] :is(.field input:not([type='range']), .field select, #panel select) {
+  border-color: transparent;
+  background: var(--soft);
+}
+:root[data-edge='none'] :is(.btn:not(.main), .pick, .picks button):hover {
+  background: #ecebe8;
+}
+:root[data-edge='none'] .picks [aria-pressed='true'] {
+  background: var(--mark);
+}
+:root[data-edge='none'] .cards article {
+  border-color: transparent;
+  box-shadow: 0 2px 14px rgba(0, 0, 0, 0.09);
+}
+:root[data-edge='none'] .cards article:hover {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.accents {
+  display: flex;
+  gap: 8px;
+}
+.accents button {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.18);
+}
+.accents [aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px var(--paper),
+    0 0 0 4px var(--ink);
+}
+.row.wrap {
+  flex-wrap: wrap;
+  padding: 6px 0;
+}
+.sethead {
+  margin: 18px 0 0;
+}
+/* Beside the preview the background is gray already: white buttons stay visible there. */
+:root[data-edge='none'] #stage :is(.btn:not(.main), .seg) {
+  background: var(--paper);
 }

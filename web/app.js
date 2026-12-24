@@ -159,6 +159,29 @@ const shown = () => uiLang();
 // A project has one or two video languages (export.langs); `lang` is the one on screen now. The last choice is
 // the default of new projects; before any choice it is the page language.
 const LANGS_KEY = 'studio.videoLanguages';
+// Look of the page (app.css): corners, edges and accent color. The video keeps its own look.
+const LOOK = {
+  corner: { key: 'studio.corner', list: ['square', 'slight', 'round', 'bevel', 'notch'], usual: 'round' },
+  edge: { key: 'studio.edge', list: ['thin', 'bold', 'none'], usual: 'thin' },
+  accent: {
+    key: 'studio.accent',
+    list: ['#ffe04a', '#9be7c4', '#ffb3d1', '#a8d8ff', '#ffc078'],
+    usual: '#ffe04a',
+  },
+};
+const lookOfPage = part => {
+  const { key, list, usual } = LOOK[part],
+    v = localStorage.getItem(key);
+  return list.includes(v) ? v : usual;
+};
+const useStyle = () => {
+  const root = document.documentElement;
+  for (const part of ['corner', 'edge'])
+    if (lookOfPage(part) === LOOK[part].usual) delete root.dataset[part];
+    else root.dataset[part] = lookOfPage(part);
+  root.style.setProperty('--mark', lookOfPage('accent'));
+};
+useStyle();
 const pairNow = () =>
   project ? project.export.langs : videoLangs((localStorage.getItem(LANGS_KEY) || uiLang()).split(','));
 function fixLang() {
@@ -2794,9 +2817,54 @@ $('#tabs').onclick = guard(async e => {
   if (tab === 'export') pollJob();
 });
 
+// Phones: a swipe that starts on a slider scrolls the panel. Only a sideways drag or a tap changes the value;
+// until then the slider's own jump to the finger is held back, and undone when the page scrolls instead.
+let held = null;
+$('#panel').addEventListener(
+  'pointerdown',
+  e => {
+    held =
+      e.pointerType === 'touch' && e.target.type === 'range'
+        ? { r: e.target, was: e.target.value, x: e.clientX, y: e.clientY, sure: false }
+        : null;
+  },
+  true,
+);
+const letGo = () => {
+  if (!held || held.sure) return (held = null);
+  held.sure = true;
+  held.r.dispatchEvent(new Event('input', { bubbles: true }));
+  held = null;
+};
+$('#panel').addEventListener(
+  'pointermove',
+  e => {
+    if (!held || held.sure) return;
+    const dx = Math.abs(e.clientX - held.x),
+      dy = Math.abs(e.clientY - held.y);
+    if (dx > 8 && dx > dy) {
+      held.sure = true;
+      held.r.dispatchEvent(new Event('input', { bubbles: true }));
+    }
+  },
+  true,
+);
+$('#panel').addEventListener('pointerup', letGo, true);
+$('#panel').addEventListener(
+  'pointercancel',
+  () => {
+    if (held && !held.sure) {
+      held.r.value = held.was;
+      slid(held.r);
+    }
+    held = null;
+  },
+  true,
+);
 $('#panel').oninput = e => {
   const b = e.target.dataset.bind;
   if (!b) return;
+  if (held?.r === e.target && !held.sure) return;
   const v = e.target.value,
     path = b.split('.');
   if (e.target.type === 'range') slid(e.target);
@@ -3349,6 +3417,27 @@ const settings = () =>
         ? `<div class="row narrow"><span id="setui"${mark('ui.lang')}></span>` +
           `<select class="langbox" id="ui2" aria-labelledby="setui">${$('.uilang').innerHTML}</select></div>`
         : '') +
+      `<h3 class="sethead"${mark('set.ui')}></h3>` +
+      ['corner', 'edge']
+        .map(
+          part =>
+            `<div class="row wrap"><span id="set-${part}"${mark('set.' + part)}></span>` +
+            `<div class="seg" role="group" aria-labelledby="set-${part}">` +
+            LOOK[part].list
+              .map(k => `<button data-look="${part}" data-v="${k}"${mark(`${part}.${k}`)}></button>`)
+              .join('') +
+            `</div></div>`,
+        )
+        .join('') +
+      `<div class="row wrap"><span id="set-accent"${mark('set.accent')}></span>` +
+      `<div class="accents" role="group" aria-labelledby="set-accent">` +
+      LOOK.accent.list
+        .map(
+          (c, i) =>
+            `<button data-look="accent" data-v="${c}" style="background:${c}"${mark(`accent.${i}`, null, 'i18n-label')}></button>`,
+        )
+        .join('') +
+      `</div></div><p class="note"${mark('set.uiNote')}></p>` +
       (appVersion
         ? `<div class="row"><span${mark('ver.auto')}></span>` +
           `<button class="sw" id="auto" role="switch" aria-checked="${checksUpdates()}"` +
@@ -3381,6 +3470,18 @@ const settings = () =>
       two.onchange = () => setVideoLangs(one.value, two.value);
       fillLangs();
       d.relang = fillLangs;
+      const looks = d.querySelectorAll('[data-look]'),
+        pressed = () =>
+          looks.forEach(b => b.setAttribute('aria-pressed', b.dataset.v === lookOfPage(b.dataset.look)));
+      pressed();
+      looks.forEach(
+        b =>
+          (b.onclick = () => {
+            localStorage.setItem(LOOK[b.dataset.look].key, b.dataset.v);
+            useStyle();
+            pressed();
+          }),
+      );
       if (appVersion) {
         d.querySelector('#auto').onclick = e => {
           localStorage.setItem(AUTO_CHECK, checksUpdates() ? '0' : '1');
@@ -3654,6 +3755,7 @@ for (const s of $$('.uilang')) {
   };
 }
 addEventListener('storage', e => {
+  if (Object.values(LOOK).some(l => l.key === e.key)) useStyle();
   if (e.key === 'studio.language' && e.newValue !== uiLang()) {
     setLang(e.newValue);
     relang();
