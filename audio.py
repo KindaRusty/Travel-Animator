@@ -78,6 +78,45 @@ def hat():
 
 # Drums on every beat; the music ducks under each kick.
 duck = np.ones(N)
+
+
+def play_tune(u):
+    """Music from the note tables in web/tunes.js, in the same steps as web/local/mix.js."""
+    pad = [(1, 1), (2, .42), (3, .2), (4, .1), (5, .05)]
+    low = [(1, 1), (2, .35), (3, .12)]
+    for b in range(int(np.ceil(DUR / u['bar']))):
+        t = b * u['bar']
+        if t >= DUR - .5:
+            break
+        root, notes = u['chords'][b % len(u['chords'])]
+        for m in notes:
+            for det, pan in ((-.06, -.7), (.05, .7)):
+                held = tone(hz(m + det), u['bar'] + .25, pad, att=.3, rel=.4)
+                add(music, t, held, u['pad'], pan)
+        for at, which, up, g, pan in u['notes']:
+            x = tone(hz(notes[which] + 12 * up), u['length'], u['harm'], decay=u['ring'])
+            for late, k in u['echo']:
+                add(music, t + at + late, x, g * k, -pan if late else pan)
+
+        def on(at):
+            return ev['intro'] <= t + at < END - .01
+
+        for at, d, g in u['bass']:
+            if on(at):
+                add(music, t + at, tone(hz(root), d, low, decay=2), g)
+        for at in filter(on, u['kick']):
+            add(drums, t + at, kick(), .42)
+            k = int((t + at) * SR)
+            m = min(N - k, int(.3 * SR))
+            duck[k:k + m] = np.minimum(duck[k:k + m], np.linspace(u['duck'], 1, m))
+        for at in filter(on, u['snare']):
+            add(drums, t + at, clap(), .06)
+        for at in filter(on, u['hat']):
+            add(drums, t + at, hat(), .022, .3)
+
+
+if ev.get('tune'):
+    play_tune(ev['tune'])
 beat = np.arange(ev['intro'], END - .01, .5) if bars else []
 for i, t in enumerate(beat):
     add(drums, t, kick(), .5)

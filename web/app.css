@@ -1989,11 +1989,24 @@ option:lang(zh-Hans) {
 .proposal .reset {
   justify-self: start;
 }
-#facebox {
-  align-items: center;
+.tools .note {
+  align-self: center;
 }
-#facebox[hidden] {
-  display: none;
+.webnotes {
+  margin-top: 16px;
+}
+.webnotes p {
+  max-width: 70ch;
+}
+/* The website when the browser is too old: the message alone. */
+.sorry {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px;
+}
+.sorry p {
+  max-width: 46ch;
 }
 @media (max-width: 620px) {
   #asum {

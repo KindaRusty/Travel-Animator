@@ -253,7 +253,7 @@ function level(x, rms, top) {
 }
 
 /** The whole soundtrack. `ev`: timeline; decoded sounds are passed as stereo pairs. */
-export function mix(ev, { musicVol: MV, sfxVol: SV, builtin, song }) {
+export function mix(ev, { musicVol: MV, sfxVol: SV, builtin, tune, song }) {
   const DUR = ev.duration,
     END = ev.end,
     N = floor(DUR * SR),
@@ -291,35 +291,65 @@ export function mix(ev, { musicVol: MV, sfxVol: SV, builtin, song }) {
       if (ev.intro <= at && at < END) add(music, at, tone(hz(root), 0.23, BASS, { decay: 3 }), 0.19);
     }
   }
-  // Drums on every beat; the music ducks under each kick.
-  if (builtin) {
-    const kick = wave(0.32 * SR, t => sin(TAU * (46 * t + (9 * (1 - exp(-t * 28))) / 2.2)) * exp(-t * 11));
-    const duck = new Float32Array(N).fill(1),
+  // Drums; the music ducks under each kick.
+  const duck = new Float32Array(N).fill(1);
+  const kick = (t, gain, low) => {
+    add(
+      drums,
+      t,
+      wave(0.32 * SR, s => sin(TAU * (46 * s + (9 * (1 - exp(-s * 28))) / 2.2)) * exp(-s * 11)),
+      gain,
+    );
+    const k = floor(t * SR),
       len = floor(0.3 * SR);
+    for (let j = 0; j < len && k + j < N; j++) duck[k + j] = min(duck[k + j], low + ((1 - low) * j) / len);
+  };
+  const clap = (t, gain) => {
+    const x = diff(white(rng, 0.2 * SR + 1));
+    add(
+      drums,
+      t,
+      wave(x.length, (s, j) => x[j] * exp(-s * 26)),
+      gain,
+    );
+  };
+  const hat = (t, gain) => {
+    const y = diff(diff(white(rng, 0.06 * SR + 2)));
+    add(
+      drums,
+      t,
+      wave(y.length, (s, j) => y[j] * exp(-s * 80)),
+      gain,
+      0.3,
+    );
+  };
+  if (builtin)
     for (let i = 0, t = ev.intro; t < END - 0.01; i++, t = ev.intro + i * 0.5) {
-      add(drums, t, kick, 0.5);
-      const k = floor(t * SR);
-      for (let j = 0; j < len && k + j < N; j++) duck[k + j] = min(duck[k + j], 0.5 + (0.5 * j) / len);
-      if (i % 2) {
-        const x = diff(white(rng, 0.2 * SR + 1));
-        add(
-          drums,
-          t,
-          wave(x.length, (s, j) => x[j] * exp(-s * 26)),
-          0.085,
-        );
-      }
-      const y = diff(diff(white(rng, 0.06 * SR + 2)));
-      add(
-        drums,
-        t + 0.25,
-        wave(y.length, (s, j) => y[j] * exp(-s * 80)),
-        0.03,
-        0.3,
-      );
+      kick(t, 0.5, 0.5);
+      if (i % 2) clap(t, 0.085);
+      hat(t + 0.25, 0.03);
     }
-    for (const c of music) for (let i = 0; i < N; i++) c[i] *= duck[i];
+  // The other tunes come as note tables (web/tunes.js); audio.py plays them in the same steps.
+  for (let b = 0; tune && b * tune.bar < DUR - 0.5; b++) {
+    const t = b * tune.bar,
+      [root, notes] = tune.chords[b % tune.chords.length],
+      on = at => ev.intro <= t + at && t + at < END - 0.01;
+    for (const m of notes)
+      for (const side of [-1, 1]) {
+        const held = tone(hz(m + (side < 0 ? -0.06 : 0.05)), tune.bar + 0.25, PAD, { att: 0.3, rel: 0.4 });
+        add(music, t, held, tune.pad, side * 0.7);
+      }
+    for (const [at, which, up, g, pan] of tune.notes) {
+      const x = tone(hz(notes[which] + 12 * up), tune.length, tune.harm, { decay: tune.ring });
+      for (const [late, k] of tune.echo) add(music, t + at + late, x, g * k, late ? -pan : pan);
+    }
+    for (const [at, d, g] of tune.bass)
+      if (on(at)) add(music, t + at, tone(hz(root), d, BASS, { decay: 2 }), g);
+    for (const at of tune.kick.filter(on)) kick(t + at, 0.42, tune.duck);
+    for (const at of tune.snare.filter(on)) clap(t + at, 0.06);
+    for (const at of tune.hat.filter(on)) hat(t + at, 0.022);
   }
+  if (builtin || tune) for (const c of music) for (let i = 0; i < N; i++) c[i] *= duck[i];
 
   // Effects chosen by the user.
   const pick = ev.pick;

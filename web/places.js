@@ -64,3 +64,18 @@ export function townsIn(list, area) {
       break;
   return inside;
 }
+/**
+ * Rows from the smaller form of the version without a server (tools/www_assets.py): the list in columns, coordinates in
+ * thousandths of a degree. `others` holds the further names of each place; without them only the shown names are found.
+ */
+export function unpackPlaces({ vi, en, areas, area, lat, lon, people }, others) {
+  const names = vi.split('\n'),
+    english = en.split('\n'),
+    more = others?.split('\n');
+  return names.map((n, i) => {
+    const e = english[i] || n,
+      [code, region] = areas[area[i]],
+      keys = more ? [...new Set([strip(n), strip(e), ...more[i].split('|')])].filter(Boolean).join('|') : '';
+    return [n, e, code, region, lat[i] / 1000, lon[i] / 1000, people[i], keys];
+  });
+}

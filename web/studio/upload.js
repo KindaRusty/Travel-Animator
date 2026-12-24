@@ -2,6 +2,7 @@
 import { fault } from '/web/shared.js';
 import { t as T } from '/web/i18n.js';
 import { $, uid, failed, say } from './base.js';
+import { photoInfo } from './photo-info.js';
 
 const converted = new WeakMap();
 /** A HEIC photo as JPEG, converted once; other files as they are. */
@@ -74,6 +75,9 @@ export async function uploadOne(f, label, pid, signal) {
     blur: [],
     thumb: false,
   };
+  // When it was taken, for the captions the page can write (captions.js); a file's own date says too little.
+  const { time, exact } = await photoInfo(f);
+  if (exact) item.taken = time;
   if (!video) return item;
   const clip = { start: 0, len: Math.min(4, r.dur), sound: false };
   return { ...item, kind: 'video', dur: r.dur, w: r.w, h: r.h, hasAudio: r.hasAudio, clip };

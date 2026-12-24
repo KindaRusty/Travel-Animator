@@ -14,23 +14,41 @@ function unroll(ring) {
   const turn = 360 * Math.round(out.reduce((a, q) => a + q[0], 0) / out.length / 360);
   return turn ? out.map(([lo, la]) => [lo - turn, la]) : out;
 }
-let shapes = null;
-const loadShapes = () =>
-  (shapes ||= Promise.all([loadWorld('50m'), loadWorld('10m')]).then(w =>
-    w.map(fs => {
-      const p = new Path2D();
-      for (const f of fs)
-        if (f.geometry)
-          for (const poly of f.geometry.type === 'Polygon'
-            ? [f.geometry.coordinates]
-            : f.geometry.coordinates)
-            for (const r of poly) {
-              unroll(r).forEach(([x, y], i) => (i ? p.lineTo(x, -y) : p.moveTo(x, -y)));
-              p.closePath();
-            }
-      return p;
-    }),
-  ));
+const shapes = {};
+/**
+ * Land at resolution '50m' or '10m': { rings, box, path } for every polygon. One path of the whole world takes seconds
+ * to build, so each polygon gets its own when it is first seen.
+ */
+const loadShapes = res =>
+  (shapes[res] ||= loadWorld(res)
+    .then(all =>
+      all
+        .flatMap(({ geometry: g }) => (!g ? [] : g.type === 'Polygon' ? [g.coordinates] : g.coordinates))
+        .map(polygon => {
+          const rings = polygon.map(unroll),
+            box = [Infinity, Infinity, -Infinity, -Infinity];
+          for (const [x, y] of rings[0]) {
+            box[0] = Math.min(box[0], x);
+            box[1] = Math.min(box[1], y);
+            box[2] = Math.max(box[2], x);
+            box[3] = Math.max(box[3], y);
+          }
+          return { rings, box, path: null };
+        }),
+    )
+    .catch(e => {
+      delete shapes[res];
+      throw e;
+    }));
+function pathOf(shape) {
+  if (shape.path) return shape.path;
+  const p = (shape.path = new Path2D());
+  for (const ring of shape.rings) {
+    ring.forEach(([x, y], i) => (i ? p.lineTo(x, -y) : p.moveTo(x, -y)));
+    p.closePath();
+  }
+  return p;
+}
 export const country = c => {
   try {
     return new Intl.DisplayNames([locale()], { type: 'region' }).of(c);
@@ -52,7 +70,9 @@ export const dot = (c, x, y, r, fill) => {
   c.stroke();
 };
 /** White land with borders; drawn three times when the view reaches past the 180th meridian. */
-function drawLand(c, paths, { lon, z, W, X, Y }) {
+function drawLand(c, land, { lon, lat, z, W, H, X, Y }) {
+  const wide = W / 2 / z,
+    high = H / 2 / z / 1.08;
   for (const w of [-360, 0, 360]) {
     if (Math.abs(lon - w) > 220 + W / 2 / z) continue;
     c.save();
@@ -61,9 +81,12 @@ function drawLand(c, paths, { lon, z, W, X, Y }) {
     c.fillStyle = '#fff';
     c.strokeStyle = '#a8a39c';
     c.lineWidth = 1 / z;
-    const p = paths[z > 24 ? 1 : 0];
-    c.fill(p, 'evenodd');
-    c.stroke(p);
+    for (const s of land) {
+      const [x0, y0, x1, y1] = s.box;
+      if (x1 + w < lon - wide || x0 + w > lon + wide || y1 < lat - high || y0 > lat + high) continue;
+      c.fill(pathOf(s), 'evenodd');
+      c.stroke(pathOf(s));
+    }
     c.restore();
   }
 }
@@ -141,7 +164,8 @@ export function mapView(cv, start, { over, click, grab, towns = false, wheel = c
     labels = [],
     spots = [],
     hover = null,
-    paths = null,
+    coarse = null,
+    fine = null,
     tm;
   const W = cv.clientWidth,
     H = height,
@@ -150,12 +174,22 @@ export function mapView(cv, start, { over, click, grab, towns = false, wheel = c
   cv.height = H * dpr;
   const X = lo => W / 2 + (lo - lon) * z,
     Y = la => H / 2 - (la - lat) * z * 1.08;
+  let asked = false;
+  const loadFine = async () => {
+    if (asked) return;
+    asked = true;
+    fine = await loadShapes('10m').catch(() => null);
+    if (fine) paint();
+  };
   const paint = () => {
     if (!cv.isConnected) return;
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
     c.fillStyle = '#dbe5e8';
     c.fillRect(0, 0, W, H);
-    if (paths) drawLand(c, paths, { lon, z, W, X, Y });
+    // Close up the finer borders, once they are there.
+    if (z > 24 && !fine) loadFine();
+    const land = (z > 24 && fine) || coarse;
+    if (land) drawLand(c, land, { lon, lat, z, W, H, X, Y });
     c.textAlign = 'left';
     spots = drawPlaceNames(c, labels, X, Y, { font: getComputedStyle(cv).fontFamily, hover, W, H });
     over?.(c, X, Y, W, H);
@@ -300,8 +334,8 @@ export function mapView(cv, start, { over, click, grab, towns = false, wheel = c
     }
     paint();
   };
-  loadShapes().then(p => {
-    paths = p;
+  loadShapes('50m').then(land => {
+    coarse = land;
     paint();
   });
   names();

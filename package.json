@@ -9,6 +9,7 @@
   "scripts": {
     "start": "node server.js --open",
     "test": "node --test --test-force-exit --test-concurrency=1 \"tests/*.test.js\"",
+    "web": "node tools/build-web.mjs",
     "clean": "node tools/clean.mjs"
   },
   "dependencies": {

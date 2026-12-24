@@ -158,9 +158,12 @@ const loadImg = src =>
   retry(() => image(src)).catch(() => {
     throw fail('e.image', { name: src });
   });
-/** Width and height of a JPEG, read from its header; null when it is something else. */
-async function jpegSize(blob) {
+/** Width and height of a JPEG or WebP, read from its header; null when it is something else. */
+async function pictureSize(blob) {
   const d = new DataView(await blob.slice(0, 1 << 18).arrayBuffer());
+  // "VP8 ": the lossy kind of WebP.
+  if (d.byteLength > 30 && d.getUint32(12) === 0x56503820)
+    return [d.getUint16(26, true) & 0x3fff, d.getUint16(28, true) & 0x3fff];
   for (let i = 2; i + 9 < d.byteLength && d.getUint8(i) === 0xff; i += 2 + d.getUint16(i + 2)) {
     const kind = d.getUint8(i + 1);
     if (kind >= 0xc0 && kind <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(kind))
@@ -171,7 +174,7 @@ async function jpegSize(blob) {
 /** A map picture, no side longer than `most`; `full` is its width in the file. */
 async function mapPicture(src, most) {
   const blob = await get(src, r => r.blob()),
-    [w, h] = (await jpegSize(blob)) || [0, 0],
+    [w, h] = (await pictureSize(blob)) || [0, 0],
     k = most / Math.max(w, h);
   const image = await createImageBitmap(blob, {
     imageOrientation: 'flipY',
@@ -797,7 +800,8 @@ export async function createEngine(out, { quality = 1 } = {}) {
   const cam = new THREE.PerspectiveCamera(40, WIDTH / HEIGHT, 0.02, 60);
 
   // Map pictures no larger than the graphics chip takes. The preview is at most 648 pixels wide, so half of the
-  // full size (a quarter of the memory) looks the same there. LITE is set on phones with little memory.
+  // full size (a quarter of the memory) looks the same there. LITE is set on phones with little memory: they get a
+  // small file of their own, because shrinking the large one needs its full size in memory first.
   const lite = window.LITE || window.parent.LITE,
     preview = quality < 1,
     chip = gl.capabilities.maxTextureSize;
@@ -809,7 +813,11 @@ export async function createEngine(out, { quality = 1 } = {}) {
     tex.image.close();
   };
   const earthTex = new THREE.Texture(
-    (await mapPicture('/assets/earth16k.jpg', Math.min(chip, lite ? 4096 : preview ? 8192 : 16384))).image,
+    (
+      await (lite
+        ? mapPicture('/assets/earth4k.jpg', Math.min(chip, 4096))
+        : mapPicture('/assets/earth16k.jpg', Math.min(chip, preview ? 8192 : 16384)))
+    ).image,
   );
   earthTex.flipY = false;
   earthTex.anisotropy = 16;

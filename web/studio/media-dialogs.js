@@ -2,6 +2,7 @@
 import { MIN_CLIP, MAX_CLIP, isVideo } from '/web/shared.js';
 import { t as T, mark } from '/web/i18n.js';
 import { clamp, num, dialog } from './base.js';
+import { suggestCrop } from './focus.js';
 
 /** Markup of the range picker. */
 function clipMarkup(m) {
@@ -179,8 +180,9 @@ function photoMarkup(m, src) {
     `<p class="note" id="how"></p><div class="canvasbox" id="box">` +
     `<img alt="" src="${src}">` +
     `</div>
-  <div class="tools" id="facebox" hidden><button class="btn" id="faces"${mark('face.find')}></button>` +
-    `<span class="note" id="facesaid" role="status"></span></div>` +
+  <div class="tools"><button class="btn" id="suggest"${mark('edit.suggest')}></button>` +
+    `<button class="btn" id="faces"${mark('face.find')} hidden></button>` +
+    `<span class="note" id="toolsaid" role="status"></span></div>` +
     `
   <div class="foot"><button class="btn left" id="clear"></button>` +
     `<button class="btn" data-close${mark('btn.cancel')}></button>` +
@@ -277,7 +279,8 @@ export function photoDialog(m, src, find) {
                 .join('')}</div>`,
           );
         d.querySelector('#how').textContent = T(mode === 'crop' ? 'edit.howCrop' : 'edit.howBlur');
-        d.querySelector('#facebox').hidden = !find || mode !== 'blur';
+        d.querySelector('#faces').hidden = !find || mode !== 'blur';
+        d.querySelector('#suggest').hidden = mode !== 'crop';
         d.querySelector('#clear').textContent = T(mode === 'crop' ? 'edit.all' : 'edit.noBlur');
       };
       d.relang = paint;
@@ -286,10 +289,15 @@ export function photoDialog(m, src, find) {
         if (!b) return;
         mode = b.dataset.m;
         for (const q of b.parentElement.children) q.setAttribute('aria-pressed', q === b);
+        told();
         paint();
       };
       const told = (key, vars) => {
-        const el = d.querySelector('#facesaid');
+        const el = d.querySelector('#toolsaid');
+        if (!key) {
+          delete el.dataset.i18n;
+          return void (el.textContent = '');
+        }
         el.dataset.i18n = key;
         if (vars) el.dataset.vars = JSON.stringify(vars);
         else delete el.dataset.vars;
@@ -307,6 +315,23 @@ export function photoDialog(m, src, find) {
           paint();
         } catch (e) {
           told(e.key || 'face.unavailable', e.params);
+        } finally {
+          b.disabled = false;
+        }
+      };
+      d.querySelector('#suggest').onclick = async e => {
+        const b = e.currentTarget,
+          im = box.querySelector('img');
+        b.disabled = true;
+        try {
+          await im.decode();
+          // Where faces can be found, the crop keeps them; covered ones count as well.
+          const faces = find ? await find().catch(() => []) : [];
+          if (!d.contains(b)) return;
+          const found = suggestCrop(im, faces);
+          crop = found || [0, 0, 1, 1];
+          told(found ? 'edit.suggested' : 'edit.whole');
+          paint();
         } finally {
           b.disabled = false;
         }

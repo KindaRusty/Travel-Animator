@@ -106,36 +106,41 @@ function fromVideo(d) {
   return { time: utc + zone, ...place };
 }
 /** A date in the names cameras and chat apps give: IMG_20261224_101500.jpg, PXL_..., 2026-12-24 10.15.00.png */
-export function dateInName(name) {
+export const dateInName = name => fromName(name)?.time ?? null;
+function fromName(name) {
   const m =
     /(?:^|\D)(20\d\d)[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?:[-_. ]+(?:at )?([01]\d|2[0-3])[-_.]?([0-5]\d)[-_.]?([0-5]\d))?/.exec(
       name,
     );
   // Without a time: noon, so that it stays among the photos of that day.
-  return m ? clock(+m[1], +m[2], +m[3], +(m[4] || 12), +(m[5] || 0), +(m[6] || 0)) : null;
+  const time = m && clock(+m[1], +m[2], +m[3], +(m[4] || 12), +(m[5] || 0), +(m[6] || 0));
+  return m && time !== null ? { time, exact: !!m[4] } : null;
 }
 const HEAD = 1 << 18;
 /**
- * { time, lat, lon, guess } of a file. `time` is wall clock time in milliseconds; `guess` is true when it only
- * comes from the file's date. Missing parts are left out.
+ * { time, lat, lon, guess, exact } of a file. `time` is wall clock time in milliseconds; `guess` is true when it only
+ * comes from the file's date, `exact` when the clock of the place told the hour: not for videos, whose zone is worked
+ * out, nor for names that hold only a day. Missing parts are left out.
  */
 export async function photoInfo(file) {
+  const video = /^video\//.test(file.type) || /\.(mp4|mov|m4v)$/i.test(file.name);
   let got = {};
   try {
     const head = new DataView(await file.slice(0, HEAD).arrayBuffer());
-    if (/^video\//.test(file.type) || /\.(mp4|mov|m4v)$/i.test(file.name)) {
+    if (video) {
       got = fromVideo(head);
       if (got.time === undefined && file.size > HEAD)
         got = fromVideo(new DataView(await file.slice(-(4 << 20)).arrayBuffer()));
     } else if (head.byteLength > 4 && head.getUint16(0) === 0xffd8) got = fromJpeg(head);
     else
       got = fromAnywhere(file.size <= HEAD ? head : new DataView(await file.slice(0, 2 << 20).arrayBuffer()));
+    if (got.time !== undefined && !video) got.exact = true;
   } catch (e) {
     console.warn('No date read from', file.name, e);
   }
   if (got.time === undefined) {
-    const named = dateInName(file.name);
-    if (named !== null) got.time = named;
+    const named = fromName(file.name);
+    if (named) Object.assign(got, { time: named.time, ...(named.exact && !video && { exact: true }) });
     else if (file.lastModified) {
       const at = new Date(file.lastModified);
       Object.assign(got, { time: at.getTime() - at.getTimezoneOffset() * 60000, guess: true });

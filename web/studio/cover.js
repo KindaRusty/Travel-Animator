@@ -5,7 +5,8 @@ import { fault } from '/web/shared.js';
 export async function coverPicture(id, lang, seconds) {
   const frame = document.createElement('iframe');
   frame.style.cssText = 'position:fixed;left:-9999px;width:1080px;height:1920px;border:0;visibility:hidden';
-  frame.src = `/web/capture.html?src=/api/projects/${id}&lang=${lang}`;
+  const src = `/api/projects/${id}`;
+  frame.src = `/web/capture.html?src=${encodeURIComponent(src)}&lang=${lang}`;
   document.body.append(frame);
   try {
     const page = frame.contentWindow,

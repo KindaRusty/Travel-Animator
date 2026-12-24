@@ -21,6 +21,8 @@ gh release create v1.1.0 (Get-ChildItem dist\release\*).FullName --repo KindaRus
 | `update-android.txt`, `update-android.sig` | the same for the APK |
 | `SHA256SUMS.txt` | for people who want to compare what they downloaded |
 
+The website has its own build: see [WEB.md](WEB.md).
+
 ## The two private keys
 
 | Key | Signs | If it is lost | If somebody else gets it |

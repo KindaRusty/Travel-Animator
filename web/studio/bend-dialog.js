@@ -2,7 +2,8 @@
 import { routeLine } from '/web/engine.js';
 import { MAX_VIA, textIn } from '/web/shared.js';
 import { t as T, uiLang, mark } from '/web/i18n.js';
-import { $, clamp, say, dialog } from './base.js';
+import { $, clamp, say, dialog, pickFile, guard } from './base.js';
+import { readTrack, bendsFromTrack } from './track.js';
 import { nearLon, fitRoute, drawRoute, segmentAt, longestSegment, mapView } from './maps.js';
 
 function bendMarkup() {
@@ -15,7 +16,8 @@ function bendMarkup() {
     `
   <div class="tools"><button class="btn" id="addpt"${mark('bend.add')}>` +
     `</button><button class="btn warn" id="delpt"${mark('bend.del')}></button>` +
-    `<button class="btn" id="straight"${mark('bend.straight')}></button></div>` +
+    `<button class="btn" id="straight"${mark('bend.straight')}></button>` +
+    `<button class="btn" id="fromfile"${mark('track.btn')}></button></div>` +
     `
   <div class="foot"><button class="btn" data-close${mark('btn.cancel')}>` +
     `</button><button class="btn main" id="ok"${mark('btn.done')}></button></div>` +
@@ -175,6 +177,18 @@ export function bendDialog(a, b, was) {
         sync();
         d.querySelector('#addpt').focus();
       };
+      d.querySelector('#fromfile').onclick = guard(async () => {
+        const [file] = await pickFile(
+          // Phones do not know these endings and would offer no file at all.
+          matchMedia('(pointer: coarse)').matches ? '' : '.gpx,.kml',
+        );
+        if (!file || !d.contains(cv)) return;
+        const points = readTrack(await file.text());
+        via = bendsFromTrack(points, a, b, MAX_VIA);
+        chosen = -1;
+        sync();
+        say('track.done');
+      });
       d.querySelector('#ok').onclick = () => close(via);
       d.relang = sync;
       sync();

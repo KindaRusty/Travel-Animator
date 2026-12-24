@@ -63,9 +63,9 @@ function fitClip(m, dur) {
   m.clip.start = Math.max(0, Math.min(m.clip.start, dur - m.clip.len));
   m.clip.len = Math.min(m.clip.len, dur - m.clip.start);
 }
-/** Creates a project from such a file and returns its id. Nothing is left behind when it fails. */
+/** Creates a project from such a file and returns { id, left }: `left` is the message about what was left out. Nothing is left behind when it fails. */
 export async function openProject(file, step = () => {}) {
-  let entries, p;
+  let entries, p, left;
   try {
     entries = await unzip(file);
     // Another program may have put everything into one folder.
@@ -100,7 +100,24 @@ export async function openProject(file, step = () => {}) {
           console.warn(e);
           throw fault('pack.bad');
         });
-        now.set(from, await api(`/api/projects/${id}/upload?kind=${kind}`, 'POST', null, blob));
+        now.set(
+          from,
+          await api(`/api/projects/${id}/upload?kind=${kind}`, 'POST', null, blob).catch(e => {
+            // The browser and the phone take shorter songs than the Windows app: go on without this one.
+            if (e.key !== 'e.songLong') throw e;
+            left = 'pack.songLong';
+            return {};
+          }),
+        );
+      }
+      if (!now.get(from).file) {
+        if (h === p.audio) Object.assign(h, { music: 'builtin', file: null, name: null });
+        else {
+          h.kind = 'none';
+          delete h.file;
+        }
+        step(++n / holders.length);
+        continue;
       }
       const { file: name, dur } = now.get(from);
       h.file = name;
@@ -109,7 +126,7 @@ export async function openProject(file, step = () => {}) {
     }
     const { rev } = await api('/api/projects/' + id);
     await api('/api/projects/' + id, 'PUT', { ...p, id, rev });
-    return id;
+    return { id, left };
   } catch (e) {
     await api('/api/projects/' + id, 'DELETE').catch(() => {});
     throw e;

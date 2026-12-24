@@ -373,7 +373,7 @@ test('a project from photos, then through a file into a second one', { timeout: 
       () => (window.WRONG = 'opened'),
       e => (window.WRONG = e.key),
     );
-    return openProject(packed);
+    return (await openProject(packed)).id;
   }, p.id);
   assert.equal(await page.evaluate(() => window.WRONG), 'pack.bad');
   const q = (await S.api('/api/projects/' + second)).body,

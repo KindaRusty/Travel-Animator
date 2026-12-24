@@ -26,6 +26,7 @@ import {
   textIn,
   videoLangs,
   VIDEO_LANGS,
+  fill,
 } from '/web/shared.js';
 import { VIDEO_TEXT } from '/web/lang/video.js';
 import {
@@ -61,6 +62,9 @@ import { fitLength } from '/web/studio/fit-length.js';
 import { hues, colorsFrom } from '/web/studio/palette.js';
 import { coverPicture } from '/web/studio/cover.js';
 import { saveProject, openProject } from '/web/studio/project-file.js';
+import { TUNES } from '/web/tunes.js';
+import { webSettings, wireWebSettings, webNotes } from '/web/studio/web-page.js';
+import { captionsFor } from '/web/studio/captions.js';
 import { fileName, saveFile } from '/web/studio/save-file.js';
 import { t as T, uiLang, locale, errorText, mark, apply, setLang, LANGS } from '/web/i18n.js';
 
@@ -248,6 +252,8 @@ function save() {
   }));
 }
 addEventListener('beforeunload', e => {
+  // On the web the page itself does the exporting.
+  if (window.WEB?.exporting()) e.preventDefault();
   if (dirty || sending) {
     if (dirty) save();
     e.preventDefault();
@@ -258,13 +264,15 @@ addEventListener('beforeunload', e => {
 async function mayClose() {
   if ((dirty || sending) && !(await save())) return false;
   const job = exportsInfo?.job;
-  const busy = project && job && ['queued', 'running'].includes(job.status);
+  const busy = window.WEB?.exporting() || (project && job && ['queued', 'running'].includes(job.status));
   return !busy || !!(await confirmBox('close.title', 'close.text', 'close.yes'));
 }
 /** The Windows app calls this when its window is closed. */
 window.closeApp = async () => window.chrome.webview.postMessage((await mayClose()) ? 'close' : 'stay');
 
 startUpdates(mayClose);
+// Asked by the other open tabs before all of them change to a new version.
+if (window.WEB) window.WEB.unsaved = () => dirty || !!sending;
 
 // ───────── preview ─────────
 let again = null,
@@ -1529,6 +1537,10 @@ const panels = {
                 field(T('text.trip', { n: i + 1 }), project.trips[i], 'trips.' + i),
               ).join(''))
           : '') +
+        (allMedia().length
+          ? `<h3>${T('cap.head')}</h3><button class="btn wide" data-act="captions">${T('cap.btn')}</button>` +
+            `<p class="note" style="margin-top:6px">${T('cap.help', { example: esc(captionSample()) })}</p>`
+          : '') +
         `
       `) +
       `<h3>${T('text.fonts')}</h3><div class="fonts">` +
@@ -1561,7 +1573,11 @@ const panels = {
       `<h2>${T('mu.title')}</h2><h3>${T('mu.bg')}</h3>` +
       (`` +
         press(
-          [['builtin', T('mu.builtin')], ...(a.file ? [['file', T('mu.mine')]] : []), ['none', T('mu.none')]],
+          [
+            ...['builtin', ...Object.keys(TUNES)].map(k => [k, T('mu.' + k)]),
+            ...(a.file ? [['file', T('mu.mine')]] : []),
+            ['none', T('mu.none')],
+          ],
           a.music,
           'music',
         ) +
@@ -1665,7 +1681,7 @@ const panels = {
                     `<div class="tools" style="margin-top:6px">` +
                     `<button class="btn" data-act="watch" data-v="${esc(f.file)}">` +
                     `${T('ex.watch')}</button>` +
-                    (window.TA?.share
+                    (window.TA?.share || window.WEB?.canShare
                       ? `<button class="btn" data-act="share" data-v="${esc(f.file)}">${T('share.btn')}</button>`
                       : '') +
                     `<a class="btn" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit" ` +
@@ -1673,13 +1689,17 @@ const panels = {
                     `${T('ex.download')}</a></div></div>`,
                 )
                 .join('') +
-              `<button `) +
-            `class="btn wide" data-act="folder">${T(window.TA ? 'ex.gallery' : 'ex.folder')}</button>` +
+              (window.WEB
+                ? ''
+                : `<button class="btn wide" data-act="folder">${T(window.TA ? 'ex.gallery' : 'ex.folder')}</button>`)) +
             (window.TA ? `<p class="note">${T('ex.saved')}</p>` : '')
           : ''))
     );
   },
 };
+const seenTimes = new Map();
+const captionSample = () =>
+  fill(VIDEO_TEXT[lang].day.morning, { place: textIn(project.places[project.stops[0].to].name, lang) });
 const jobHtml = () => {
   const j = exportsInfo.job;
   if (!j || j.status === 'done') return '';
@@ -1696,7 +1716,7 @@ const jobHtml = () => {
                 `<i style="width:${i.progress * 100}%"></i></div></div>`,
             )
             .join('') +
-          (`<p class="note">${T('job.keep')}</p><button class="btn wide" data-act="cancel">` +
+          (`<p class="note">${T(window.WEB ? 'web.keepOpen' : 'job.keep')}</p><button class="btn wide" data-act="cancel">` +
             `${T('job.cancel')}</button>`)
         : ''))
   );
@@ -1995,7 +2015,9 @@ const acts = {
         m,
         isVideo(m) ? thumbOf(m) + '&big=1' : `/projects/${project.id}/media/${m.file}`,
         // Faces move in a video, so a box of its first picture would not cover them.
-        isVideo(m) ? null : () => api(`/api/projects/${project.id}/faces`, 'POST', { file: m.file }),
+        isVideo(m) || (window.WEB && !window.FaceDetector)
+          ? null
+          : () => api(`/api/projects/${project.id}/faces`, 'POST', { file: m.file }),
       );
     if (r) update(() => Object.assign(m, r));
   },
@@ -2219,8 +2241,8 @@ const acts = {
       () => setPlay(false),
     ),
   folder: () => api(`/api/projects/${project.id}/folder`, 'POST'),
-  share: v => {
-    if (!window.TA.share(v)) say('share.gone');
+  async share(v) {
+    if (!(await (window.WEB ? window.WEB.share(project.id, v) : window.TA.share(v)))) say('share.gone');
   },
   async fit(v) {
     const pid = project.id;
@@ -2258,6 +2280,35 @@ const acts = {
       { n: () => num(length, 1) },
       9000,
     );
+  },
+  /** Captions from the time and place of each photo, where the person wrote none. */
+  async captions() {
+    const pid = project.id;
+    // Photos added before the page noted their time still carry it, unless they were made smaller.
+    await Promise.all(
+      allMedia().map(async ({ m }) => {
+        if (m.taken !== undefined || isVideo(m)) return;
+        const file = await fetch(`/projects/${pid}/media/${m.file}`).then(r => r.blob());
+        const { time, exact } = await photoInfo(new File([file], m.name || '', { lastModified: 0 }));
+        if (exact) seenTimes.set(m.file, time);
+      }),
+    ).catch(e => console.warn(e));
+    if (project?.id !== pid) return;
+    let n = 0;
+    update(
+      p => {
+        for (const s of p.stops) {
+          for (const m of s.media)
+            if (m.taken === undefined && seenTimes.has(m.file)) m.taken = seenTimes.get(m.file);
+          for (const [m, text] of captionsFor(s.media, p.places[s.to], p.export.langs)) {
+            m.caption = { ...m.caption, ...text };
+            n++;
+          }
+        }
+      },
+      { at: 'keep' },
+    );
+    say(n ? 'cap.done' : 'cap.none', { n }, 6000);
   },
   /** Colors of the photos: every photo counts the same. */
   async palette() {
@@ -2461,8 +2512,10 @@ const settings = () =>
           `<p class="note"${mark('ver.now', { v: updates.version })}></p>` +
           `<p><button class="btn" id="checknow"${mark('ver.check')}></button></p>`
         : '') +
+      (window.WEB ? webSettings() : '') +
       `<div class="foot"><button class="btn main" data-close${mark('btn.done')}></button></div></div>`,
     d => {
+      if (window.WEB) wireWebSettings(d);
       const one = d.querySelector('#vl1'),
         two = d.querySelector('#vl2');
       const option = l => `<option value="${l}" lang="${LANGS[l].tag}">${LANGS[l].name}</option>`;
@@ -2582,7 +2635,7 @@ async function home() {
   polling++;
   $('#editor').hidden = true;
   $('#home').hidden = false;
-  document.title = T('app.title');
+  document.title = T(window.WEB ? 'web.tab' : 'app.title');
   const all = await api('/api/projects'),
     covers = all.flatMap(p => p.covers.map(f => [p.id, f])).slice(0, 3),
     img = ([id, f]) => `/projects/${id}/thumb/${f}`;
@@ -2622,6 +2675,7 @@ async function home() {
       .join('') +
     (`<button class="new" data-new><b>${T('home.new')}</b><span class="note">` +
       `${T('home.newNote')}</span></button>`);
+  if (window.WEB) webNotes(all.length);
   $('#cards').onclick = guard(async e => {
     const b = e.target.closest('button');
     if (!b) return;
@@ -2653,8 +2707,10 @@ async function home() {
     const [file] = await pickFile('.zip,application/zip');
     if (!file) return;
     say('pack.opening', {}, 600000);
-    const id = await openProject(file, k => say('pack.reading', { p: Math.round(k * 100) }, 600000));
-    say('pack.opened', {}, 3000);
+    const { id, left } = await openProject(file, k =>
+      say('pack.reading', { p: Math.round(k * 100) }, 600000),
+    );
+    say(left || 'pack.opened', {}, left ? 8000 : 3000);
     return openMade(id);
   });
 }
@@ -2685,6 +2741,7 @@ async function create(list) {
     langs: pairNow(),
     place: { id: 'n-' + uid().slice(0, 8), name: r.name, code: r.code, lat: r.lat, lon: r.lon },
   });
+  window.WEB?.persist();
   location.hash = '/' + id;
 }
 $('#sources').onclick = () =>
@@ -2695,7 +2752,7 @@ $('#sources').onclick = () =>
           .map(
             k =>
               `<tr><td><b${mark('src.' + k)}></b></td>` +
-              `<td${k === 'places' || k === 'app' ? ` id="src${k}"` : mark(`src.${k}Text`)}></td></tr>`,
+              `<td${k === 'places' || k === 'app' ? ` id="src${k}"` : mark(k === 'export' && (window.WEB || window.TA) ? 'src.exportWeb' : `src.${k}Text`)}></td></tr>`,
           )
           .join('') +
         `</table>`) +
@@ -2791,7 +2848,7 @@ addEventListener('storage', e => {
   }
 });
 apply();
-document.title = T('app.title');
+document.title = T(window.WEB ? 'web.tab' : 'app.title');
 const route = guard(async () => {
   const id = location.hash.slice(2);
   if (dirty && project) await save();

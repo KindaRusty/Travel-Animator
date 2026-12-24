@@ -29,6 +29,7 @@ import {
 } from './web/shared.js';
 import { upgradeProject, FOLDERS, CACHE_FOLDERS } from './web/upgrade.js';
 import { search, nearestPlace, townsIn } from './web/places.js';
+import { tuneOf } from './web/tunes.js';
 import * as video from './video.js';
 
 // The two environment variables are for isolated test runs that leave the real projects alone.
@@ -492,6 +493,7 @@ async function mixAudio(project, events, signal) {
     settings.sfxVol,
     ...(clips.length ? [clipVol] : []),
     ...(chosen ? [pick] : []),
+    ...(tuneOf(settings.music) ? [tuneOf(settings.music)] : []),
   ];
   const key = crypto.createHash('sha1').update(JSON.stringify(inputs)).digest('hex').slice(0, 16);
   const out = path.join(dir, key + '.wav');
@@ -517,6 +519,7 @@ async function mixAudio(project, events, signal) {
       pick,
       clips: clips.map((c, i) => ({ t: c.t, wav: parts[i] })),
       clipVol: clipVol / 100,
+      tune: tuneOf(settings.music),
     };
     fs.writeFileSync(eventsFile, JSON.stringify(mix));
     const args = [

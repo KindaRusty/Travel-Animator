@@ -31,11 +31,12 @@ def draw(scale=1., shape=True):
     return im
 
 
-draw().save('desktop/icon.ico', sizes=[(n, n) for n in (16, 24, 32, 48, 64, 128, 256)])
-for name, n in (('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)):
-    folder = f'android/res/mipmap-{name}'
-    os.makedirs(folder, exist_ok=True)
-    draw().resize((n, n), Image.LANCZOS).save(f'{folder}/icon.png')
-    # Adaptive icon foreground: 108 dp canvas, only the middle 66 dp is always visible.
-    fg = draw(.56, shape=False).resize((n * 9 // 4, n * 9 // 4), Image.LANCZOS)
-    fg.save(f'{folder}/icon_fg.png')
+if __name__ == '__main__':
+    draw().save('desktop/icon.ico', sizes=[(n, n) for n in (16, 24, 32, 48, 64, 128, 256)])
+    for name, n in (('mdpi', 48), ('hdpi', 72), ('xhdpi', 96), ('xxhdpi', 144), ('xxxhdpi', 192)):
+        folder = f'android/res/mipmap-{name}'
+        os.makedirs(folder, exist_ok=True)
+        draw().resize((n, n), Image.LANCZOS).save(f'{folder}/icon.png')
+        # Adaptive icon foreground: 108 dp canvas, only the middle 66 dp is always visible.
+        fg = draw(.56, shape=False).resize((n * 9 // 4, n * 9 // 4), Image.LANCZOS)
+        fg.save(f'{folder}/icon_fg.png')

@@ -16,6 +16,16 @@ export const VIDEO_TEXT = {
       ship: 'TÀU THỦY',
       walk: 'ĐI BỘ',
     },
+    // Photo captions by time of day (web/studio/captions.js).
+    day: {
+      night: 'Đêm ở {place}',
+      dawn: 'Bình minh ở {place}',
+      morning: 'Buổi sáng ở {place}',
+      noon: 'Buổi trưa ở {place}',
+      afternoon: 'Buổi chiều ở {place}',
+      dusk: 'Hoàng hôn ở {place}',
+      evening: 'Buổi tối ở {place}',
+    },
     date: (y, m, d) => `${d}/${m}/${y}`,
   },
   en: {
@@ -33,6 +43,15 @@ export const VIDEO_TEXT = {
       motorbike: 'MOTORBIKE RIDES',
       ship: 'BOAT RIDES',
       walk: 'WALKS',
+    },
+    day: {
+      night: 'Night in {place}',
+      dawn: 'Dawn in {place}',
+      morning: 'Morning in {place}',
+      noon: 'Midday in {place}',
+      afternoon: 'Afternoon in {place}',
+      dusk: 'Dusk in {place}',
+      evening: 'Evening in {place}',
     },
     date: (y, m, d) =>
       new Date(Date.UTC(y, m - 1, d))
@@ -55,6 +74,15 @@ export const VIDEO_TEXT = {
       ship: '船',
       walk: '徒歩',
     },
+    day: {
+      night: '{place}の夜更け',
+      dawn: '{place}の夜明け',
+      morning: '{place}の朝',
+      noon: '{place}の昼',
+      afternoon: '{place}の午後',
+      dusk: '{place}の夕暮れ',
+      evening: '{place}の夜',
+    },
     date: (y, m, d) => `${y}年${m}月${d}日`,
   },
   zh: {
@@ -72,6 +100,15 @@ export const VIDEO_TEXT = {
       motorbike: '摩托车',
       ship: '轮船',
       walk: '步行',
+    },
+    day: {
+      night: '{place}的深夜',
+      dawn: '{place}的黎明',
+      morning: '{place}的早晨',
+      noon: '{place}的正午',
+      afternoon: '{place}的午后',
+      dusk: '{place}的黄昏',
+      evening: '{place}的夜晚',
     },
     date: (y, m, d) => `${y}年${m}月${d}日`,
   },

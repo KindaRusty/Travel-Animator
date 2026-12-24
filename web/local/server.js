@@ -17,8 +17,9 @@ import {
   retry,
   VIDEO_LANGS,
 } from '/web/shared.js';
+import { tuneOf } from '/web/tunes.js';
 import { upgradeProject } from '/web/upgrade.js';
-import { search, nearestPlace, townsIn } from '/web/places.js';
+import { search, nearestPlace, townsIn, unpackPlaces } from '/web/places.js';
 import { read, write, remove, list } from './store.js';
 import { hasSound } from './mp4.js';
 import * as media from './media.js';
@@ -66,6 +67,12 @@ async function newId(name) {
   return id;
 }
 async function save(id, project) {
+  // Two open tabs must not both save on top of the same version.
+  return navigator.locks
+    ? navigator.locks.request('save-' + id, () => saveNow(id, project))
+    : saveNow(id, project);
+}
+async function saveNow(id, project) {
   const old = await load(id);
   if (project.rev !== old.rev) throw bad('e.conflict', 409);
   const wrong = problemInfo(upgradeProject(project));
@@ -195,10 +202,13 @@ async function upload(id, kind, body, signal) {
   let ext = Object.keys(rules.exts).find(e => rules.exts[e](head)),
     info = {};
   if (!ext) throw bad('e.format');
-  if (kind === 'audio')
+  if (kind === 'audio') {
+    // Decoded sound takes 23 MB a minute, and all of it is held in memory.
+    if ((await media.length(body)) > MAX_SONG * 60) throw bad('e.songLong', 400, { n: MAX_SONG });
     await media.decode(await body.arrayBuffer()).catch(() => {
       throw bad('e.badAudio');
     });
+  }
   if (kind === 'image') {
     // Phone cameras make 12 to 200 megapixels; keep what the video can use.
     const im = await createImageBitmap(body).catch(() => {
@@ -225,6 +235,8 @@ async function upload(id, kind, body, signal) {
   }
   return { file, ...info };
 }
+/** Longest sound file, in minutes. */
+const MAX_SONG = 15;
 const isClip = file => /\.(mp4|mov|m4v)$/i.test(file);
 async function mediaFile(id, file) {
   const found = await read(at(id, 'media', file));
@@ -246,11 +258,23 @@ async function thumbnail(id, file, query) {
   await write(cached, made);
   return made;
 }
-/** Faces in a photo, found by Android: [left, top, right, bottom] fractions of the upright picture. */
+/** Faces in a photo, found by Android or by the browser: [left, top, right, bottom] fractions of the upright picture. */
 async function findFaces(id, file) {
   if (isClip(file || '')) throw bad('e.noPhoto', 404);
-  const small = await media.shrink(await mediaFile(id, file), 1280, 0.92),
-    found = window.TA?.faces?.(await base64(small));
+  const small = await media.shrink(await mediaFile(id, file), 1280, 0.92);
+  if (window.FaceDetector) {
+    const im = await createImageBitmap(small),
+      { width: w, height: h } = im;
+    try {
+      const faces = await new FaceDetector({ maxDetectedFaces: 30 }).detect(im);
+      return faces.map(({ boundingBox: b }) => [b.left / w, b.top / h, b.right / w, b.bottom / h]);
+    } catch (e) {
+      console.warn('FaceDetector:', e.message); // Some systems have the name but no detector.
+    } finally {
+      im.close();
+    }
+  }
+  const found = window.TA?.faces?.(await base64(small));
   if (!found) throw bad('face.unavailable', 501);
   return JSON.parse(found);
 }
@@ -270,7 +294,7 @@ function frameRequest(id, file, query) {
 /** For the drawing page of an export: a frame by its address, as a picture instead of a JPEG. */
 window.clipFrame = async address => {
   const url = new URL(address, location.origin),
-    [, , id, , file] = decodeURIComponent(url.pathname).split('/');
+    [file, , id] = decodeURIComponent(url.pathname).split('/').reverse();
   return media.liveFrame(...frameRequest(id, file, url.searchParams));
 };
 
@@ -338,7 +362,13 @@ async function mixAudio(project, events) {
       const { duration, end, intro, outro } = events;
       return sound('mix', [
         { duration, end, intro, outro, legs, clips, pick, clipVol: (s.clipVol ?? 100) / 100 },
-        { musicVol: s.musicVol / 100, sfxVol: s.sfxVol / 100, builtin: s.music === 'builtin', song },
+        {
+          musicVol: s.musicVol / 100,
+          sfxVol: s.sfxVol / 100,
+          builtin: s.music === 'builtin',
+          tune: tuneOf(s.music),
+          song,
+        },
       ]);
     })();
     mixes.set(key, work);
@@ -357,6 +387,17 @@ async function sample(name) {
 }
 
 // ───────── export ─────────
+let light = null;
+// Browsers take the lock back whenever the page is hidden.
+document.addEventListener('visibilitychange', () => {
+  if (!window.TA && document.visibilityState === 'visible' && exporting()) awake(true);
+});
+/** Keeps the screen on: a phone that falls asleep stops the export. */
+async function awake(on) {
+  if (window.TA) return window.TA.keepAwake(on);
+  await light?.release().catch(() => {});
+  light = on ? await navigator.wakeLock?.request('screen').catch(() => null) : null;
+}
 const jobs = new Map();
 let chain = Promise.resolve();
 const active = j => ['queued', 'running'].includes(j.status);
@@ -383,7 +424,7 @@ async function startJob(id, { langs, quality }) {
   chain = chain.then(async () => {
     if (job.stop.signal.aborted) return (job.status = 'cancelled');
     job.status = 'running';
-    window.TA?.keepAwake(true);
+    await awake(true);
     try {
       for (const item of job.items) {
         const { file, duration } = await renderVideo({
@@ -404,7 +445,7 @@ async function startJob(id, { langs, quality }) {
       job.status = job.stop.signal.aborted ? 'cancelled' : 'failed';
       job.fault = e.key ? note(e.key, e.params) : { error: e.message };
     } finally {
-      window.TA?.keepAwake(false);
+      await awake(false);
     }
   });
   return job;
@@ -426,14 +467,26 @@ export async function toGallery(id, name) {
 }
 
 // ───────── requests ─────────
-let placesList;
-const places = () =>
-  (placesList ||= retry(() => fetch('/assets/places.json'))
-    .then(r => r.json())
-    .catch(e => {
-      placesList = null;
-      throw e;
-    }));
+const data = new Map();
+/** A data file, loaded once; a failed try is not kept. */
+function once(key, load) {
+  if (!data.has(key)) {
+    const work = load();
+    data.set(key, work);
+    work.catch(() => data.delete(key));
+  }
+  return data.get(key);
+}
+const dataFile = path => once(path, () => retry(() => fetch(path)).then(r => r.json()));
+/** The places by position; `searching` needs their other names too, a second file as large as the first. */
+const places = searching =>
+  once(searching ? 'search' : 'map', async () => {
+    const [list, names] = await Promise.all([
+      dataFile('/assets/places.json'),
+      searching ? dataFile('/assets/names.json') : null,
+    ]);
+    return unpackPlaces(list, names);
+  });
 
 async function projectFile([, id, area, file], query) {
   const mime = MIME[file.split('.').pop().toLowerCase()] || 'application/octet-stream';
@@ -507,7 +560,7 @@ async function handle(address, method, body, signal) {
   if (root === 'projects' && segments.length === 4) return projectFile(segments, query);
   if (area === 'projects') return projects(segments, query, method, body, signal);
   if (area === 'places') {
-    if (query.has('q')) return json(search(await places(), query.get('q')));
+    if (query.has('q')) return json(search(await places(true), query.get('q')));
     const lat = +query.get('lat'),
       lon = +query.get('lon');
     if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) throw bad('e.badCoords');

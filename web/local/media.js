@@ -427,3 +427,18 @@ export function wav([l, r]) {
   head.setUint32(40, data.byteLength, true);
   return new Blob([head, data], { type: 'audio/wav' });
 }
+/** Seconds of a sound file as its header tells; 0 when it does not. */
+export const length = blob =>
+  new Promise(ok => {
+    const el = new Audio(),
+      url = URL.createObjectURL(blob),
+      done = s => {
+        URL.revokeObjectURL(url);
+        ok(Number.isFinite(s) ? s : 0);
+      };
+    el.preload = 'metadata';
+    el.onloadedmetadata = () => done(el.duration);
+    el.onerror = () => done(0);
+    setTimeout(done, 5000, 0);
+    el.src = url;
+  });

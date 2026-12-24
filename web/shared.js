@@ -375,6 +375,7 @@ function checkMedia(media) {
     const badBlur = !Array.isArray(m?.blur || []) || !(m?.blur || []).every(frac);
     if (!isObj(m) || !str(m.file, FILE) || !frac(m.crop) || badBlur) return ['p.photo'];
     if (!has(m.frame, v => Object.hasOwn(FRAMES, v))) return ['p.look'];
+    if (!has(m.taken, v => Number.isFinite(v) && Math.abs(v) < 4.1e12)) return ['p.photo'];
   }
   for (const m of media) if (m.kind !== undefined && !videoOK(m)) return ['p.video'];
   return null;

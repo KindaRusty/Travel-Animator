@@ -58,7 +58,9 @@ function updateNews({ state, version, size, p }) {
     // Android asks before installing. The card stays for a second try, for example after an export.
     updateCard(line('ver.ready'), btn('ver.later', 'later') + btn('ver.install', 'install', 'main'));
     install();
-  } else if (state === 'waiting') updateCard(line('ver.waiting'), btn('btn.close', 'later'));
+  } else if (state === 'web')
+    updateCard(line('ver.web'), btn('ver.later', 'later') + btn('ver.reload', 'reload', 'main'));
+  else if (state === 'waiting') updateCard(line('ver.waiting'), btn('btn.close', 'later'));
   else if (state === 'failed') updateCard(line('ver.failed'), btn('btn.close', 'later'));
   else if (state === 'cancelled') updateCard('');
   else if (byHand && (state === 'none' || state === 'offline')) say('ver.' + state, {}, 6000);
@@ -70,6 +72,10 @@ $('#update').onclick = e => {
   if (act === 'skip') localStorage.setItem(SKIPPED, $('#update').dataset.version);
   if (act === 'update' || act === 'cancel') toApp(act);
   if (act === 'install') return install();
+  if (act === 'reload')
+    return mayClose().then(async ok => {
+      if (ok && !(await window.WEB.useNew())) say('web.busy', {}, 6000);
+    });
   if (act === 'update') updateNews({ state: 'loading', p: 0 });
   else updateCard('');
 };

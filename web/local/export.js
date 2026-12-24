@@ -8,6 +8,7 @@ const W = 1080,
   H = 1920,
   FPS = 30,
   SR = 48000;
+const noEncoder = () => fault(window.TA ? 'e.noEncoder' : 'e.noEncoderWeb');
 const BITRATE = { small: 4e6, good: 10e6, best: 18e6 };
 
 /** The first H.264 setting this device can encode. */
@@ -24,11 +25,11 @@ async function videoConfig(quality) {
     };
     if ((await VideoEncoder.isConfigSupported(config).catch(() => null))?.supported) return config;
   }
-  throw fault('e.noEncoder');
+  throw noEncoder();
 }
 /** The WebView's own encoder: fast, uses the phone's or computer's video chip. */
 async function webEncoder(quality, out, error) {
-  if (!('VideoEncoder' in window)) throw fault('e.noEncoder');
+  if (!('VideoEncoder' in window)) throw noEncoder();
   const config = await videoConfig(quality);
   const encoder = new VideoEncoder({ output: (c, m) => out.addVideo(c, m), error });
   encoder.configure(config);
@@ -114,13 +115,13 @@ export async function renderVideo(options) {
   }
 }
 async function render({ src, lang, quality, audio, onProgress, signal }, makeEncoder) {
-  if (!('AudioEncoder' in window)) throw fault('e.noEncoder');
+  if (!('AudioEncoder' in window)) throw noEncoder();
   let broken = null;
   const check = () => {
     if (signal.aborted) throw fault('e.cancelled');
     if (broken) throw broken;
   };
-  if (!(await AudioEncoder.isConfigSupported(AUDIO).catch(() => null))?.supported) throw fault('e.noEncoder');
+  if (!(await AudioEncoder.isConfigSupported(AUDIO).catch(() => null))?.supported) throw noEncoder();
   const stage = await openStage(src, lang, check);
   const out = new Mp4Writer({ width: W, height: H, fps: FPS, sampleRate: SR });
   const error = e => (broken = fault('e.encode', { error: e.message }));
