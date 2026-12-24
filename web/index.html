@@ -5,14 +5,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width" />
     <title></title>
-    <link
-      rel="icon"
-      href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='8' fill='%23ffe04a'/><path d='M5 23Q16 0 27 23' fill='none' stroke='%231a1a1d' stroke-width='3.5' stroke-linecap='round'/></svg>"
-    />
+    <link rel="icon" href="/web/icon.svg" type="image/svg+xml" />
     <link rel="stylesheet" href="/node_modules/@fontsource/be-vietnam-pro/400.css" />
     <link rel="stylesheet" href="/node_modules/@fontsource/be-vietnam-pro/500.css" />
     <link rel="stylesheet" href="/node_modules/@fontsource/be-vietnam-pro/600.css" />
     <link rel="stylesheet" href="/node_modules/@fontsource/be-vietnam-pro/800.css" />
+    <link rel="stylesheet" href="/web/icons.css" />
     <link rel="stylesheet" href="/web/app.css" />
     <script type="importmap">
       { "imports": { "three": "/node_modules/three/build/three.module.js" } }
@@ -24,21 +22,12 @@
       <nav>
         <span data-i18n="app.title"></span
         ><span class="navset"
-          ><button class="btn gear" data-i18n-label="set.title" data-i18n-title="set.title">
-            <svg
-              viewBox="0 0 24 24"
-              width="20"
-              height="20"
-              fill="none"
-              stroke="currentColor"
-              stroke-width="2"
-              stroke-linecap="round"
-              aria-hidden="true"
-            >
-              <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
-              <circle cx="16" cy="7" r="3" />
-              <circle cx="8" cy="17" r="3" />
-            </svg></button
+          ><button
+            class="btn gear"
+            data-i18n-label="set.title"
+            data-i18n-title="set.title"
+            data-icon="settings"
+          ></button
           ><select class="uilang" data-i18n-label="ui.lang"></select
         ></span>
       </nav>
@@ -47,8 +36,8 @@
           <h1 data-i18n="home.h1"></h1>
           <p data-i18n="home.intro"></p>
           <div class="start">
-            <button class="btn main" id="new" data-i18n="home.create"></button>
-            <button class="btn" id="newphotos" data-i18n="auto.btn"></button>
+            <button class="btn main" id="new" data-icon="newproject" data-i18n="home.create"></button>
+            <button class="btn" id="newphotos" data-icon="fromphotos" data-i18n="auto.btn"></button>
           </div>
         </div>
         <div class="table" id="table"></div>
@@ -56,7 +45,7 @@
       <section class="shelf">
         <div class="shelfhead">
           <h2 data-i18n="home.projects"></h2>
-          <button class="btn" id="openfile" data-i18n="pack.open"></button>
+          <button class="btn" id="openfile" data-icon="openfile" data-i18n="pack.open"></button>
         </div>
         <div class="cards" id="cards"></div>
         <div class="note webnotes" id="webnotes" hidden></div>
@@ -66,32 +55,23 @@
 
     <div id="editor" hidden>
       <header>
-        <button class="btn" id="back" data-i18n="nav.projects"></button>
+        <button class="btn" id="back" data-icon="back" data-i18n="nav.projects"></button>
         <input class="name" id="name" data-i18n-label="new.name" maxlength="120" />
-        <button class="btn" id="undo" data-i18n="nav.undo"></button
-        ><button class="btn" id="redo" data-i18n="nav.redo"></button>
+        <button class="btn" id="undo" data-icon="undo" data-i18n="nav.undo"></button
+        ><button class="btn" id="redo" data-icon="redo" data-i18n="nav.redo"></button>
         <button class="note saved" id="saved" data-i18n-title="nav.history"></button><span class="sp"></span>
         <div class="seg" id="ratio" role="group" data-i18n-label="ratio.label">
           <button data-v="0.7" data-i18n-title="ratio.73">7:3</button
           ><button data-v="0.6" data-i18n-title="ratio.64">6:4</button
           ><button data-v="0.5" data-i18n-title="ratio.55">5:5</button>
         </div>
-        <button class="btn main" id="export" data-i18n="nav.export"></button>
-        <button class="btn gear" data-i18n-label="set.title" data-i18n-title="set.title">
-          <svg
-            viewBox="0 0 24 24"
-            width="20"
-            height="20"
-            fill="none"
-            stroke="currentColor"
-            stroke-width="2"
-            stroke-linecap="round"
-            aria-hidden="true"
-          >
-            <path d="M4 7h9M19 7h1M4 17h1M11 17h9" />
-            <circle cx="16" cy="7" r="3" />
-            <circle cx="8" cy="17" r="3" />
-          </svg></button
+        <button class="btn main" id="export" data-icon="export" data-i18n="nav.export"></button>
+        <button
+          class="btn gear"
+          data-i18n-label="set.title"
+          data-i18n-title="set.title"
+          data-icon="settings"
+        ></button
         ><select class="uilang" data-i18n-label="ui.lang"></select>
       </header>
       <aside id="side">
@@ -113,7 +93,7 @@
           <div id="wait" data-i18n="globe.loading"></div>
         </div>
         <div id="play">
-          <button class="btn" id="pp" disabled data-i18n="play.play"></button
+          <button class="btn" id="pp" data-icon="play" disabled data-i18n="play.play"></button
           ><span id="time">0:00 / 0:00</span>
           <div class="seg" id="lang" role="group" data-i18n-label="video.text"></div>
           <span class="note" id="hint"></span>
@@ -134,7 +114,7 @@
     <div id="upload" hidden>
       <span role="status"></span>
       <div class="bar"><i></i></div>
-      <button class="btn" id="stopup" data-i18n="btn.cancel"></button>
+      <button class="btn" id="stopup" data-icon="cancel" data-i18n="btn.cancel"></button>
     </div>
     <dialog id="dlg"></dialog>
     <input type="file" id="pickfile" hidden />

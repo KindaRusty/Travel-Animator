@@ -3,6 +3,7 @@ import { textIn } from '/web/shared.js';
 import { t as T, uiLang, mark } from '/web/i18n.js';
 import { esc, api, say, list, guard, dialog } from './base.js';
 import { country, dot, mapView } from './maps.js';
+import { ART } from './art.js';
 
 const shown = uiLang;
 function placeMarkup(title, ask, extra) {
@@ -35,7 +36,7 @@ function hitsMarkup(found, typed) {
   const button = (p, i) =>
     `<button type="button" data-h="${i}">${esc(p.name[own])} <span>` +
     `${esc(list(about(p).filter(Boolean)))}</span></button>`;
-  const empty = found && typed.trim().length > 1 ? `<p class="note">${T('place.none')}</p>` : '';
+  const empty = found && typed.trim().length > 1 ? `<div class="nohit">${ART.places}<p class="note">${T('place.none')}</p></div>` : '';
   return (found || []).map(button).join('') || empty;
 }
 

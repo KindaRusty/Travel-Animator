@@ -23,7 +23,8 @@ The build needs `assets/` (map data, not in git), so it runs on the owner's comp
 | File | Task |
 |---|---|
 | `tools/build-web.mjs` | copies `build/www`, puts the sub-folder in front of all addresses, writes the manifest, the page head and the list of files with their hashes |
-| `tools/web_assets.py` | icons, map pictures as WebP |
+| `tools/web_assets.py` | map pictures as WebP |
+| `tools/brand/web/` | icons (made by `tools/brand.mjs`) and the pictures of the install window (`wide-*` 1280 × 800, `narrow-*` 390 × 800 at double size, taken from the English page) |
 | `web/local/head.html` | title, description, content security policy |
 | `web/local/sw.js` | service worker: hands `/api` and `/projects` to the page, keeps the files of the app under their hash |
 | `web/local/web.js` | checks the browser, new versions, sharing, installing |

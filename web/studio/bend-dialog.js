@@ -14,10 +14,10 @@ function bendMarkup() {
     `<canvas id="map"${mark('bend.map', null, 'i18n-label')}></canvas><div id="pts">` +
     `</div></div><p class="note" id="count" role="status"></p>` +
     `
-  <div class="tools"><button class="btn" id="addpt"${mark('bend.add')}>` +
-    `</button><button class="btn warn" id="delpt"${mark('bend.del')}></button>` +
+  <div class="tools"><button class="btn" id="addpt" data-icon="add"${mark('bend.add')}>` +
+    `</button><button class="btn warn" id="delpt" data-icon="delete"${mark('bend.del')}></button>` +
     `<button class="btn" id="straight"${mark('bend.straight')}></button>` +
-    `<button class="btn" id="fromfile"${mark('track.btn')}></button></div>` +
+    `<button class="btn" id="fromfile" data-icon="openfile"${mark('track.btn')}></button></div>` +
     `
   <div class="foot"><button class="btn" data-close${mark('btn.cancel')}>` +
     `</button><button class="btn main" id="ok"${mark('btn.done')}></button></div>` +

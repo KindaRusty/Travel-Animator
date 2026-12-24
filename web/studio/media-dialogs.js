@@ -20,7 +20,7 @@ function clipMarkup(m) {
     `
   <p class="note" id="cliprange" role="status"></p>` +
     `<div class="tools" style="margin-top:0">` +
-    `<button class="btn" id="playclip"${mark('clip.play')}></button></div>` +
+    `<button class="btn" id="playclip" data-icon="play"${mark('clip.play')}></button></div>` +
     `
   <div class="row" style="margin-top:12px">` +
     `<span${mark(m.hasAudio ? 'clip.sound' : 'clip.soundNone')}></span>` +
@@ -175,12 +175,12 @@ function photoMarkup(m, src) {
   return (
     `<div class="in"><h2${mark(isVideo(m) ? 'edit.video' : 'edit.photo')}></h2>` +
     `<div class="chips" id="mode">` +
-    `<button aria-pressed="true" data-m="crop"${mark('edit.crop')}></button>` +
-    `<button aria-pressed="false" data-m="blur"${mark('edit.blur')}></button></div>` +
+    `<button aria-pressed="true" data-m="crop" data-icon="crop"${mark('edit.crop')}></button>` +
+    `<button aria-pressed="false" data-m="blur" data-icon="blur"${mark('edit.blur')}></button></div>` +
     `<p class="note" id="how"></p><div class="canvasbox" id="box">` +
     `<img alt="" src="${src}">` +
     `</div>
-  <div class="tools"><button class="btn" id="suggest"${mark('edit.suggest')}></button>` +
+  <div class="tools"><button class="btn" id="suggest" data-icon="suggest"${mark('edit.suggest')}></button>` +
     `<button class="btn" id="faces"${mark('face.find')} hidden></button>` +
     `<span class="note" id="toolsaid" role="status"></span></div>` +
     `

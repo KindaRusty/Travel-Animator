@@ -2,7 +2,12 @@
   <a href="https://kindarusty.github.io/"><img src="docs/images/banner.png" alt="Four frames of one trip, drawn in the four themes of Travel Animator" width="100%"></a>
 </p>
 
-<h1 align="center">Travel Animator</h1>
+<h1 align="center">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/images/logo-dark.svg">
+    <img src="docs/images/logo.svg" alt="Travel Animator" height="56">
+  </picture>
+</h1>
 
 <p align="center">
   Free, open-source travel map video maker: turn a trip into a vertical map video.<br>
@@ -91,6 +96,7 @@ npm start
 | `server.js`, `render.js`, `video.js` | web server, MP4 export, video files |
 | `audio.py`, `sfx.py` | music, mixing and sound effects |
 | `desktop/`, `android/` | the Windows and Android apps; `faces.cpp` asks Windows for the faces in a photo |
+| `tools/brand/` | drawings of the logo and the icons; `node tools/brand.mjs` makes all files from them |
 | `tools/`, `tests/` | scripts for map data and packages; `npm test` |
 | `build/`, `dist/` | made by the scripts, not in git; `npm run clean` lists what can go, `npm run clean -- --yes` deletes it |
 

@@ -65,6 +65,7 @@ import { saveProject, openProject } from '/web/studio/project-file.js';
 import { TUNES } from '/web/tunes.js';
 import { webSettings, wireWebSettings, webNotes } from '/web/studio/web-page.js';
 import { captionsFor } from '/web/studio/captions.js';
+import { ART } from '/web/studio/art.js';
 import { fileName, saveFile } from '/web/studio/save-file.js';
 import { t as T, uiLang, locale, errorText, mark, apply, setLang, LANGS } from '/web/i18n.js';
 
@@ -500,10 +501,10 @@ function soundPanel() {
     (`` +
       (a.kind !== 'none'
         ? `${slider(T('sound.vol'), 'stop.sound.vol', a.vol ?? 100, 0, 100)}<button ` +
-          `class="btn wide" data-act="hearamb">${T('btn.hear')}</button>`
+          `class="btn wide" data-act="hearamb" data-icon="hear">${T('btn.hear')}</button>`
         : '') +
       `<button `) +
-    `class="btn wide" data-act="ambfile">` +
+    `class="btn wide" data-act="ambfile" data-icon="addsong">` +
     `${T(a.file ? 'sound.changeFile' : 'sound.addFile')}</button>` +
     `<p class="note" style="margin-top:6px">${T('sound.formats')}</p>`
   );
@@ -537,6 +538,7 @@ function setPlay(on) {
   if (on === playing) return;
   playing = on;
   text('#pp', on ? 'play.stop' : 'play.play');
+  $('#pp').dataset.icon = on ? 'stop' : 'play';
   const id = ++playId;
   sharpness(on);
   if (!on) {
@@ -662,7 +664,7 @@ function track() {
     x += 112;
     html += `<div class="cell endcard"><span class="pile">${T('tl.end')}</span></div>`;
   }
-  $('#blocks').innerHTML = html + `<button class="btn add" data-add>${T('tl.add')}</button>`;
+  $('#blocks').innerHTML = html + `<button class="btn add" data-add data-icon="add">${T('tl.add')}</button>`;
   marksel();
   ruler();
 }
@@ -1142,15 +1144,20 @@ async function addPhotos(files, i) {
 }
 
 // ───────── left panel ─────────
+/** Attribute that puts an icon of web/icons.css before the text. */
+const icon = name => (name ? ` data-icon="${name}"` : '');
 const press = (list, on, act) =>
   `<div class="chips">` +
   (`` +
     list
-      .map(([v, l]) => `<button data-act="${act}" data-v="${v}" aria-pressed="${v === on}">${l}</button>`)
+      .map(
+        ([v, l, i]) =>
+          `<button data-act="${act}" data-v="${v}" aria-pressed="${v === on}"${icon(i)}>${l}</button>`,
+      )
       .join('') +
     `</div>`);
-const toggle = (l, on, act, v) =>
-  `<div class="row"><span>${l}</span>` +
+const toggle = (l, on, act, v, i) =>
+  `<div class="row"><span${icon(i)}>${l}</span>` +
   `<button class="sw" role="switch" aria-checked="${!!on}" aria-label="${l}" ` +
   `data-act="${act}" data-v="${v}"></button></div>`;
 /** Text field of the video language on screen. */
@@ -1374,12 +1381,13 @@ const panels = {
   trip() {
     if (sel < 0)
       return (
-        `<h2>${T('trip.origin')}</h2><button class="pick" data-act="place"><b>` +
+        `<h2>${T('trip.origin')}</h2><button class="pick" data-act="place"><b data-icon="pin">` +
         `${esc(pname(-1, shown()))}</b><span>${T('trip.changePlace')}</span></button>` +
         `<p class="note" style="margin-top:12px">${T('trip.originHelp')}</p>` +
-        `<button class="btn main wide" data-act="add">` +
+        (project.stops.length ? '' : ART.legs) +
+        `<button class="btn main wide" data-act="add" data-icon="add">` +
         `${T(project.stops.length ? 'trip.addHead' : 'trip.addFirst')}</button>` +
-        `<button class="btn wide" data-act="fromphotos">${T('auto.btn')}</button>` +
+        `<button class="btn wide" data-act="fromphotos" data-icon="fromphotos">${T('auto.btn')}</button>` +
         `<p class="note" style="margin-top:6px">${T('auto.about')}</p>`
       );
     const s = stop(),
@@ -1393,15 +1401,15 @@ const panels = {
       `${T('trip.legOf', { i: i + 1, n: project.stops.length })}</p>` +
       `
       <div class="two"><div class="field">` +
-      `${T('trip.to')}<button class="pick" data-act="place"><b>` +
+      `<span data-icon="pin">${T('trip.to')}</span><button class="pick" data-act="place"><b>` +
       `${esc(pname(i, shown()))}</b><span>${T('trip.change')}</span></button></div>` +
       `<label class="field">` +
-      `${T('trip.date')}<input type="date" data-bind="stop.date" ` +
+      `<span data-icon="calendar">${T('trip.date')}</span><input type="date" data-bind="stop.date" ` +
       `value="${esc(s.date)}" style="min-height:48px"></label></div>
       <h3>` +
       `${T('trip.by')}</h3>` +
       `${press(
-        Object.keys(WAYS).map(k => [k, T('way.' + k)]),
+        Object.keys(WAYS).map(k => [k, T('way.' + k), k]),
         s.by,
         'by',
       )}
@@ -1409,7 +1417,7 @@ const panels = {
       (`` +
         (WAYS[s.by].fly
           ? ''
-          : `<button class="btn wide" data-act="bend" ${straight(i) ? 'disabled' : ''}>` +
+          : `<button class="btn wide" data-act="bend" data-icon="bend" ${straight(i) ? 'disabled' : ''}>` +
             `${T('bend.title')}</button>` +
             (`` +
               (s.via?.length
@@ -1445,22 +1453,23 @@ const panels = {
       `) +
       (`` +
         (n < MAX_MEDIA
-          ? `<button class="drop" data-act="photos"><b>${T('trip.drop')}</b>` + `${T('trip.types')}</button>`
+          ? `<button class="drop" data-act="photos">${n ? '' : ART.photos}` +
+            `<b data-icon="addphoto">${T('trip.drop')}</b>${T('trip.types')}</button>`
           : '') +
         `
       `) +
       (`` +
         (m
           ? `${field(T('trip.caption'), m.caption, 'cap')}<div class="tools">` +
-            `${isVideo(m) ? `<button class="btn" data-act="clip">${T('trip.clip')}</button>` : ''}<button ` +
-            `class="btn" data-act="edit">${T('trip.edit')}</button>` +
+            `${isVideo(m) ? `<button class="btn" data-act="clip" data-icon="clip">${T('trip.clip')}</button>` : ''}<button ` +
+            `class="btn" data-act="edit" data-icon="crop">${T('trip.edit')}</button>` +
             `<button class="btn" data-act="left" ${pic ? '' : 'disabled'} ` +
             `aria-label="${move('Earlier')}">${T('trip.earlier')}</button>` +
             `<button class="btn" data-act="right" ${pic < n - 1 ? '' : 'disabled'} ` +
             `aria-label="${move('Later')}">${T('trip.later')}</button>` +
-            `<button class="btn warn" data-act="delpic">` +
+            `<button class="btn warn" data-act="delpic" data-icon="delete">` +
             `${T(isVideo(m) ? 'trip.delVideo' : 'trip.delPhoto')}</button></div>` +
-            `${toggle(T('trip.onEnding'), m.thumb, 'thumb', '')}` +
+            `${toggle(T('trip.onEnding'), m.thumb, 'thumb', '', 'ending')}` +
             `<h3>${T(isVideo(m) ? 'trip.frameVideo' : 'trip.framePhoto')}</h3>` +
             picks(
               'ownframe',
@@ -1475,19 +1484,19 @@ const panels = {
       `${slider(T('trip.stay'), 'stop.stay', st, min, Math.max(8, min), 0.5, '')}<p ` +
       (`class="note">` +
         (s.stay
-          ? `<button class="reset" data-act="autostay">${T('trip.auto')}</button>`
+          ? `<button class="reset" data-act="autostay" data-icon="clock">${T('trip.auto')}</button>`
           : T('trip.autoNote')) +
         `</p>
       `) +
       `${soundPanel()}
       <h3>${T('trip.thisLeg')}</h3>` +
-      `<div class="tools" style="margin-top:0"><button class="btn" data-act="add">` +
+      `<div class="tools" style="margin-top:0"><button class="btn" data-act="add" data-icon="add">` +
       `${T('trip.addAfter')}</button>` +
-      `<button class="btn" data-act="up" ${i ? '' : 'disabled'}>` +
+      `<button class="btn" data-act="up" data-icon="up" ${i ? '' : 'disabled'}>` +
       `${T('trip.up')}</button>` +
-      `<button class="btn" data-act="down" ` +
+      `<button class="btn" data-act="down" data-icon="down" ` +
       `${i < project.stops.length - 1 ? '' : 'disabled'}>${T('trip.down')}</button>` +
-      `<button class="btn warn" data-act="delstop">${T('trip.delete')}</button></div>`
+      `<button class="btn warn" data-act="delstop" data-icon="delete">${T('trip.delete')}</button></div>`
     );
   },
   style() {
@@ -1512,7 +1521,7 @@ const panels = {
       (`${c('st.text', 'style.text', s.text)}${c('st.frame', 'style.frame', s.frame)}` +
         c('st.frameText', 'style.frameText', s.frameText) +
         `</div>`) +
-      `<div class="tools"><button class="btn" data-act="palette">${T('pal.btn')}</button>` +
+      `<div class="tools"><button class="btn" data-act="palette" data-icon="palette">${T('pal.btn')}</button>` +
       `<button class="btn" data-act="colors">${T('st.reset')}</button></div>
       <h3>` +
       `${T('st.show')}</h3>` +
@@ -1538,7 +1547,7 @@ const panels = {
               ).join(''))
           : '') +
         (allMedia().length
-          ? `<h3>${T('cap.head')}</h3><button class="btn wide" data-act="captions">${T('cap.btn')}</button>` +
+          ? `<h3>${T('cap.head')}</h3><button class="btn wide" data-act="captions" data-icon="caption">${T('cap.btn')}</button>` +
             `<p class="note" style="margin-top:6px">${T('cap.help', { example: esc(captionSample()) })}</p>`
           : '') +
         `
@@ -1559,14 +1568,14 @@ const panels = {
         `</div>`) +
       `
       <p class="note" style="margin-top:12px">${T('font.free')}</p>` +
-      `<button class="btn wide" data-act="addfont">${T('font.add')}</button>` +
+      `<button class="btn wide" data-act="addfont" data-icon="font">${T('font.add')}</button>` +
       `<p class="note" style="margin-top:6px">${T('font.rights')}</p>`
     );
   },
   music() {
     const a = project.audio,
       hearing = (v, off) =>
-        `<button class="btn wide" data-act="hear" data-v="${v}" ${off ? 'disabled' : ''}>` +
+        `<button class="btn wide" data-act="hear" data-v="${v}" data-icon="hear" ${off ? 'disabled' : ''}>` +
         `${T('btn.hear')}</button>`,
       sounds = (group, set) => Object.keys(set).map(k => [k, T(group + '.' + k)]);
     return (
@@ -1584,7 +1593,7 @@ const panels = {
         (a.file ? `<p class="note" style="margin-top:8px">${esc(a.name)}</p>` : '') +
         `
       `) +
-      `<button class="drop" data-act="song"><b>` +
+      `<button class="drop" data-act="song"><b data-icon="addsong">` +
       `${T(a.file ? 'mu.change' : 'mu.use')}</b>${T('mu.types')}</button>` +
       `<p class="note" style="margin-top:8px">${T('mu.loop')}</p>
       <h3>` +
@@ -1609,10 +1618,10 @@ const panels = {
       `) +
       `<h3>${T('mu.wayEnd')}</h3>` +
       `${toggle(T('mu.vehicles'), a.vehicles !== false, 'vehicles', '')}<button ` +
-      `class="btn wide" data-act="hear" data-v="vehicles">` +
+      `class="btn wide" data-act="hear" data-v="vehicles" data-icon="hear">` +
       `${T('mu.hearVehicles')}</button>` +
       `${toggle(T('mu.outro'), a.outroSfx !== false, 'outrosfx', '')}<button ` +
-      `class="btn wide" data-act="hear" data-v="outro">${T('mu.hearOutro')}</button>` +
+      `class="btn wide" data-act="hear" data-v="outro" data-icon="hear">${T('mu.hearOutro')}</button>` +
       `
       <p class="note" style="margin-top:12px">${T('mu.ambNote')}</p>`
     );
@@ -1651,7 +1660,7 @@ const panels = {
       (`` +
         (on
           ? ''
-          : `<button class="btn main wide" data-act="export" ` +
+          : `<button class="btn main wide" data-act="export" data-icon="export" ` +
             `${project.stops.length ? '' : 'disabled'}>` +
             (`` +
               (project.export.langs.length > 1
@@ -1659,7 +1668,7 @@ const panels = {
                 : T('ex.one')) +
               `</button>`)) +
         (project.stops.length
-          ? `<button class="btn wide" data-act="cover">${T('cover.btn', { t: clock(t) })}</button>` +
+          ? `<button class="btn wide" data-act="cover" data-icon="cover">${T('cover.btn', { t: clock(t) })}</button>` +
             `<p class="note">${T('cover.help')}</p>`
           : '') +
         `<div `) +
@@ -1679,19 +1688,19 @@ const panels = {
                       new Date(f.time).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) +
                       `</p>`) +
                     `<div class="tools" style="margin-top:6px">` +
-                    `<button class="btn" data-act="watch" data-v="${esc(f.file)}">` +
+                    `<button class="btn" data-act="watch" data-v="${esc(f.file)}" data-icon="watch">` +
                     `${T('ex.watch')}</button>` +
                     (window.TA?.share || window.WEB?.canShare
-                      ? `<button class="btn" data-act="share" data-v="${esc(f.file)}">${T('share.btn')}</button>`
+                      ? `<button class="btn" data-act="share" data-v="${esc(f.file)}" data-icon="share">${T('share.btn')}</button>`
                       : '') +
-                    `<a class="btn" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit" ` +
+                    `<a class="btn" data-icon="download" ` +
                     `href="/projects/${project.id}/exports/${esc(f.file)}?download" download>` +
                     `${T('ex.download')}</a></div></div>`,
                 )
                 .join('') +
               (window.WEB
                 ? ''
-                : `<button class="btn wide" data-act="folder">${T(window.TA ? 'ex.gallery' : 'ex.folder')}</button>`)) +
+                : `<button class="btn wide" data-act="folder" data-icon="folder">${T(window.TA ? 'ex.gallery' : 'ex.folder')}</button>`)) +
             (window.TA ? `<p class="note">${T('ex.saved')}</p>` : '')
           : ''))
     );
@@ -1716,7 +1725,7 @@ const jobHtml = () => {
                 `<i style="width:${i.progress * 100}%"></i></div></div>`,
             )
             .join('') +
-          (`<p class="note">${T(window.WEB ? 'web.keepOpen' : 'job.keep')}</p><button class="btn wide" data-act="cancel">` +
+          (`<p class="note">${T(window.WEB ? 'web.keepOpen' : 'job.keep')}</p><button class="btn wide" data-act="cancel" data-icon="cancel">` +
             `${T('job.cancel')}</button>`)
         : ''))
   );
@@ -1728,7 +1737,10 @@ const buttons = () => {
 /** Redraws the side panel for the current tab. */
 function draw() {
   $('#tabs').innerHTML = Object.keys(panels)
-    .map(k => `<button role="tab" data-tab="${k}" aria-selected="${k === tab}">${T('tab.' + k)}</button>`)
+    .map(
+      k =>
+        `<button role="tab" data-tab="${k}" data-icon="${k}" aria-selected="${k === tab}">${T('tab.' + k)}</button>`,
+    )
     .join('');
   const f = document.activeElement?.closest?.('#panel') && document.activeElement,
     key =
@@ -2667,13 +2679,13 @@ async function home() {
               photos: T('count.media', { n: p.photos }),
             }) +
             `</span>`) +
-          `</div></button><div class="acts"><button data-dup="${p.id}">` +
-          `${T('home.dup')}</button><button data-pack="${p.id}">${T('pack.save')}</button>` +
-          `<button data-del="${p.id}">${T('home.del')}</button>` +
+          `</div></button><div class="acts"><button data-dup="${p.id}" data-icon="duplicate">` +
+          `${T('home.dup')}</button><button data-pack="${p.id}" data-icon="savefile">${T('pack.save')}</button>` +
+          `<button data-del="${p.id}" data-icon="delete">${T('home.del')}</button>` +
           `</div></article>`,
       )
       .join('') +
-    (`<button class="new" data-new><b>${T('home.new')}</b><span class="note">` +
+    (`<button class="new" data-new>${all.length ? '' : ART.projects}<b data-icon="newproject">${T('home.new')}</b><span class="note">` +
       `${T('home.newNote')}</span></button>`);
   if (window.WEB) webNotes(all.length);
   $('#cards').onclick = guard(async e => {

@@ -36,15 +36,16 @@ execFileSync('python', [path.join(root, 'tools/web_assets.py'), made, path.join(
 });
 
 const files = new Map(); // path -> Buffer
-const put = folder => {
+const put = (folder, to = '') => {
   for (const f of fs.readdirSync(folder, { recursive: true, withFileTypes: true }))
     if (f.isFile()) {
       const full = path.join(f.parentPath, f.name);
-      files.set(path.relative(folder, full).replaceAll('\\', '/'), fs.readFileSync(full));
+      files.set(to + path.relative(folder, full).replaceAll('\\', '/'), fs.readFileSync(full));
     }
 };
 put(made);
-put(path.join(root, 'build/web')); // Icons, and the map pictures as WebP.
+put(path.join(root, 'build/web/assets'), 'assets/'); // The map pictures as WebP.
+put(path.join(root, 'tools/brand/web'), 'icons/');
 const PICTURES = /^assets\/(earth16k|earth4k|region)\.jpg$/;
 for (const f of files.keys()) if (PICTURES.test(f)) files.delete(f);
 
@@ -121,6 +122,15 @@ files.set(
         { src: 'icons/512.png', sizes: '512x512', type: 'image/png' },
         { src: 'icons/maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
       ],
+      // Shown in the window in which the browser offers to install the app.
+      screenshots: ['wide', 'narrow'].flatMap(form_factor =>
+        [1, 2].map(n => ({
+          src: `icons/${form_factor}-${n}.webp`,
+          sizes: form_factor === 'wide' ? '1280x800' : '780x1600',
+          type: 'image/webp',
+          form_factor,
+        })),
+      ),
     }),
   ),
 );
@@ -128,9 +138,9 @@ files.set(
 // The service worker gets the list of files; index.html and everything else are found under their hash.
 const megabytes = Math.round([...files.values()].reduce((a, b) => a + b.length, 0) / 1e6);
 edit('web/local/web.js', t => swap(t, 'const MEGABYTES = 0;', `const MEGABYTES = ${megabytes};`));
-const hashes = {};
+const hashes = {}; // Without what only the browser reads, never the app.
 for (const f of [...files.keys()].sort())
-  if (f !== 'sw.js' && !f.startsWith('licenses/'))
+  if (!/^(sw\.js$|licenses\/|icons\/(wide|narrow)-)/.test(f))
     hashes[f] = crypto.createHash('sha256').update(files.get(f)).digest('hex').slice(0, 10);
 edit('sw.js', t => swap(t, 'const FILES = null;', `const FILES = ${JSON.stringify(hashes)};`));
 
