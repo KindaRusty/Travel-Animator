@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.png" alt="Four frames of one trip, drawn in the four themes of Travel Animator" width="100%">
+  <a href="https://kindarusty.github.io/"><img src="docs/images/banner.png" alt="Four frames of one trip, drawn in the four themes of Travel Animator" width="100%"></a>
 </p>
 
 <h1 align="center">Travel Animator</h1>
@@ -7,6 +7,11 @@
 <p align="center">
   Turn a trip into a vertical map video.<br>
   Add the stops, drop in your photos, choose a style, export an MP4.
+</p>
+
+<p align="center">
+  <a href="https://kindarusty.github.io/"><b>Website and demo video: kindarusty.github.io</b></a><br>
+  <sub>English, Tiếng Việt, 日本語, 中文</sub>
 </p>
 
 <p align="center">
