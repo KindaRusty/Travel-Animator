@@ -5,8 +5,12 @@ import android.content.ClipData;
 import android.content.ContentValues;
 import android.content.Intent;
 import android.content.pm.ApplicationInfo;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
 import android.graphics.Color;
 import android.graphics.Insets;
+import android.graphics.PointF;
+import android.media.FaceDetector;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -38,6 +42,7 @@ import java.io.OutputStream;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import org.json.JSONObject;
@@ -54,6 +59,8 @@ public class MainActivity extends Activity {
     private FrameLayout root;
     private WebView web;
     private ValueCallback<Uri[]> picking;
+    /** The next choice of files is for "From photos". */
+    private volatile boolean wantPlaces;
     private Updater updater;
 
     @Override
@@ -142,10 +149,12 @@ public class MainActivity extends Activity {
                         if (m.startsWith(".")) m = MimeTypeMap.getSingleton().getMimeTypeFromExtension(m.substring(1));
                         if (m != null && !m.isEmpty() && !types.contains(m)) types.add(m);
                     }
-                Intent pick = new Intent(Intent.ACTION_GET_CONTENT)
+                // Newer Androids answer GET_CONTENT with a photo picker that removes the place from photos.
+                Intent pick = new Intent(wantPlaces ? Intent.ACTION_OPEN_DOCUMENT : Intent.ACTION_GET_CONTENT)
                     .addCategory(Intent.CATEGORY_OPENABLE)
                     .setType(types.size() == 1 ? types.get(0) : "*/*")
                     .putExtra(Intent.EXTRA_ALLOW_MULTIPLE, params.getMode() == FileChooserParams.MODE_OPEN_MULTIPLE);
+                wantPlaces = false;
                 if (types.size() > 1) pick.putExtra(Intent.EXTRA_MIME_TYPES, types.toArray(new String[0]));
                 try {
                     startActivityForResult(pick, PICK);
@@ -259,6 +268,27 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** The page is about to ask for photos and needs to know where they were taken. */
+        @JavascriptInterface
+        public void wantPlaces() {
+            wantPlaces = true;
+        }
+
+        /** Colors behind the system bars follow the look of the page. */
+        @JavascriptInterface
+        public void tone(boolean dark) {
+            runOnUiThread(() -> {
+                int color = dark ? 0xFF1D1D20 : Color.WHITE;
+                root.setBackgroundColor(color);
+                getWindow().setStatusBarColor(color);
+                getWindow().setNavigationBarColor(color);
+                int light = View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR | View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR;
+                View v = getWindow().getDecorView();
+                int now = v.getSystemUiVisibility();
+                v.setSystemUiVisibility(dark ? now & ~light : now | light);
+            });
+        }
+
         /** Words of the update card in web/app.js; the answers arrive in window.fromApp. */
         @JavascriptInterface
         public void update(String word) {
@@ -315,16 +345,26 @@ public class MainActivity extends Activity {
             encoder = null;
         }
 
-        /** Starts a new video in Movies/Travel Animator; returns its key, or "" when that failed. */
+        /**
+         * Starts a new file in the folder "Travel Animator" of Movies, Pictures or Download, by its type; returns
+         * its key, or "" when that failed.
+         */
         @JavascriptInterface
         public String saveStart(String name, String type) {
+            boolean video = type.startsWith("video/"), picture = type.startsWith("image/");
+            Uri where = video ? MediaStore.Video.Media.EXTERNAL_CONTENT_URI
+                : picture ? MediaStore.Images.Media.EXTERNAL_CONTENT_URI
+                : MediaStore.Downloads.EXTERNAL_CONTENT_URI;
+            String folder = video ? Environment.DIRECTORY_MOVIES
+                : picture ? Environment.DIRECTORY_PICTURES
+                : Environment.DIRECTORY_DOWNLOADS;
             ContentValues v = new ContentValues();
-            v.put(MediaStore.Video.Media.DISPLAY_NAME, name);
-            v.put(MediaStore.Video.Media.MIME_TYPE, type);
-            v.put(MediaStore.Video.Media.RELATIVE_PATH, Environment.DIRECTORY_MOVIES + "/Travel Animator");
-            v.put(MediaStore.Video.Media.IS_PENDING, 1);
+            v.put(MediaStore.MediaColumns.DISPLAY_NAME, name);
+            v.put(MediaStore.MediaColumns.MIME_TYPE, type);
+            v.put(MediaStore.MediaColumns.RELATIVE_PATH, folder + "/Travel Animator");
+            v.put(MediaStore.MediaColumns.IS_PENDING, 1);
             try {
-                Uri uri = getContentResolver().insert(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, v);
+                Uri uri = getContentResolver().insert(where, v);
                 writing.put(uri.toString(), getContentResolver().openOutputStream(uri));
                 return uri.toString();
             } catch (IOException | RuntimeException e) {
@@ -356,7 +396,7 @@ public class MainActivity extends Activity {
             try {
                 writing.remove(key).close();
                 ContentValues v = new ContentValues();
-                v.put(MediaStore.Video.Media.IS_PENDING, 0);
+                v.put(MediaStore.MediaColumns.IS_PENDING, 0);
                 return getContentResolver().update(Uri.parse(key), v, null, null) == 1;
             } catch (IOException | RuntimeException e) {
                 Log.e(TAG, "saveEnd", e);
@@ -364,22 +404,83 @@ public class MainActivity extends Activity {
             }
         }
 
-        /** Shows the newest finished video, ready to watch or share. */
+        /** Opens Android's share menu with a finished video; false when it is no longer in the gallery. */
+        @JavascriptInterface
+        public boolean share(String name) {
+            Uri uri = savedVideo(MediaStore.Video.Media.DISPLAY_NAME + " = ?", name);
+            if (uri == null) return false;
+            Intent send = new Intent(Intent.ACTION_SEND)
+                .setType("video/mp4")
+                .putExtra(Intent.EXTRA_STREAM, uri)
+                .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+            send.setClipData(ClipData.newRawUri(name, uri)); // Lets the menu itself read the picture.
+            open(Intent.createChooser(send, null));
+            return true;
+        }
+
+        /** Shows the newest finished video. */
         @JavascriptInterface
         public void openVideos() {
-            String[] cols = {MediaStore.Video.Media._ID};
-            String where = MediaStore.Video.Media.RELATIVE_PATH + " LIKE ?";
-            String[] args = {Environment.DIRECTORY_MOVIES + "/Travel Animator%"};
-            try (android.database.Cursor c = getContentResolver().query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
-                    cols, where, args, MediaStore.Video.Media.DATE_ADDED + " DESC")) {
-                if (c == null || !c.moveToFirst()) return;
-                Uri uri = Uri.withAppendedPath(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, c.getString(0));
+            Uri uri = savedVideo(null, null);
+            if (uri != null)
                 open(new Intent(Intent.ACTION_VIEW)
                     .setDataAndType(uri, "video/mp4")
                     .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION));
+        }
+
+        /** The newest video this app saved, or the newest that also fits a condition; null when there is none. */
+        private Uri savedVideo(String condition, String value) {
+            String where = MediaStore.Video.Media.RELATIVE_PATH + " LIKE ?";
+            String folder = Environment.DIRECTORY_MOVIES + "/Travel Animator%";
+            String[] args = condition == null ? new String[] {folder} : new String[] {folder, value};
+            if (condition != null) where += " AND " + condition;
+            try (android.database.Cursor c = getContentResolver().query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI,
+                    new String[] {MediaStore.Video.Media._ID}, where, args,
+                    MediaStore.Video.Media.DATE_ADDED + " DESC")) {
+                if (c == null || !c.moveToFirst()) return null;
+                return Uri.withAppendedPath(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, c.getString(0));
             } catch (RuntimeException e) {
-                Log.w(TAG, "openVideos", e);
+                Log.w(TAG, "savedVideo", e);
+                return null;
             }
+        }
+
+        /**
+         * Faces in an upright JPEG, found by the detector that is part of Android: "[[left, top, right, bottom], ...]"
+         * as fractions, or null when it does not work here. It tells nobody apart and keeps nothing.
+         */
+        @JavascriptInterface
+        public String faces(String jpeg) {
+            try {
+                byte[] data = Base64.decode(jpeg, Base64.DEFAULT);
+                BitmapFactory.Options how = new BitmapFactory.Options();
+                how.inPreferredConfig = Bitmap.Config.RGB_565; // The only kind the detector takes,
+                Bitmap picture = BitmapFactory.decodeByteArray(data, 0, data.length, how);
+                int w = picture.getWidth() & ~1, h = picture.getHeight(); // and only with an even width.
+                Bitmap even = Bitmap.createBitmap(picture, 0, 0, w, h);
+                if (even.getConfig() != Bitmap.Config.RGB_565) even = even.copy(Bitmap.Config.RGB_565, false);
+                FaceDetector.Face[] found = new FaceDetector.Face[24];
+                int n = new FaceDetector(w, h, found.length).findFaces(even, found);
+                StringBuilder out = new StringBuilder("[");
+                PointF middle = new PointF();
+                for (int i = 0; i < n; i++) {
+                    if (found[i].confidence() < 0.4f) continue;
+                    found[i].getMidPoint(middle); // Between the eyes: a face reaches further down than up.
+                    float eyes = found[i].eyesDistance();
+                    if (out.length() > 1) out.append(',');
+                    out.append('[').append(part(middle.x - 1.1f * eyes, w)).append(',').append(part(middle.y - eyes, h))
+                        .append(',').append(part(middle.x + 1.1f * eyes, w)).append(',')
+                        .append(part(middle.y + 1.7f * eyes, h)).append(']');
+                }
+                return out.append(']').toString();
+            } catch (RuntimeException e) {
+                Log.e(TAG, "faces", e);
+                return null;
+            }
+        }
+
+        private String part(float at, int whole) {
+            return String.format(Locale.ROOT, "%.4f", Math.max(0, Math.min(1, at / whole)));
         }
     }
 }

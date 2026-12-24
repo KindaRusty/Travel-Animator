@@ -1,13 +1,11 @@
 // The studio page: project list, editor panels, dialogs, preview, timeline, autosave and export.
-import { createEngine, useFont, loadWorld, routeLine } from '/web/engine.js';
+import { createEngine, useFont } from '/web/engine.js';
 import {
   FONTS,
   STYLE,
   WAYS,
-  MAX_VIA,
   MAX_MEDIA,
-  MAX_CLIP,
-  MIN_CLIP,
+  MAX_STOPS,
   isVideo,
   timing,
   outroSeconds,
@@ -29,113 +27,42 @@ import {
   videoLangs,
   VIDEO_LANGS,
 } from '/web/shared.js';
-import { ISLANDS } from '/web/islands.js';
 import { VIDEO_TEXT } from '/web/lang/video.js';
+import {
+  $,
+  $$,
+  esc,
+  clamp,
+  uid,
+  num,
+  size,
+  api,
+  failed,
+  toastText,
+  toast,
+  say,
+  list,
+  guard,
+  pickFile,
+  dialog,
+  confirmBox,
+} from '/web/studio/base.js';
+import { updates, startUpdates } from '/web/studio/updates.js';
+import { pacer, LEVELS } from '/web/studio/pace.js';
+import { upText, uploadOne } from '/web/studio/upload.js';
+import { clipDialog, photoDialog } from '/web/studio/media-dialogs.js';
+import { placeDialog } from '/web/studio/place-dialog.js';
+import { bendDialog } from '/web/studio/bend-dialog.js';
+import { readPhotos, reviewTrip, readingNote } from '/web/studio/from-photos.js';
+import { look, best } from '/web/studio/photo-pick.js';
+import { photoInfo } from '/web/studio/photo-info.js';
+import { far } from '/web/studio/photo-groups.js';
+import { fitLength } from '/web/studio/fit-length.js';
+import { hues, colorsFrom } from '/web/studio/palette.js';
+import { coverPicture } from '/web/studio/cover.js';
+import { saveProject, openProject } from '/web/studio/project-file.js';
+import { fileName, saveFile } from '/web/studio/save-file.js';
 import { t as T, uiLang, locale, errorText, mark, apply, setLang, LANGS } from '/web/i18n.js';
-
-const $ = s => document.querySelector(s),
-  $$ = s => [...document.querySelectorAll(s)];
-const esc = s =>
-  String(s ?? '').replace(
-    /[&<>"']/g,
-    c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c],
-  );
-const clamp = (x, a, b) => Math.min(b, Math.max(a, x)),
-  uid = () => crypto.randomUUID();
-const num = (x, d = 0) => x.toLocaleString(locale(), { maximumFractionDigits: d }),
-  size = b => num(b / 1e6, b < 1e7 ? 1 : 0) + ' MB';
-/** An error from the server: `code` is the HTTP status, `key` the message to translate. */
-const failed = (j, status) =>
-  Object.assign(
-    j?.error ? Object.assign(new Error(j.error), { key: j.code, params: j.params }) : fault('err.unknown'),
-    { code: status },
-  );
-/** JSON request to the server; throws an error carrying a translatable key. */
-async function api(url, method = 'GET', data, raw) {
-  const r = await fetch(url, {
-    method,
-    headers: { 'x-studio': '1', ...(data && !raw ? { 'content-type': 'application/json' } : {}) },
-    body: raw || (data && JSON.stringify(data)),
-  }).catch(() => {
-    throw fault('err.offline');
-  });
-  const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw failed(j, r.status);
-  return j;
-}
-// A toast takes a string or a function returning one; a function is translated again when the language
-// changes.
-let toastT, toastSay;
-const toastText = () => {
-  $('#toast').textContent = toastSay();
-};
-/** Shows a short message at the bottom of the page. */
-function toast(m, ms = 5000) {
-  toastSay = typeof m === 'function' ? m : () => m;
-  toastText();
-  $('#toast').hidden = false;
-  clearTimeout(toastT);
-  toastT = setTimeout(() => ($('#toast').hidden = true), ms);
-}
-const say = (key, vars, ms) => toast(() => T(key, vars), ms),
-  list = items => items.join(['ja', 'zh'].includes(uiLang()) ? '、' : ', ');
-const guard =
-  f =>
-  (...a) =>
-    Promise.resolve()
-      .then(() => f(...a))
-      .catch(e => {
-        console.warn(e);
-        toast(() => errorText(e));
-      });
-/** Opens the file chooser and resolves with the chosen files. */
-function pickFile(accept, multiple = false) {
-  const i = $('#pickfile');
-  i.accept = accept;
-  i.multiple = multiple;
-  i.value = '';
-  return new Promise(ok => {
-    i.onchange = () => ok([...i.files]);
-    i.oncancel = () => ok([]);
-    i.click();
-  });
-}
-
-/** Dialog: resolves with the value given to close(), or null when closed with Esc. */
-function dialog(html, setup, big = false) {
-  const d = $('#dlg');
-  d.className = big ? 'big' : '';
-  d.innerHTML = html;
-  let val = null;
-  d.relang = null;
-  apply(d);
-  return new Promise(ok => {
-    d.onclose = () => {
-      d.innerHTML = '';
-      d.relang = null;
-      ok(val);
-    };
-    const close = v => {
-      val = v ?? null;
-      d.close();
-    };
-    d.querySelectorAll('[data-close]').forEach(b => (b.onclick = () => close(null)));
-    d.showModal();
-    setup?.(d, close);
-    // On a touch screen a focused field opens the keyboard over the dialog: wait for the user's tap.
-    if (matchMedia('(hover: none)').matches && document.activeElement?.matches('input, select')) {
-      d.tabIndex = -1;
-      d.focus();
-    }
-  });
-}
-const confirmBox = (title, text, yes, vars) =>
-  dialog(
-    `<div class="in"><h2${mark(title, vars)}></h2><p${mark(text, vars)}></p>` +
-      `<div class="foot"><button class="btn" data-close${mark('btn.no')}></button>` +
-      `<button class="btn main" id="yes"${mark(yes)}></button></div></div>`,
-    (d, close) => (d.querySelector('#yes').onclick = () => close(true)),
-  );
 
 // ───────── state ─────────
 let project = null,
@@ -159,8 +86,9 @@ const shown = () => uiLang();
 // A project has one or two video languages (export.langs); `lang` is the one on screen now. The last choice is
 // the default of new projects; before any choice it is the page language.
 const LANGS_KEY = 'studio.videoLanguages';
-// Look of the page (app.css): corners, edges and accent color. The video keeps its own look.
+// Look of the page (app.css): light or dark, corners, edges and accent color. The video keeps its own look.
 const LOOK = {
+  tone: { key: 'studio.tone', list: ['light', 'dark', 'auto'], usual: 'light' },
   corner: { key: 'studio.corner', list: ['square', 'slight', 'round', 'bevel', 'notch'], usual: 'round' },
   edge: { key: 'studio.edge', list: ['thin', 'bold', 'none'], usual: 'thin' },
   accent: {
@@ -180,7 +108,15 @@ const useStyle = () => {
     if (lookOfPage(part) === LOOK[part].usual) delete root.dataset[part];
     else root.dataset[part] = lookOfPage(part);
   root.style.setProperty('--mark', lookOfPage('accent'));
+  const tone = lookOfPage('tone'),
+    dark = tone === 'dark' || (tone === 'auto' && night.matches);
+  root.dataset.tone = dark ? 'dark' : 'light';
+  // The title bar of the Windows app and the system bars of the phone follow.
+  window.TA?.tone?.(dark);
+  window.chrome?.webview?.postMessage(dark ? 'dark' : 'light');
 };
+const night = matchMedia('(prefers-color-scheme: dark)');
+night.onchange = () => useStyle();
 useStyle();
 const pairNow = () =>
   project ? project.export.langs : videoLangs((localStorage.getItem(LANGS_KEY) || uiLang()).split(','));
@@ -252,6 +188,12 @@ function step(from, to) {
   changed();
 }
 
+/** Asks for a place; resolves with it or null. */
+const askPlace = (title, ask, cur, extra) => {
+  fixLang();
+  return placeDialog({ title, ask, cur, extra, lang: () => lang, langs: pairNow });
+};
+
 // ───────── autosave ─────────
 let saveT,
   saving = Promise.resolve(),
@@ -322,74 +264,7 @@ async function mayClose() {
 /** The Windows app calls this when its window is closed. */
 window.closeApp = async () => window.chrome.webview.postMessage((await mayClose()) ? 'close' : 'stay');
 
-// ───────── updates (in the two apps; the work is done in desktop/update.cpp and Updater.java) ─────────
-const AUTO_CHECK = 'studio.checkUpdates',
-  SKIPPED = 'studio.skippedVersion';
-// The app around the page: WebView2 on Windows, window.TA on Android, nothing in a browser.
-const onPhone = !!window.TA?.update;
-const toApp = word => (onPhone ? window.TA.update(word) : window.chrome.webview.postMessage(word));
-let appVersion = null,
-  askedByHand = false;
-const checksUpdates = () => localStorage.getItem(AUTO_CHECK) !== '0';
-/** The card about a new version; an empty `text` removes it. */
-function updateCard(text, buttons = '') {
-  $('#update').hidden = !text;
-  $('#update').innerHTML = text ? `<div>${text}</div><div class="foot">${buttons}</div>` : '';
-  apply($('#update'));
-}
-function updateNews({ state, version, size, p }) {
-  const line = (key, vars) => `<p${mark(key, vars)}></p>`;
-  const btn = (key, act, kind = '') => `<button class="btn ${kind}" data-ver="${act}"${mark(key)}></button>`;
-  const byHand = askedByHand;
-  if (['found', 'none', 'offline'].includes(state)) askedByHand = false;
-  if (state === 'found') {
-    if (!byHand && localStorage.getItem(SKIPPED) === version) return;
-    $('#update').dataset.version = version;
-    const vars = { now: appVersion, size: Math.round(size / 2 ** 20) };
-    updateCard(
-      `<b${mark('ver.found', { v: version })}></b>` + line(onPhone ? 'ver.aboutPhone' : 'ver.about', vars),
-      btn('ver.skip', 'skip') + btn('ver.later', 'later') + btn('ver.go', 'update', 'main'),
-    );
-  } else if (state === 'loading') {
-    if (p === 100) return updateCard(line('ver.checking'));
-    const bar = $('#update progress');
-    if (!bar)
-      updateCard(
-        line('ver.loading', { p }) + `<progress max="100" value="${p}"></progress>`,
-        btn('btn.cancel', 'cancel'),
-      );
-    else {
-      bar.value = p;
-      $('#update p').textContent = T('ver.loading', { p });
-    }
-  } else if (state === 'ready' && onPhone) {
-    // Android asks before installing. The card stays for a second try, for example after an export.
-    updateCard(line('ver.ready'), btn('ver.later', 'later') + btn('ver.install', 'install', 'main'));
-    install();
-  } else if (state === 'waiting') updateCard(line('ver.waiting'), btn('btn.close', 'later'));
-  else if (state === 'failed') updateCard(line('ver.failed'), btn('btn.close', 'later'));
-  else if (state === 'cancelled') updateCard('');
-  else if (byHand && (state === 'none' || state === 'offline')) say('ver.' + state, {}, 6000);
-}
-const install = async () => (await mayClose()) && toApp('install');
-$('#update').onclick = e => {
-  const act = e.target.dataset.ver;
-  if (!act) return;
-  if (act === 'skip') localStorage.setItem(SKIPPED, $('#update').dataset.version);
-  if (act === 'update' || act === 'cancel') toApp(act);
-  if (act === 'install') return install();
-  if (act === 'update') updateNews({ state: 'loading', p: 0 });
-  else updateCard('');
-};
-/** Messages of the app. */
-window.fromApp = data => {
-  if (data.type === 'update') updateNews(data);
-  if (data.type !== 'hello') return;
-  appVersion = data.version;
-  if (checksUpdates()) toApp('check');
-};
-if (window.chrome?.webview) window.chrome.webview.addEventListener('message', e => window.fromApp(e.data));
-if (window.chrome?.webview || onPhone) toApp('hello');
+startUpdates(mayClose);
 
 // ───────── preview ─────────
 let again = null,
@@ -509,10 +384,12 @@ function show() {
   engine.renderAt(t);
   head();
 }
-const LEVELS = [0.6, 0.42, 0.3];
-let level = 0,
-  slow = 0,
-  counted = 0;
+// Speed of the preview (studio/pace.js): the level this machine can play at is remembered for the next time.
+const PACE = 'studio.previewLevel';
+let pace = pacer(+localStorage.getItem(PACE)),
+  weak = false; // No graphics chip: never draw larger, not even a still picture.
+/** Sharpness for playing or dragging (`moving`), or for a still picture. */
+const sharpness = moving => engine?.setQuality(LEVELS[weak ? LEVELS.length - 1 : moving ? pace.level : 0]);
 /** Creates the preview engine and opens the home screen or a project. */
 async function boot() {
   if (engine) return;
@@ -534,8 +411,8 @@ async function boot() {
       });
   }); // Draw again when a video frame arrives late.
   if (/Basic Render|SwiftShader|llvmpipe/i.test(engine.gpu[0] || '')) {
-    level = 2;
-    engine.setQuality(LEVELS[2]);
+    weak = true;
+    sharpness();
     text('#hint', 'globe.nogpu');
   }
 }
@@ -653,13 +530,15 @@ function setPlay(on) {
   playing = on;
   text('#pp', on ? 'play.stop' : 'play.play');
   const id = ++playId;
+  sharpness(on);
   if (!on) {
     snd.pause();
+    if (events) show(); // Once more, sharp.
     return;
   }
   if (t >= events.duration - 0.2) t = 0;
   last = performance.now();
-  slow = counted = 0;
+  pace.start();
   requestAnimationFrame(tick);
   if (sndKey === '' || sndBusy) status('sound.making');
   snd.pause();
@@ -682,10 +561,9 @@ function tick(now) {
   const dt = (now - last) / 1000;
   last = now;
   t = !snd.paused && snd.readyState > 2 ? snd.currentTime : t + Math.min(dt, 0.5);
-  slow += dt;
-  if (++counted === 12) {
-    if (slow / 12 > 0.05 && level < 2) engine.setQuality(LEVELS[++level]);
-    slow = counted = 0;
+  if (pace.frame(dt) !== null) {
+    sharpness(true);
+    localStorage.setItem(PACE, pace.level);
   }
   if (t >= events.duration - 0.04) {
     t = events.duration;
@@ -709,13 +587,13 @@ let marks = [];
 const HOP = 74;
 const secs = m => T('unit.sec', { n: num(m.clip.len, 1) }),
   badge = m => (isVideo(m) ? `<em class="vid">${secs(m)}</em>` : '');
-const hop = (width, extra = '', color = '#1a1a1d') =>
+const hop = (width, extra = '', color = 'var(--ink)') =>
   `<path d="M2 32H72" fill="none" stroke="${color}" stroke-width="${width}" ${extra}/>`;
 const HOPS = {
   // One line style per kind of route.
-  arc: '<path d="M2 32Q37-14 72 32" fill="none" stroke="#1a1a1d" stroke-width="2.5"/>',
-  rail: hop(8) + hop(4, 'stroke-dasharray="6 6"', '#fff'),
-  road: hop(9) + hop(1.5, 'stroke-dasharray="10 5"', '#fff'),
+  arc: '<path d="M2 32Q37-14 72 32" fill="none" stroke="var(--ink)" stroke-width="2.5"/>',
+  rail: hop(8) + hop(4, 'stroke-dasharray="6 6"', 'var(--paper)'),
+  road: hop(9) + hop(1.5, 'stroke-dasharray="10 5"', 'var(--paper)'),
   sea: hop(4, 'stroke-dasharray="16 9"'),
   walk: hop(6, 'stroke-dasharray="0 11" stroke-linecap="round"'),
 };
@@ -886,6 +764,7 @@ route0.onpointermove = e => {
   if (!(e.buttons & 1) && e.pointerType === 'mouse') return void (scrub = null);
   scrub.on = true;
   setPlay(false);
+  sharpness(true);
   route0.setPointerCapture(scrub.id);
   route0.classList.add('scrubbing');
   requestAnimationFrame(scrubLoop);
@@ -897,7 +776,9 @@ route0.onpointerup = route0.onpointercancel = e => {
   route0.classList.remove('scrubbing');
   if (s.on) {
     skipClick = true;
-    goTo(xIn(e.clientX));
+    t = tAt(xIn(e.clientX));
+    sharpness();
+    show();
     follow();
   }
 };
@@ -1009,17 +890,11 @@ addEventListener(
   }),
 );
 
-const far = (a, b) => {
-  const r = Math.PI / 180,
-    h =
-      Math.sin(((b.lat - a.lat) * r) / 2) ** 2 +
-      Math.cos(a.lat * r) * Math.cos(b.lat * r) * Math.sin(((b.lon - a.lon) * r) / 2) ** 2;
-  return 12742 * Math.asin(Math.sqrt(h));
-}; // Kilometres.
 /** Asks for a place and inserts a leg at position `i`. */
 async function addStop(i) {
-  const q = await placeDialog('tl.add', 'place.askTo');
-  if (!q) return;
+  const pid = project.id,
+    q = await askPlace('tl.add', 'place.askTo');
+  if (!q || project?.id !== pid) return;
   const prev = project.stops[i - 1];
   update(p => {
     const id = keep(p, q);
@@ -1050,76 +925,8 @@ function keep(p, q) {
 }
 
 // ───────── photos ─────────
-async function toJpeg(file) {
-  if (!/\.(heic|heif)$/i.test(file.name) && !/hei[cf]/.test(file.type)) return file;
-  say('heic.converting', { name: file.name }, 60000);
-  const { heicTo } = await import('/node_modules/heic-to/dist/heic-to.js');
-  return heicTo({ blob: file, type: 'image/jpeg', quality: 0.94 });
-}
-/** Uploads a file with progress; resolves with the server's answer. */
-function send(url, file, signal, progress) {
-  // fetch cannot report upload progress, so use XMLHttpRequest.
-  return new Promise((ok, no) => {
-    const x = new XMLHttpRequest();
-    x.open('POST', url);
-    x.setRequestHeader('x-studio', '1');
-    x.responseType = 'json';
-    x.upload.onprogress = e => e.lengthComputable && progress(e.loaded / e.total);
-    x.onload = () => (x.status < 300 ? ok(x.response) : no(failed(x.response, x.status)));
-    x.onerror = () => no(fault('err.offlineUp'));
-    x.onabort = () => no(new DOMException('', 'AbortError'));
-    signal.addEventListener('abort', () => x.abort());
-    x.send(file);
-  });
-}
 let uploading = null;
-let upSay;
-const upText = () => {
-  if (upSay) $('#upload span').textContent = upSay();
-};
-const uploadNote = (key, vars, k) => {
-  upSay = () => T(key, vars);
-  upText();
-  $('#upload .bar').hidden = k == null;
-  $('#upload i').style.width = (k || 0) * 100 + '%';
-};
 $('#stopup').onclick = () => uploading?.abort();
-const looksVideo = f => /^video\//.test(f.type) || /\.(mp4|mov|m4v)$/i.test(f.name);
-/** Converts if needed, checks and uploads one file; returns the media entry for the project. */
-async function uploadOne(f, label, pid, signal) {
-  const video = looksVideo(f);
-  uploadNote('up.preparing', { name: label }, 0);
-  let body = f;
-  if (video) {
-    if (!/\.(mp4|mov|m4v)$/i.test(f.name)) throw fault('up.videoOnly');
-    if (f.size > 500 * 2 ** 20) throw fault('up.videoBig');
-  } else {
-    body = await toJpeg(f);
-    const probe = await createImageBitmap(body, { resizeWidth: 32 }).catch(() => {
-      throw fault('up.badImage');
-    });
-    probe.close();
-  }
-  const url = `/api/projects/${pid}/upload?kind=${video ? 'video' : 'image'}`;
-  const r = await send(url, body, signal, p =>
-    p < 1
-      ? uploadNote('up.uploading', { name: label, p: Math.floor(p * 100) }, p)
-      : uploadNote(video ? 'up.procVideo' : 'up.proc', { name: label }),
-  );
-  const item = {
-    id: uid(),
-    file: r.file,
-    name: f.name,
-    caption: {},
-    crop: null,
-    blur: [],
-    thumb: false,
-  };
-  if (!video) return item;
-  const clip = { start: 0, len: Math.min(4, r.dur), sound: false };
-  return { ...item, kind: 'video', dur: r.dur, w: r.w, h: r.h, hasAudio: r.hasAudio, clip };
-}
-
 /** Appends uploaded media to a stop. Only the first video of a place starts with sound on. */
 function attachMedia(stopOf, got) {
   pic = stopOf.media.length;
@@ -1132,6 +939,142 @@ function attachMedia(stopOf, got) {
   tab = 'trip';
 }
 
+/** The best `n` of the given files, in the order they were taken. */
+async function bestOf(files, n, signal) {
+  const list = [];
+  try {
+    for (const [k, file] of files.entries()) {
+      readingNote(k + 1, files.length);
+      list.push({ file, ...(await photoInfo(file)), look: await look(file) });
+      if (signal.aborted) throw new DOMException('', 'AbortError');
+    }
+  } finally {
+    $('#upload').hidden = true;
+  }
+  return best(list, n).chosen.map(p => p.file);
+}
+
+const PHOTOS = 'image/*,.heic,.heif,video/mp4,video/quicktime,.mp4,.mov,.m4v';
+/** Reads photos and lets the person correct the proposed trip; resolves with it or null. */
+async function proposeTrip(options) {
+  if (uploading) return void say('up.busy');
+  window.TA?.wantPlaces?.();
+  const files = await pickFile(PHOTOS, true);
+  if (!files.length) return null;
+  const ctl = (uploading = new AbortController());
+  let photos;
+  try {
+    photos = await readPhotos(files, ctl.signal, readingNote);
+  } catch (e) {
+    if (e.name === 'AbortError') return null;
+    throw e;
+  } finally {
+    uploading = null;
+    $('#upload').hidden = true;
+  }
+  return reviewTrip(photos, { ...options, askPlace });
+}
+/** Uploads the photos of a proposed trip and resolves with its legs, or null when stopped. */
+async function uploadTrip(trip, pid) {
+  const ctl = (uploading = new AbortController()),
+    total = trip.groups.reduce((a, g) => a + g.files.length, 0),
+    legs = [],
+    failures = [];
+  let n = 0;
+  $('#upload').hidden = false;
+  $('#toast').hidden = true;
+  try {
+    for (const g of trip.groups) {
+      const media = [];
+      for (const f of g.files) {
+        n++;
+        try {
+          media.push(await uploadOne(f, `${f.name} (${n}/${total})`, pid, ctl.signal));
+        } catch (e) {
+          if (ctl.signal.aborted) return null;
+          console.warn(f.name, e);
+          failures.push(() => `${f.name} (${errorText(e)})`);
+        }
+        if (ctl.signal.aborted) return null;
+      }
+      const sound = media.find(isVideo);
+      if (sound) sound.clip.sound = sound.hasAudio;
+      legs.push({ place: g.place, leg: { id: uid(), by: g.by, date: g.date, stay: null, media } });
+    }
+  } finally {
+    uploading = null;
+    $('#upload').hidden = true;
+  }
+  return Object.assign(legs, { failures });
+}
+/** Says how many legs were added and which files failed. */
+const sayAdded = ({ length, failures }) =>
+  toast(
+    () =>
+      T('auto.done', {
+        n: length,
+        more: failures.length ? T('up.skipped', { list: list(failures.map(f => f())) }) : '',
+      }),
+    failures.length ? 9000 : 4000,
+  );
+/** Puts uploaded legs into a project, after the last one or instead of all. */
+function addLegs(p, legs, replace) {
+  if (replace) p.stops = [];
+  for (const { place, leg } of legs.slice(0, MAX_STOPS - p.stops.length)) {
+    // Photos of one town lie apart: coming back is still the same place.
+    const same = Object.values(p.places).find(
+      o => o.code === place.code && nm(o.name, 'en') === nm(place.name, 'en') && far(o, place) < 30,
+    );
+    p.stops.push({ ...leg, to: same ? same.id : keep(p, place) });
+  }
+}
+/** New legs in the open project, from photos. */
+async function legsFromPhotos() {
+  const pid = project.id,
+    last = placeOf(project.stops.length - 1),
+    trip = await proposeTrip({ hasLegs: project.stops.length > 0, start: last });
+  if (!trip || project?.id !== pid) return;
+  const legs = await uploadTrip(trip, pid);
+  if (!legs) return;
+  if (project?.id !== pid) return say('up.unfinished');
+  update(p => {
+    const first = trip.replace ? 0 : p.stops.length;
+    addLegs(p, legs, trip.replace);
+    sel = Math.min(first, p.stops.length - 1);
+    pic = 0;
+    tab = 'trip';
+  });
+  sayAdded(legs);
+  reveal();
+}
+/** Opens a project made in the background, unless the person went on to something else meanwhile. */
+function openMade(id) {
+  if (!project && !$('#dlg').open) location.hash = '/' + id;
+  else if (!project) return home();
+}
+/** A new project from photos; `projects` are the ones there are, the newest first. */
+async function projectFromPhotos(projects) {
+  const newest = projects[0] && (await api('/api/projects/' + projects[0].id).catch(() => null)),
+    trip = await proposeTrip({ fresh: true, start: newest?.places[newest.start] || null });
+  if (!trip) return;
+  const place = { ...trip.start, id: 'n-' + uid().slice(0, 8) },
+    { id } = await api('/api/projects', 'POST', { name: trip.name, langs: pairNow(), place });
+  try {
+    const legs = await uploadTrip(trip, id);
+    if (legs) {
+      const p = await api('/api/projects/' + id);
+      addLegs(p, legs, false);
+      await api('/api/projects/' + id, 'PUT', p);
+      sayAdded(legs);
+      return openMade(id);
+    }
+  } catch (e) {
+    await api('/api/projects/' + id, 'DELETE').catch(() => {});
+    throw e;
+  }
+  await api('/api/projects/' + id, 'DELETE');
+}
+
 /** Uploads photos and videos into leg `i`, skipping the ones that do not fit or fail. */
 async function addPhotos(files, i) {
   if (i < 0) return say(project.stops.length ? 'up.pickStop' : 'up.addFirst');
@@ -1142,12 +1085,25 @@ async function addPhotos(files, i) {
   const pid = project.id;
   const room = MAX_MEDIA - project.stops[i].media.length;
   const over = files.length - Math.max(0, room);
-  if (files.length > room) skip.push(() => T('up.over', { n: over, max: MAX_MEDIA }));
-  files = files.slice(0, Math.max(0, room));
+  const all = files.length;
+  const ctl = new AbortController();
+  if (room > 0 && over > 0) {
+    uploading = ctl;
+    try {
+      files = await bestOf(files, room, ctl.signal);
+    } catch (e) {
+      if (e.name === 'AbortError') return;
+      throw e;
+    } finally {
+      uploading = null;
+    }
+  } else if (over > 0) skip.push(() => T('up.over', { n: over, max: MAX_MEDIA }));
+  if (room <= 0) files = [];
+  if (project?.id !== pid || !find()) return;
   const skipped = () => (skip.length ? T('up.skipped', { list: list(skip.map(f => f())) }) : '');
   if (!files.length) return toast(skipped);
   const got = [];
-  const ctl = (uploading = new AbortController());
+  uploading = ctl;
   $('#upload').hidden = false;
   $('#toast').hidden = true;
   for (const [k, f] of files.entries()) {
@@ -1167,1053 +1123,14 @@ async function addPhotos(files, i) {
   if (project?.id !== pid || !find()) return;
   if (got.length) update(() => attachMedia(find(), got));
   toast(
-    () => (got.length ? T('up.added', { n: got.length, more: skipped() }) : skipped()),
+    () =>
+      got.length
+        ? over > 0
+          ? T('best.picked', { n: got.length, all, more: skipped() })
+          : T('up.added', { n: got.length, more: skipped() })
+        : skipped(),
     skip.length ? 9000 : 3000,
   );
-}
-
-/** Markup of the range picker. */
-function clipMarkup(m) {
-  return (
-    `<div class="in"><h2${mark('clip.title')}></h2>` +
-    `<p class="note"${mark('clip.help', { min: MIN_CLIP, max: MAX_CLIP })}></p>` +
-    `
-  <video id="clipv" playsinline preload="auto"></video>` +
-    `<p class="note" id="clipwait" role="status"${mark('clip.wait')}></p>` +
-    `
-  <div class="trim" id="trim"><div></div>` +
-    `<button type="button" role="slider"${mark('clip.from', null, 'i18n-label')}>` +
-    `</button><button type="button" ` +
-    `role="slider"${mark('clip.to', null, 'i18n-label')}></button></div>` +
-    `
-  <p class="note" id="cliprange" role="status"></p>` +
-    `<div class="tools" style="margin-top:0">` +
-    `<button class="btn" id="playclip"${mark('clip.play')}></button></div>` +
-    `
-  <div class="row" style="margin-top:12px">` +
-    `<span${mark(m.hasAudio ? 'clip.sound' : 'clip.soundNone')}></span>` +
-    `<button class="sw" role="switch" ` +
-    `id="clipsnd"${mark('clip.sound', null, 'i18n-label')} ` +
-    `${m.hasAudio ? '' : 'disabled'}></button></div>
-  <div class="foot">` +
-    `<button class="btn" data-close${mark('btn.cancel')}></button>` +
-    `<button class="btn main" id="ok"${mark('btn.done')}></button></div></div>`
-  );
-}
-
-/** Picks the range used in the video. Resolves with { start, len, sound } or null. */
-function clipDialog(m) {
-  const round = v => Math.round(v * 10) / 10;
-  let a = m.clip.start,
-    b = round(m.clip.start + m.clip.len),
-    sound = m.clip.sound,
-    raf = 0;
-  return dialog(
-    clipMarkup(m),
-    (d, close) => {
-      const v = d.querySelector('#clipv'),
-        trim = d.querySelector('#trim'),
-        [bar, h0, h1] = trim.children,
-        play = d.querySelector('#playclip'),
-        sw = d.querySelector('#clipsnd'),
-        wait = d.querySelector('#clipwait');
-      const label = key => {
-        play.dataset.i18n = key;
-        play.textContent = T(key);
-      };
-      const halt = () => {
-        cancelAnimationFrame(raf);
-        v.pause();
-        label('clip.play');
-      };
-      const paint = () => {
-        bar.style.left = (a / m.dur) * 100 + '%';
-        bar.style.width = ((b - a) / m.dur) * 100 + '%';
-        for (const [h, x] of [
-          [h0, a],
-          [h1, b],
-        ]) {
-          h.style.left = (x / m.dur) * 100 + '%';
-          h.setAttribute('aria-valuemin', 0);
-          h.setAttribute('aria-valuemax', m.dur);
-          h.setAttribute('aria-valuenow', x);
-          h.setAttribute('aria-valuetext', T('unit.sec', { n: num(x, 1) }));
-        }
-        d.querySelector('#cliprange').textContent = T('clip.range', {
-          a: num(a, 1),
-          b: num(b, 1),
-          len: num(b - a, 1),
-          total: num(m.dur, 1),
-        });
-        sw.setAttribute('aria-checked', sound);
-        v.muted = !sound;
-      };
-      d.relang = paint;
-      // Dragging one end past the limit moves the other end along.
-      const set = (end, x) => {
-        halt();
-        if (end) {
-          b = round(clamp(x, MIN_CLIP, m.dur));
-          a = round(clamp(a, Math.max(0, b - MAX_CLIP), b - MIN_CLIP));
-        } else {
-          a = round(clamp(x, 0, m.dur - MIN_CLIP));
-          b = round(clamp(b, a + MIN_CLIP, Math.min(m.dur, a + MAX_CLIP)));
-        }
-        v.currentTime = end ? Math.max(a, b - 0.05) : a;
-        paint();
-      };
-      [h0, h1].forEach(
-        (h, end) =>
-          (h.onkeydown = e => {
-            const x = end ? b : a,
-              step = e.shiftKey ? 1 : 0.1,
-              to = {
-                ArrowLeft: x - step,
-                ArrowDown: x - step,
-                ArrowRight: x + step,
-                ArrowUp: x + step,
-                Home: 0,
-                End: m.dur,
-              }[e.key];
-            if (to !== undefined) {
-              e.preventDefault();
-              set(end, to);
-            }
-          }),
-      );
-      trim.onpointerdown = e => {
-        e.preventDefault();
-        trim.setPointerCapture(e.pointerId);
-        const R = trim.getBoundingClientRect(),
-          at = q => clamp((q.clientX - R.left) / R.width, 0, 1) * m.dur;
-        const end =
-          e.target === h1 ? 1 : e.target === h0 ? 0 : Math.abs(at(e) - b) < Math.abs(at(e) - a) ? 1 : 0;
-        [h0, h1][end].focus();
-        if (e.target !== h0 && e.target !== h1) set(end, at(e));
-        trim.onpointermove = q => set(end, at(q));
-        trim.onpointerup = trim.onpointercancel = () => {
-          trim.onpointermove = null;
-        };
-      };
-      play.onclick = () => {
-        if (!v.paused) return halt();
-        v.currentTime = a;
-        v.play()
-          .then(() => {
-            label('play.stop');
-            const watch = () => {
-              if (!v.isConnected || v.currentTime >= b - 0.02 || v.ended) return halt();
-              raf = requestAnimationFrame(watch);
-            };
-            raf = requestAnimationFrame(watch);
-          })
-          .catch(() => {});
-      };
-      sw.onclick = () => {
-        sound = !sound;
-        paint();
-      };
-      d.querySelector('#ok').onclick = () =>
-        close({ start: a, len: round(b - a), sound: sound && m.hasAudio });
-      v.onloadeddata = () => {
-        wait.hidden = true;
-        v.currentTime = a;
-      };
-      v.onerror = () => {
-        wait.dataset.i18n = 'clip.failed';
-        wait.textContent = T('clip.failed');
-      };
-      v.src = `/projects/${project.id}/light/${m.file}`;
-      paint();
-      h0.focus();
-      d.addEventListener(
-        'close',
-        () => {
-          v.removeAttribute('src');
-          v.load();
-        },
-        { once: true },
-      ); // Drop the request so the server stops ffmpeg.
-    },
-    true,
-  ).finally(() => cancelAnimationFrame(raf));
-}
-/** Markup of the crop and blur editor. */
-function photoMarkup(m) {
-  return (
-    `<div class="in"><h2${mark(isVideo(m) ? 'edit.video' : 'edit.photo')}></h2>` +
-    `<div class="chips" id="mode">` +
-    `<button aria-pressed="true" data-m="crop"${mark('edit.crop')}></button>` +
-    `<button aria-pressed="false" data-m="blur"${mark('edit.blur')}></button></div>` +
-    `<p class="note" id="how"></p><div class="canvasbox" id="box">` +
-    `<img alt="" src="${isVideo(m) ? thumbOf(m) + '&big=1' : `/projects/${project.id}/media/${m.file}`}">` +
-    `</div>
-  <div class="foot"><button class="btn left" id="clear"></button>` +
-    `<button class="btn" data-close${mark('btn.cancel')}></button>` +
-    `<button class="btn main" id="ok"${mark('btn.done')}></button></div></div>`
-  );
-}
-
-/** Drag handler of the crop rectangle: an edge or corner resizes it, anywhere else moves it. */
-function cropDrag(crop, [x0, y0], gx, gy) {
-  const o = [...crop];
-  const inX = x0 > o[0] - gx && x0 < o[2] + gx;
-  const inY = y0 > o[1] - gy && y0 < o[3] + gy;
-  const left = inY && Math.abs(x0 - o[0]) < gx;
-  const right = !left && inY && Math.abs(x0 - o[2]) < gx;
-  const top = inX && Math.abs(y0 - o[1]) < gy;
-  const bottom = !top && inX && Math.abs(y0 - o[3]) < gy;
-  if (left || right || top || bottom)
-    return ([x, y]) => {
-      if (left) crop[0] = Math.min(x, o[2] - 0.08);
-      if (right) crop[2] = Math.max(x, o[0] + 0.08);
-      if (top) crop[1] = Math.min(y, o[3] - 0.08);
-      if (bottom) crop[3] = Math.max(y, o[1] + 0.08);
-    };
-  return ([x, y]) => {
-    const w = o[2] - o[0];
-    const h = o[3] - o[1];
-    const nx = clamp(o[0] + x - x0, 0, 1 - w);
-    const ny = clamp(o[1] + y - y0, 0, 1 - h);
-    crop.splice(0, 4, nx, ny, nx + w, ny + h);
-  };
-}
-
-/** Drag handler that draws one new blur rectangle. */
-function blurDrag(blur, [x0, y0]) {
-  const rect = [x0, y0, x0, y0];
-  blur.push(rect);
-  return ([x, y]) => {
-    rect.splice(0, 4, Math.min(x, x0), Math.min(y, y0), Math.max(x, x0), Math.max(y, y0));
-  };
-}
-
-/** Crop and blur editor; resolves with { crop, blur } or null. */
-function photoDialog(m) {
-  // Crop and blur areas, as fractions of the original photo.
-  let crop = m.crop ? [...m.crop] : [0, 0, 1, 1],
-    blur = (m.blur || []).map(b => [...b]),
-    mode = 'crop';
-  return dialog(
-    photoMarkup(m),
-    (d, close) => {
-      const box = d.querySelector('#box'),
-        css = r =>
-          `left:${r[0] * 100}%;top:${r[1] * 100}%;width:${(r[2] - r[0]) * 100}%;height:${(r[3] - r[1]) * 100}%`;
-      const paint = () => {
-        box.querySelectorAll('div').forEach(q => q.remove());
-        if (mode === 'blur')
-          box.insertAdjacentHTML(
-            'beforeend',
-            blur
-              .map(
-                (r, i) =>
-                  `<div class="mask" style="${css(r)}">` +
-                  `<button data-del="${i}" aria-label="${T('edit.removeBlur')}">` +
-                  `${T('edit.remove')}</button></div>`,
-              )
-              .join(''),
-          );
-        else
-          box.insertAdjacentHTML(
-            'beforeend',
-            blur.map(r => `<div class="mask" style="${css(r)};border-color:transparent"></div>`).join('') +
-              `<div class="crop" style="${css(crop)}">${[
-                [0, 0],
-                [50, 0],
-                [100, 0],
-                [0, 50],
-                [100, 50],
-                [0, 100],
-                [50, 100],
-                [100, 100],
-              ]
-                .map(([x, y]) => `<i style="left:${x}%;top:${y}%"></i>`)
-                .join('')}</div>`,
-          );
-        d.querySelector('#how').textContent = T(mode === 'crop' ? 'edit.howCrop' : 'edit.howBlur');
-        d.querySelector('#clear').textContent = T(mode === 'crop' ? 'edit.all' : 'edit.noBlur');
-      };
-      d.relang = paint;
-      d.querySelector('#mode').onclick = e => {
-        const b = e.target.closest('button');
-        if (!b) return;
-        mode = b.dataset.m;
-        for (const q of b.parentElement.children) q.setAttribute('aria-pressed', q === b);
-        paint();
-      };
-      d.querySelector('#clear').onclick = () => {
-        if (mode === 'crop') crop = [0, 0, 1, 1];
-        else blur = [];
-        paint();
-      };
-      box.onpointerdown = e => {
-        const del = e.target.closest('[data-del]');
-        if (del) {
-          blur.splice(+del.dataset.del, 1);
-          return paint();
-        }
-        e.preventDefault();
-        box.setPointerCapture(e.pointerId);
-        const R = box.getBoundingClientRect();
-        const at = q => [
-          clamp((q.clientX - R.left) / R.width, 0, 1),
-          clamp((q.clientY - R.top) / R.height, 0, 1),
-        ];
-        const act =
-          mode === 'blur' ? blurDrag(blur, at(e)) : cropDrag(crop, at(e), 18 / R.width, 18 / R.height);
-        box.onpointermove = q => {
-          act(at(q));
-          paint();
-        };
-        box.onpointerup = box.onpointercancel = () => {
-          box.onpointermove = null;
-          if (mode === 'blur') blur = blur.filter(b => b[2] - b[0] > 0.012 && b[3] - b[1] > 0.008);
-          paint();
-        };
-      };
-      d.querySelector('#ok').onclick = () =>
-        close({
-          crop: crop.every((v, i) => Math.abs(v - [0, 0, 1, 1][i]) < 0.004)
-            ? null
-            : crop.map(v => +clamp(v, 0, 1).toFixed(4)),
-          blur: blur.map(b => b.map(v => +v.toFixed(4))),
-        });
-      paint();
-    },
-    true,
-  );
-}
-
-// ───────── place picker ─────────
-// A ring crossing the 180th meridian is made continuous, else it streaks across the map. Rings around a pole
-// stay as they are.
-function unroll(ring) {
-  let x = ring[0][0];
-  const out = ring.map(([lo, la]) => [(x = lo - 360 * Math.round((lo - x) / 360)), la]);
-  if (Math.abs(out.at(-1)[0] - out[0][0]) > 180) return ring;
-  const turn = 360 * Math.round(out.reduce((a, q) => a + q[0], 0) / out.length / 360);
-  return turn ? out.map(([lo, la]) => [lo - turn, la]) : out;
-}
-let shapes = null;
-const loadShapes = () =>
-  (shapes ||= Promise.all([loadWorld('50m'), loadWorld('10m')]).then(w =>
-    w.map(fs => {
-      const p = new Path2D();
-      for (const f of fs)
-        if (f.geometry)
-          for (const poly of f.geometry.type === 'Polygon'
-            ? [f.geometry.coordinates]
-            : f.geometry.coordinates)
-            for (const r of poly) {
-              unroll(r).forEach(([x, y], i) => (i ? p.lineTo(x, -y) : p.moveTo(x, -y)));
-              p.closePath();
-            }
-      return p;
-    }),
-  ));
-const country = c => {
-  try {
-    return new Intl.DisplayNames([locale()], { type: 'region' }).of(c);
-  } catch {
-    return c;
-  }
-};
-// Flat draggable, zoomable map shared by the place dialog and the bend dialog.
-// over(c, X, Y, W, H) draws on top; click(lat, lon) on a click without drag (with `towns`, a click on a name
-// or its dot gives that town's own coordinates); grab(x, y) returns {move, end}
-// to drag something else than the map.
-const dot = (c, x, y, r, fill) => {
-  c.beginPath();
-  c.arc(x, y, r, 0, 7);
-  c.fillStyle = fill;
-  c.fill();
-  c.lineWidth = 3;
-  c.strokeStyle = '#1a1a1d';
-  c.stroke();
-};
-/** White land with borders; drawn three times when the view reaches past the 180th meridian. */
-function drawLand(c, paths, { lon, z, W, X, Y }) {
-  for (const w of [-360, 0, 360]) {
-    if (Math.abs(lon - w) > 220 + W / 2 / z) continue;
-    c.save();
-    c.translate(X(w), Y(0));
-    c.scale(z, z * 1.08);
-    c.fillStyle = '#fff';
-    c.strokeStyle = '#a8a39c';
-    c.lineWidth = 1 / z;
-    const p = paths[z > 24 ? 1 : 0];
-    c.fill(p, 'evenodd');
-    c.stroke(p);
-    c.restore();
-  }
-}
-
-/**
- * Town and island names; a name that would overlap an earlier one is skipped. Returns the boxes of the towns
- * drawn, so a click can choose one.
- */
-function drawPlaceNames(c, labels, X, Y, { font, hover, W, H }) {
-  const spots = [];
-  const put = (s, x, y, { size, color, r }, town) => {
-    c.font = `500 ${size}px ${font}`;
-    const w = c.measureText(s).width;
-    // A name that would run past the right edge goes to the left of its dot.
-    const left = x + r + 5 + w > W;
-    const x0 = left ? x - r - 5 - w : x;
-    const b = [x0 - r, y - size / 2 - 3, x0 + r + 5 + w, y + size / 2 + 3];
-    if (b[2] < 0 || b[0] > W || b[3] < 0 || b[1] > H) return;
-    if (spots.some(u => u.b[0] < b[2] && u.b[2] > b[0] && u.b[1] < b[3] && u.b[3] > b[1])) return;
-    spots.push({ b, town });
-    if (town && hover && town[0] === hover[0] && town[1] === hover[1]) {
-      c.fillStyle = '#ffe04a';
-      c.beginPath();
-      c.roundRect(b[0] - 5, b[1] - 3, b[2] - b[0] + 10, b[3] - b[1] + 6, 8);
-      c.fill();
-    }
-    c.fillStyle = color;
-    c.beginPath();
-    c.arc(x, y, r, 0, 7);
-    c.fill();
-    c.textBaseline = 'middle';
-    c.fillText(s, left ? x0 : x + r + 5, y);
-    c.textBaseline = 'alphabetic';
-  };
-  const city = { size: 14, color: '#1a1a1d', r: 4 };
-  // Island names sit to the right of their dot, one line under the other, so they stay over the sea.
-  const island = (lines, x, y) => {
-    c.font = `500 12px ${font}`;
-    c.fillStyle = '#55534f';
-    const w = Math.max(...lines.map(line => c.measureText(line).width));
-    spots.push({ b: [x - 3, y - 9, x + 7 + w, y - 7 + 15 * lines.length] });
-    c.beginPath();
-    c.arc(x, y, 2.5, 0, 7);
-    c.fill();
-    lines.forEach((line, i) => c.fillText(line, x + 7, y + 4 + 15 * i));
-  };
-  const [paracel, spratly] = ISLANDS[uiLang()];
-  island([paracel], X(111.9), Y(16.45));
-  island([spratly], X(113.2), Y(9.6));
-  for (const [vn, la, lo, other] of labels) put(shown() === 'vi' ? vn : other, X(lo), Y(la), city, [la, lo]);
-  return spots.filter(s => s.town);
-}
-
-/** The + and - buttons beside a map. */
-function addZoomButtons(parent, zoomBy) {
-  const zoom = document.createElement('div');
-  zoom.className = 'zoom';
-  const button = ([key, sign]) =>
-    `<button type="button"${mark(key, null, 'i18n-label')}${mark(key, null, 'i18n-title')}>${sign}</button>`;
-  zoom.innerHTML = [
-    ['zoom.in', '+'],
-    ['zoom.out', '−'],
-  ]
-    .map(button)
-    .join('');
-  apply(zoom);
-  [...zoom.children].forEach((b, i) => (b.onclick = () => zoomBy(i ? 1 / 1.8 : 1.8)));
-  parent.append(zoom);
-}
-
-/** Creates the draggable map on a canvas and returns its controls. */
-function mapView(cv, start, { over, click, grab, towns = false, wheel = cv, height = 300 }) {
-  const c = cv.getContext('2d');
-  let { lon, lat, z } = start,
-    labels = [],
-    spots = [],
-    hover = null,
-    paths = null,
-    tm;
-  const W = cv.clientWidth,
-    H = height,
-    dpr = devicePixelRatio || 1;
-  cv.width = W * dpr;
-  cv.height = H * dpr;
-  const X = lo => W / 2 + (lo - lon) * z,
-    Y = la => H / 2 - (la - lat) * z * 1.08;
-  const paint = () => {
-    if (!cv.isConnected) return;
-    c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    c.fillStyle = '#dbe5e8';
-    c.fillRect(0, 0, W, H);
-    if (paths) drawLand(c, paths, { lon, z, W, X, Y });
-    c.textAlign = 'left';
-    spots = drawPlaceNames(c, labels, X, Y, { font: getComputedStyle(cv).fontFamily, hover, W, H });
-    over?.(c, X, Y, W, H);
-  };
-  const names = async () => {
-    clearTimeout(tm);
-    tm = setTimeout(async () => {
-      const a = W / 2 / z,
-        b = H / 2 / z / 1.08;
-      labels = await api(`/api/box?b=${lon - a},${lat - b},${lon + a},${lat + b}`).catch(() => []);
-      paint();
-    }, 160);
-  };
-  // True coordinates under the pointer.
-  const at = e => {
-    const R = cv.getBoundingClientRect(),
-      lo = lon + (e.clientX - R.left - W / 2) / z;
-    return [clamp(lat - (e.clientY - R.top - H / 2) / z / 1.08, -89, 89), ((lo + 540) % 360) - 180];
-  };
-  /** The town whose name or dot is under the pointer, with some slack for fingers. */
-  const townAt = e => {
-    if (!towns) return null;
-    const R = cv.getBoundingClientRect(),
-      x = e.clientX - R.left,
-      y = e.clientY - R.top,
-      slack = e.pointerType === 'touch' ? 12 : 4;
-    const gap = ({ b }) => Math.hypot(Math.max(b[0] - x, 0, x - b[2]), Math.max(b[1] - y, 0, y - b[3]));
-    const near = spots.filter(s => gap(s) <= slack).sort((p, q) => gap(p) - gap(q))[0];
-    return near?.town || null;
-  };
-  const wrapLon = () => {
-    if (lon > 180) lon -= 360;
-    if (lon < -180) lon += 360;
-  };
-  const pan = (dx, dy) => {
-    lon -= dx / z;
-    lat = clamp(lat + dy / z / 1.08, -85, 85);
-    wrapLon();
-  };
-  // Zoom k times keeping the point (mx, my) pixels from the center in place.
-  const zoomBy = (k, mx = 0, my = 0) => {
-    k = clamp(z * k, 2.4, 1500) / z;
-    lon += (mx / z) * (1 - 1 / k);
-    lat -= (my / z / 1.08) * (1 - 1 / k);
-    z *= k;
-    wrapLon();
-    names();
-    paint();
-  };
-  const rel = e => {
-    const R = cv.getBoundingClientRect();
-    return [e.clientX - R.left - W / 2, e.clientY - R.top - H / 2];
-  };
-  wheel.onwheel = e => {
-    e.preventDefault();
-    zoomBy(Math.exp(-e.deltaY * 0.0016), ...rel(e));
-  };
-  const fingers = new Map();
-  let drag = null,
-    pinch = false;
-  const span = () => {
-    const [p, q] = [...fingers.values()].map(rel);
-    return { d: Math.hypot(p[0] - q[0], p[1] - q[1]), x: (p[0] + q[0]) / 2, y: (p[1] + q[1]) / 2 };
-  };
-  cv.onpointerdown = e => {
-    cv.setPointerCapture(e.pointerId);
-    fingers.set(e.pointerId, e);
-    if (fingers.size === 2) {
-      pinch = true;
-      drag?.held?.cancel?.();
-      drag = null;
-    } // A second finger: drop the current action and pinch.
-    if (fingers.size > 1) return;
-    const R = cv.getBoundingClientRect();
-    drag = {
-      x: e.clientX,
-      y: e.clientY,
-      a: lon,
-      b: lat,
-      held: grab?.(e.clientX - R.left, e.clientY - R.top),
-      mv: false,
-    };
-  };
-  cv.onpointerleave = () => {
-    if (!hover) return;
-    hover = null;
-    paint();
-  };
-  cv.onpointermove = q => {
-    if (!fingers.has(q.pointerId)) {
-      const town = townAt(q);
-      cv.style.cursor = town ? 'pointer' : '';
-      if (String(town) !== String(hover)) {
-        hover = town;
-        paint();
-      }
-      return;
-    }
-    if (pinch) {
-      if (fingers.size !== 2) return void fingers.set(q.pointerId, q);
-      const was = span();
-      fingers.set(q.pointerId, q);
-      const now = span();
-      pan(now.x - was.x, now.y - was.y);
-      return zoomBy(now.d / (was.d || now.d || 1), now.x, now.y);
-    }
-    if (!drag) return;
-    if (drag.held) return drag.held.move(...at(q));
-    const dx = q.clientX - drag.x,
-      dy = q.clientY - drag.y;
-    drag.mv ||= Math.hypot(dx, dy) > 4;
-    if (drag.mv) {
-      lon = drag.a;
-      lat = drag.b;
-      pan(dx, dy);
-      paint();
-    }
-  };
-  cv.onpointerup = cv.onpointercancel = q => {
-    if (!fingers.delete(q.pointerId)) return;
-    if (pinch) {
-      pinch = fingers.size > 0;
-      return;
-    }
-    const s = drag;
-    drag = null;
-    if (!s) return;
-    if (s.held) return s.held.end?.();
-    if (s.mv) return names();
-    if (q.type === 'pointerup') click?.(...(townAt(q) || at(q)));
-  };
-  addZoomButtons(cv.parentElement, zoomBy);
-  // Pan just enough to keep (la, lo) inside the view.
-  const keep = (la, lo, m = 40) => {
-    const x = X(lo - 360 * Math.round((lo - lon) / 360)),
-      y = Y(la),
-      dx = clamp(x, m, W - m) - x,
-      dy = clamp(y, m, H - m) - y;
-    if (dx || dy) {
-      pan(dx, dy);
-      names();
-    }
-    paint();
-  };
-  loadShapes().then(p => {
-    paths = p;
-    paint();
-  });
-  names();
-  paint();
-  return {
-    paint,
-    at,
-    keep,
-    X,
-    Y,
-    W,
-    H,
-    get lon() {
-      return lon;
-    },
-    get z() {
-      return z;
-    },
-    go(lo, la, zoom) {
-      lon = lo;
-      lat = la;
-      z = zoom;
-      names();
-      paint();
-    },
-  };
-}
-/** Markup of the place picker; `extra` is inserted above the search box. */
-function placeMarkup(title, ask, extra) {
-  return (
-    `<div class="in"><h2${mark(title)}></h2>${extra}<label class="field">` +
-    `<span${mark(ask)}></span>` +
-    `<input id="q" autocomplete="off"${mark('place.ph', null, 'i18n-ph')}></label>` +
-    `<p class="note"${mark('place.latin')}></p><div class="hits" id="hits"></div>` +
-    `
-  <div class="mapbox">` +
-    `<canvas id="map"${mark('place.map', null, 'i18n-label')}></canvas></div>` +
-    `<p class="note"${mark('place.help')}></p>
-  <label class="field"><span${mark('place.name')}></span><input id="shown" maxlength="60"></label>` +
-    `
-  <div class="foot stick"><b class="left" id="chosen"></b><button class="btn" data-close${mark('btn.cancel')}>` +
-    `</button><button class="btn main" id="ok" disabled${mark('place.use')}></button>` +
-    `</div></div>`
-  );
-}
-
-/** Search results as buttons, or a "nothing found" note once something was typed. */
-function hitsMarkup(found, typed) {
-  const own = shown() === 'vi' ? 'vi' : 'en'; // The list of places has these two.
-  const other = own === 'vi' ? 'en' : 'vi';
-  const about = p => [
-    p.name[other] !== p.name[own] && p.name[other],
-    p.area !== p.name.en && p.area,
-    country(p.code),
-  ];
-  const button = (p, i) =>
-    `<button type="button" data-h="${i}">${esc(p.name[own])} <span>` +
-    `${esc(list(about(p).filter(Boolean)))}</span></button>`;
-  const empty = found && typed.trim().length > 1 ? `<p class="note">${T('place.none')}</p>` : '';
-  return (found || []).map(button).join('') || empty;
-}
-
-/** Place picker with search and map; resolves with the chosen place or null. */
-function placeDialog(title, ask, cur, extra = '') {
-  return dialog(placeMarkup(title, ask, extra), (d, close) => {
-    const q = d.querySelector('#q'),
-      hits = d.querySelector('#hits'),
-      cv = d.querySelector('#map'),
-      field = d.querySelector('#shown'),
-      ok = d.querySelector('#ok');
-    fixLang();
-    const cur0 = cur ? structuredClone(cur) : null;
-    let pin = cur0,
-      seq = 0;
-    const map = mapView(
-      cv,
-      { lon: cur?.lon ?? 107, lat: cur?.lat ?? 20, z: cur ? 60 : 9 },
-      {
-        towns: true,
-        over: (c, X, Y) => {
-          if (pin) dot(c, X(pin.lon), Y(pin.lat), 9, '#ffe04a');
-        },
-        click: guard(async (la, lo) => {
-          const n = ++seq,
-            p = await api(`/api/places?lat=${la.toFixed(4)}&lon=${lo.toFixed(4)}`);
-          if (n === seq) {
-            set(p);
-            ok.focus();
-          }
-        }),
-      },
-    );
-    /** Says beside the button which place is chosen. */
-    const tell = () => {
-      const name = pin && (field.value.trim() || nm(pin.name));
-      d.querySelector('#chosen').textContent = name ? list([name, country(pin.code)].filter(Boolean)) : '';
-    };
-    field.oninput = tell;
-    const set = (p, fly) => {
-      pin = p;
-      field.value = nm(p.name);
-      ok.disabled = false;
-      tell();
-      if (fly) map.go(p.lon, p.lat, Math.max(map.z, 60));
-      else map.paint();
-    };
-    if (cur) set(pin);
-    q.focus();
-    const names = () => {
-      hits.innerHTML = hitsMarkup(hits._r, q.value);
-    };
-    d.relang = () => {
-      if (hits.children.length) names();
-      tell();
-      map.paint();
-    };
-    q.oninput = async () => {
-      const n = ++seq,
-        m = /^\s*(-?\d{1,2}(?:\.\d+)?)\s*[,;\s]\s*(-?\d{1,3}(?:\.\d+)?)\s*$/.exec(q.value);
-      if (m && Math.abs(m[1]) <= 90 && Math.abs(m[2]) <= 180) {
-        const p = await api(`/api/places?lat=${m[1]}&lon=${m[2]}`);
-        if (n === seq) {
-          hits.innerHTML = '';
-          hits._r = null;
-          set(p, true);
-        }
-        return;
-      }
-      const r = await api('/api/places?q=' + encodeURIComponent(q.value)).catch(() => []);
-      if (n !== seq) return;
-      hits._r = r;
-      names();
-    };
-    q.onkeydown = e => {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        hits.querySelector('button')?.click();
-      }
-    };
-    hits.onclick = e => {
-      const b = e.target.closest('button');
-      if (b) {
-        set(hits._r[+b.dataset.h], true);
-        hits.innerHTML = '';
-        q.value = '';
-        ok.focus();
-      }
-    };
-    ok.onclick = () => {
-      const typed = field.value.trim();
-      if (!typed) {
-        field.focus();
-        return say('place.needName');
-      }
-      let { name } = pin;
-      // A name typed for a new place, or in a project with one language, stands for every language. In an older
-      // place of a project with two, it changes only the language on screen.
-      if (typed !== nm(name))
-        name = pin === cur0 && pairNow().length > 1 ? { ...name, [lang]: typed } : { vi: typed, en: typed };
-      const extraEl = d.querySelector('#pname');
-      if (extraEl && !extraEl.value.trim()) {
-        extraEl.focus();
-        return say('place.needProject');
-      }
-      close({
-        ...pin,
-        name,
-        pname: extraEl?.value.trim(),
-        from: d.querySelector('#pfrom')?.value,
-      });
-    };
-  });
-}
-
-/** Longitude shifted by whole turns to lie within 180 degrees of `ref`. */
-const nearLon = (lo, ref) => lo - 360 * Math.round((lo - ref) / 360);
-
-/** Center and zoom that show the whole route and its bend points. */
-function fitRoute(points, via, width, height) {
-  const lats = [...points.map(p => p.lat), ...via.map(q => q[0])];
-  const lons = points.map(p => p.lon);
-  const [y0, y1] = [Math.min(...lats), Math.max(...lats)];
-  const [x0, x1] = [Math.min(...lons), Math.max(...lons)];
-  const zoom = Math.min(width / ((x1 - x0) * 1.4 || 1), height / ((y1 - y0) * 1.08 * 1.4 || 1));
-  const center = +((((x0 + x1) / 2 + 540) % 360) - 180).toFixed(5);
-  return { lat: (y0 + y1) / 2, lon: center, z: clamp(zoom, 2.4, 1500) };
-}
-
-/** The route line in screen pixels with a white edge, plus the name tags of its two ends. */
-function drawRoute(c, line, ends, font) {
-  c.lineJoin = c.lineCap = 'round';
-  for (const [w, color] of [
-    [8, '#fff'],
-    [4, '#1a1a1d'],
-  ]) {
-    c.lineWidth = w;
-    c.strokeStyle = color;
-    c.beginPath();
-    line.forEach((p, i) => (i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)));
-    c.stroke();
-  }
-  c.font = `600 14px ${font}`;
-  c.textAlign = 'center';
-  for (const [text, p] of [
-    [ends[0], line[0]],
-    [ends[1], line.at(-1)],
-  ]) {
-    dot(c, p.x, p.y, 7, '#fff');
-    const w = c.measureText(text).width;
-    c.fillStyle = '#fff';
-    c.beginPath();
-    c.roundRect(p.x - w / 2 - 6, p.y + 10, w + 12, 20, 6);
-    c.fill();
-    c.fillStyle = '#1a1a1d';
-    c.fillText(text, p.x, p.y + 24);
-  }
-}
-
-/** Nearest route segment within 14 px of (x, y): returns its end point, or null. */
-function segmentAt(line, x, y) {
-  let best = null;
-  let bestDistance = 14;
-  for (let i = 1; i < line.length; i++) {
-    const p = line[i - 1];
-    const q = line[i];
-    const dx = q.x - p.x;
-    const dy = q.y - p.y;
-    const k = clamp(((x - p.x) * dx + (y - p.y) * dy) / (dx * dx + dy * dy || 1), 0, 1);
-    const distance = Math.hypot(x - p.x - dx * k, y - p.y - dy * k);
-    if (distance < bestDistance) {
-      bestDistance = distance;
-      best = q;
-    }
-  }
-  return best;
-}
-
-/** [index, middle point] of the longest of `count` route segments. */
-function longestSegment(line, count) {
-  const step = (p, q) => Math.hypot(p.x - q.x, p.y - q.y);
-  const parts = Array.from({ length: count }, (_, s) => {
-    const part = line.filter(p => p.seg === s);
-    const length = part.reduce((sum, p, i) => sum + (i ? step(p, part[i - 1]) : 0), 0);
-    return [length, s, part[part.length >> 1]];
-  });
-  const [, index, middle] = parts.sort((p, q) => q[0] - p[0])[0];
-  return [index, middle];
-}
-
-/** Markup of the route bending dialog. */
-function bendMarkup() {
-  return (
-    `<div class="in"><h2${mark('bend.title')}></h2><p class="note" id="bendhelp"></p>` +
-    `
-  <div class="bend" id="bendbox">` +
-    `<canvas id="map"${mark('bend.map', null, 'i18n-label')}></canvas><div id="pts">` +
-    `</div></div><p class="note" id="count" role="status"></p>` +
-    `
-  <div class="tools"><button class="btn" id="addpt"${mark('bend.add')}>` +
-    `</button><button class="btn warn" id="delpt"${mark('bend.del')}></button>` +
-    `<button class="btn" id="straight"${mark('bend.straight')}></button></div>` +
-    `
-  <div class="foot"><button class="btn" data-close${mark('btn.cancel')}>` +
-    `</button><button class="btn main" id="ok"${mark('btn.done')}></button></div>` +
-    `</div>`
-  );
-}
-
-// ───────── bending a route ─────────
-/** Resolves with the new bend points [[lat, lon], ...] (empty means straight), or null when cancelled. */
-function bendDialog(a, b) {
-  const stopOf = stop();
-  let via = (stopOf.via || []).map(q => [...q]),
-    chosen = -1;
-  const name = q => nm(q.name, shown());
-  return dialog(
-    bendMarkup(),
-    (d, close) => {
-      const cv = d.querySelector('#map'),
-        layer = d.querySelector('#pts'),
-        box = d.querySelector('#bendbox'),
-        H = 360;
-      // Longitudes stay continuous along the route, so crossing the 180th meridian does not circle the map.
-      const wrap = lo => +(((lo + 540) % 360) - 180).toFixed(5);
-      const fix = (la, lo) => [+clamp(la, -89, 89).toFixed(5), wrap(lo)];
-      let line = [],
-        map = null;
-      const points = () => {
-        let ref = a.lon;
-        return routeLine(a, b, via).map(p => ({
-          lat: p.ll[0],
-          lon: (ref = nearLon(p.ll[1], ref)),
-          seg: p.seg,
-        }));
-      };
-      const over = (c, X, Y) => {
-        const at = lo => X(nearLon(lo, map.lon));
-        const shift = nearLon(a.lon, map.lon) - a.lon;
-        line = points().map(p => ({ x: X(p.lon + shift), y: Y(p.lat), seg: p.seg }));
-        drawRoute(c, line, [name(a), name(b)], getComputedStyle(cv).fontFamily);
-        [...layer.children].forEach((el, i) => {
-          if (!via[i]) return;
-          el.style.left = at(via[i][1]) + 'px';
-          el.style.top = Y(via[i][0]) + 'px';
-        });
-      };
-      const sync = () => {
-        // Rebuild the point buttons only when the count changes, to keep keyboard focus.
-        if (layer.children.length !== via.length)
-          layer.innerHTML = via.map(() => '<button type="button"></button>').join('');
-        [...layer.children].forEach((el, i) => {
-          el.dataset.i = i;
-          el.setAttribute('aria-label', T('bend.point', { i: i + 1, n: via.length }));
-          el.setAttribute('aria-pressed', i === chosen);
-        });
-        d.querySelector('#delpt').disabled = chosen < 0;
-        d.querySelector('#straight').disabled = !via.length;
-        d.querySelector('#addpt').disabled = via.length >= MAX_VIA;
-        d.querySelector('#count').textContent = via.length
-          ? T('bend.count', { n: via.length, max: MAX_VIA })
-          : T('bend.none');
-        d.querySelector('#bendhelp').textContent = T('bend.help', { a: name(a), b: name(b) });
-        map.paint();
-      };
-      const pick = (i, focus) => {
-        chosen = i;
-        sync();
-        if (focus) layer.children[i]?.focus();
-      };
-      const insert = (i, p) => {
-        if (via.length >= MAX_VIA) {
-          say('bend.max', { n: MAX_VIA });
-          return false;
-        }
-        via.splice(i, 0, p);
-        chosen = i;
-        sync();
-        return true;
-      };
-      const remove = i => {
-        if (i < 0) return;
-        via.splice(i, 1);
-        chosen = Math.min(i, via.length - 1);
-        sync();
-        (layer.children[chosen] || d.querySelector('#addpt')).focus();
-      };
-      const dragTo = (la, lo) => {
-        if (chosen < 0) return;
-        via[chosen] = fix(la, lo);
-        map.paint();
-      };
-      map = mapView(cv, fitRoute(points(), via, cv.clientWidth, H), {
-        over: (...q) => map && over(...q),
-        wheel: box,
-        height: H,
-        grab(x, y) {
-          const best = segmentAt(line, x, y);
-          if (!best) return null;
-          const R = cv.getBoundingClientRect(),
-            [la, lo] = map.at({ clientX: x + R.left, clientY: y + R.top });
-          return insert(best.seg, fix(la, lo))
-            ? {
-                move: dragTo,
-                cancel: () => {
-                  via.splice(chosen, 1);
-                  chosen = -1;
-                  sync();
-                },
-              }
-            : null;
-        },
-      });
-      layer.onpointerdown = e => {
-        const el = e.target.closest('button');
-        if (!el) return;
-        e.preventDefault();
-        el.setPointerCapture(e.pointerId);
-        pick(+el.dataset.i, true);
-        const x = e.clientX,
-          y = e.clientY;
-        let mv = false;
-        el.onpointermove = q => {
-          mv ||= Math.hypot(q.clientX - x, q.clientY - y) > 3;
-          if (mv) dragTo(...map.at(q));
-        };
-        el.onpointerup = el.onpointercancel = () => {
-          el.onpointermove = el.onpointerup = el.onpointercancel = null;
-        };
-      };
-      layer.addEventListener('focusin', e => {
-        const i = +e.target.dataset.i;
-        if (i !== chosen) pick(i);
-        if (e.target.matches(':focus-visible')) map.keep(...via[i]);
-      });
-      d.onkeydown = e => {
-        if ((e.key === 'Delete' || e.key === 'Backspace') && chosen >= 0) {
-          e.preventDefault();
-          return remove(chosen);
-        }
-        const move = { ArrowUp: [0, -1], ArrowDown: [0, 1], ArrowLeft: [-1, 0], ArrowRight: [1, 0] }[e.key],
-          el = e.target.closest('#pts button');
-        if (!move || !el) return;
-        e.preventDefault();
-        const i = +el.dataset.i,
-          px = e.shiftKey ? 30 : 5;
-        via[i] = fix(via[i][0] - (move[1] * px) / map.z / 1.08, via[i][1] + (move[0] * px) / map.z);
-        map.keep(...via[i]);
-      };
-      d.querySelector('#addpt').onclick = () => {
-        // Middle of the longest segment.
-        const [index, middle] = longestSegment(line, via.length + 1);
-        const R = cv.getBoundingClientRect();
-        const [la, lo] = map.at({ clientX: middle.x + R.left, clientY: middle.y + R.top });
-        if (insert(index, fix(la, lo))) layer.children[chosen].focus();
-      };
-      d.querySelector('#delpt').onclick = () => remove(chosen);
-      d.querySelector('#straight').onclick = () => {
-        via = [];
-        chosen = -1;
-        sync();
-        d.querySelector('#addpt').focus();
-      };
-      d.querySelector('#ok').onclick = () => close(via);
-      d.relang = sync;
-      sync();
-      d.querySelector('#addpt').focus();
-    },
-    true,
-  ).finally(() => {
-    $('#dlg').onkeydown = null;
-  });
 }
 
 // ───────── left panel ─────────
@@ -2444,6 +1361,7 @@ function fillSwatches() {
     img.src = sw[group][k];
   }
 }
+const FIT = [15, 30, 60]; // Seconds, as short video apps count them.
 const panels = {
   trip() {
     if (sel < 0)
@@ -2452,7 +1370,9 @@ const panels = {
         `${esc(pname(-1, shown()))}</b><span>${T('trip.changePlace')}</span></button>` +
         `<p class="note" style="margin-top:12px">${T('trip.originHelp')}</p>` +
         `<button class="btn main wide" data-act="add">` +
-        `${T(project.stops.length ? 'trip.addHead' : 'trip.addFirst')}</button>`
+        `${T(project.stops.length ? 'trip.addHead' : 'trip.addFirst')}</button>` +
+        `<button class="btn wide" data-act="fromphotos">${T('auto.btn')}</button>` +
+        `<p class="note" style="margin-top:6px">${T('auto.about')}</p>`
       );
     const s = stop(),
       i = sel,
@@ -2584,7 +1504,8 @@ const panels = {
       (`${c('st.text', 'style.text', s.text)}${c('st.frame', 'style.frame', s.frame)}` +
         c('st.frameText', 'style.frameText', s.frameText) +
         `</div>`) +
-      `<button class="reset" data-act="colors">${T('st.reset')}</button>
+      `<div class="tools"><button class="btn" data-act="palette">${T('pal.btn')}</button>` +
+      `<button class="btn" data-act="colors">${T('st.reset')}</button></div>
       <h3>` +
       `${T('st.show')}</h3>` +
       (`` +
@@ -2699,6 +1620,12 @@ const panels = {
       `${T('unit.sec', { n: events ? num(events.duration, 1) : '…' })}</b>` +
       (`</div>
       ` +
+        (project.stops.length
+          ? `<div class="row wrap"><span>${T('fit.title')}</span><div class="seg">` +
+            FIT.map(n => `<button data-act="fit" data-v="${n}">${T('unit.sec', { n })}</button>`).join('') +
+            `<button data-act="fit" data-v="0">${T('fit.auto')}</button></div></div>` +
+            `<p class="note">${T('fit.help')}</p>`
+          : '') +
         (w.length
           ? `<div class="warnbox"><b>${T('ex.check')}</b><ul>` +
             `${w.map(q => `<li>${esc(q)}</li>`).join('')}</ul></div>`
@@ -2715,6 +1642,10 @@ const panels = {
                 ? T('ex.many', { n: project.export.langs.length })
                 : T('ex.one')) +
               `</button>`)) +
+        (project.stops.length
+          ? `<button class="btn wide" data-act="cover">${T('cover.btn', { t: clock(t) })}</button>` +
+            `<p class="note">${T('cover.help')}</p>`
+          : '') +
         `<div `) +
       `id="job">${jobHtml()}</div>
       ` +
@@ -2734,6 +1665,9 @@ const panels = {
                     `<div class="tools" style="margin-top:6px">` +
                     `<button class="btn" data-act="watch" data-v="${esc(f.file)}">` +
                     `${T('ex.watch')}</button>` +
+                    (window.TA?.share
+                      ? `<button class="btn" data-act="share" data-v="${esc(f.file)}">${T('share.btn')}</button>`
+                      : '') +
                     `<a class="btn" style="display:inline-flex;align-items:center;text-decoration:none;color:inherit" ` +
                     `href="/projects/${project.id}/exports/${esc(f.file)}?download" download>` +
                     `${T('ex.download')}</a></div></div>`,
@@ -2987,15 +1921,20 @@ async function addSong(files) {
   const f = (files || (await pickFile('.mp3,.wav,.m4a,.ogg,.flac,audio/*')))[0];
   if (!f) return;
   say('mu.adding', {}, 60000);
-  const { file } = await api(`/api/projects/${project.id}/upload?kind=audio`, 'POST', null, f);
+  const pid = project.id,
+    { file } = await api(`/api/projects/${pid}/upload?kind=audio`, 'POST', null, f);
+  if (project?.id !== pid) return say('up.unfinished');
   update(p => Object.assign(p.audio, { music: 'file', file, name: f.name }), { at: 'keep', video: false });
   setPlay(false);
   say('mu.added', {}, 3000);
 }
+// The ending as "Fit to" last shortened it: project, new length and the one before.
+let fitted = {};
 const acts = {
   async place() {
-    const q = await placeDialog(sel < 0 ? 'place.origin' : 'place.change', 'place.find', placeOf(sel));
-    if (!q) return;
+    const pid = project.id,
+      q = await askPlace(sel < 0 ? 'place.origin' : 'place.change', 'place.find', placeOf(sel));
+    if (!q || project?.id !== pid) return;
     const cur = placeOf(sel);
     update(p => {
       if (q.lat === cur.lat && q.lon === cur.lon) {
@@ -3008,6 +1947,7 @@ const acts = {
     });
   },
   add: () => addStop(sel + 1),
+  fromphotos: () => legsFromPhotos(),
   by: v =>
     update(() => {
       stop().by = v;
@@ -3016,7 +1956,7 @@ const acts = {
   async bend() {
     const i = sel,
       s = stop(),
-      via = await bendDialog(placeOf(i - 1), placeOf(i));
+      via = await bendDialog(placeOf(i - 1), placeOf(i), s.via);
     if (via && project.stops[i] === s && JSON.stringify(via) !== JSON.stringify(s.via || []))
       update(
         () => {
@@ -3032,7 +1972,7 @@ const acts = {
   },
   async clip() {
     const m = stop().media[pic],
-      c = await clipDialog(m);
+      c = await clipDialog(m, `/projects/${project.id}/light/${m.file}`);
     if (c && JSON.stringify(c) !== JSON.stringify(m.clip))
       update(() => {
         m.clip = c;
@@ -3046,12 +1986,17 @@ const acts = {
   },
   photos: async () => {
     const i = sel,
-      f = await pickFile('image/*,.heic,.heif,video/mp4,video/quicktime,.mp4,.mov,.m4v', true);
+      f = await pickFile(PHOTOS, true);
     if (f.length) return addPhotos(f, i);
   },
   async edit() {
     const m = stop().media[pic],
-      r = await photoDialog(m);
+      r = await photoDialog(
+        m,
+        isVideo(m) ? thumbOf(m) + '&big=1' : `/projects/${project.id}/media/${m.file}`,
+        // Faces move in a video, so a box of its first picture would not cover them.
+        isVideo(m) ? null : () => api(`/api/projects/${project.id}/faces`, 'POST', { file: m.file }),
+      );
     if (r) update(() => Object.assign(m, r));
   },
   left: () => movePic(pic, pic - 1),
@@ -3213,11 +2158,13 @@ const acts = {
         .slice(0, 40)
         .trim() || T('font.mine');
     while ([...FONTS, ...project.fonts].some(q => q.name === name)) name += ' 2';
-    const { file } = await api(`/api/projects/${project.id}/upload?kind=font`, 'POST', null, f),
-      test = new FontFace(name, `url("/projects/${project.id}/media/${file}")`);
+    const pid = project.id,
+      { file } = await api(`/api/projects/${pid}/upload?kind=font`, 'POST', null, f),
+      test = new FontFace(name, `url("/projects/${pid}/media/${file}")`);
     await test.load().catch(() => {
       throw fault('font.bad');
     });
+    if (project?.id !== pid) return say('up.unfinished');
     document.fonts.add(test);
     const c = document.createElement('canvas').getContext('2d'),
       w = q => {
@@ -3272,6 +2219,75 @@ const acts = {
       () => setPlay(false),
     ),
   folder: () => api(`/api/projects/${project.id}/folder`, 'POST'),
+  share: v => {
+    if (!window.TA.share(v)) say('share.gone');
+  },
+  async fit(v) {
+    const pid = project.id;
+    // The length is known only when the last edit is in the preview.
+    while (engine && project && (working || again !== null)) await new Promise(r => setTimeout(r, 50));
+    if (!events || project?.id !== pid) return;
+    // An ending that an earlier fit shortened gets its own length back first.
+    const own = fitted.id === pid && project.outro?.duration === fitted.now ? fitted.own : null,
+      restored = p => own !== null && ((p.outro ||= {}).duration = own),
+      base = structuredClone(project);
+    restored(base);
+    if (v === '0') {
+      $('#toast').hidden = true;
+      return update(
+        p => {
+          p.stops.forEach(s => (s.stay = null));
+          restored(p);
+        },
+        { at: 'keep' },
+      );
+    }
+    const now = events.duration + outroSeconds(base.outro) - outroSeconds(project.outro),
+      { stays, outro, length } = fitLength(base, now, +v);
+    if (outro !== null) fitted = { id: pid, now: outro, own: outroSeconds(base.outro) };
+    update(
+      p => {
+        p.stops.forEach((s, i) => (s.stay = stays[i]));
+        restored(p);
+        if (outro !== null) (p.outro ||= {}).duration = outro;
+      },
+      { at: 'keep' },
+    );
+    say(
+      Math.abs(length - v) <= 0.75 ? 'fit.done' : length > v ? 'fit.long' : 'fit.short',
+      { n: () => num(length, 1) },
+      9000,
+    );
+  },
+  /** Colors of the photos: every photo counts the same. */
+  async palette() {
+    const pid = project.id,
+      data = [];
+    for (const { m } of allMedia().slice(0, 60)) {
+      const im = new Image();
+      im.src = thumbOf(m);
+      await im.decode().catch(() => {});
+      if (!im.naturalWidth) continue;
+      const g = new OffscreenCanvas(32, 32).getContext('2d', { willReadFrequently: true });
+      g.drawImage(im, 0, 0, 32, 32);
+      data.push(...g.getImageData(0, 0, 32, 32).data);
+    }
+    if (project?.id !== pid) return;
+    const colors = colorsFrom(hues(data), project.style);
+    if (!colors) return say(data.length ? 'pal.grey' : 'pal.none');
+    update(p => Object.assign(p.style, colors), { at: 'keep' });
+    say('pal.done');
+  },
+  async cover() {
+    setPlay(false);
+    if (!(await save())) return;
+    const { id, name } = project,
+      at = t;
+    say('cover.making', {}, 60000);
+    const blob = await coverPicture(id, lang, at);
+    await saveFile(`${fileName(name)} ${clock(at).replace(':', '.')}.jpg`, blob);
+    say(window.TA ? 'cover.phone' : 'cover.done');
+  },
 };
 $('#panel').onclick = guard(e => {
   const b = e.target.closest('[data-act]');
@@ -3418,7 +2434,7 @@ const settings = () =>
           `<select class="langbox" id="ui2" aria-labelledby="setui">${$('.uilang').innerHTML}</select></div>`
         : '') +
       `<h3 class="sethead"${mark('set.ui')}></h3>` +
-      ['corner', 'edge']
+      ['tone', 'corner', 'edge']
         .map(
           part =>
             `<div class="row wrap"><span id="set-${part}"${mark('set.' + part)}></span>` +
@@ -3438,11 +2454,11 @@ const settings = () =>
         )
         .join('') +
       `</div></div><p class="note"${mark('set.uiNote')}></p>` +
-      (appVersion
+      (updates.version
         ? `<div class="row"><span${mark('ver.auto')}></span>` +
-          `<button class="sw" id="auto" role="switch" aria-checked="${checksUpdates()}"` +
+          `<button class="sw" id="auto" role="switch" aria-checked="${updates.auto}"` +
           `${mark('ver.auto', null, 'i18n-label')}></button></div>` +
-          `<p class="note"${mark('ver.now', { v: appVersion })}></p>` +
+          `<p class="note"${mark('ver.now', { v: updates.version })}></p>` +
           `<p><button class="btn" id="checknow"${mark('ver.check')}></button></p>`
         : '') +
       `<div class="foot"><button class="btn main" data-close${mark('btn.done')}></button></div></div>`,
@@ -3482,14 +2498,13 @@ const settings = () =>
             pressed();
           }),
       );
-      if (appVersion) {
+      if (updates.version) {
         d.querySelector('#auto').onclick = e => {
-          localStorage.setItem(AUTO_CHECK, checksUpdates() ? '0' : '1');
-          e.currentTarget.setAttribute('aria-checked', checksUpdates());
+          updates.auto = !updates.auto;
+          e.currentTarget.setAttribute('aria-checked', updates.auto);
         };
         d.querySelector('#checknow').onclick = () => {
-          askedByHand = true;
-          toApp('check');
+          updates.checkNow();
           d.close();
         };
       }
@@ -3573,7 +2588,7 @@ async function home() {
     img = ([id, f]) => `/projects/${id}/thumb/${f}`;
   $('#table').innerHTML =
     `<svg viewBox="0 0 100 60" preserveAspectRatio="none">` +
-    `<path d="M-14 58Q4 -8 38 6T104 12" fill="none" stroke="#1a1a1d" ` +
+    `<path d="M-14 58Q4 -8 38 6T104 12" fill="none" stroke="var(--ink)" ` +
     `stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>` +
     covers
       .map(
@@ -3600,7 +2615,8 @@ async function home() {
             }) +
             `</span>`) +
           `</div></button><div class="acts"><button data-dup="${p.id}">` +
-          `${T('home.dup')}</button><button data-del="${p.id}">${T('home.del')}</button>` +
+          `${T('home.dup')}</button><button data-pack="${p.id}">${T('pack.save')}</button>` +
+          `<button data-del="${p.id}">${T('home.del')}</button>` +
           `</div></article>`,
       )
       .join('') +
@@ -3619,6 +2635,10 @@ async function home() {
       });
       say('home.duplicated', {}, 2500);
       return home();
+    } else if (b.dataset.pack) {
+      say('pack.saving', {}, 600000);
+      const name = await saveProject(b.dataset.pack);
+      say(window.TA ? 'pack.phone' : 'pack.done', { name }, 6000);
     } else if (b.dataset.del) {
       const p = all.find(q => q.id === b.dataset.del);
       if (await confirmBox('home.delTitle', 'home.delText', 'home.delYes', { name: p.name })) {
@@ -3628,10 +2648,19 @@ async function home() {
     }
   });
   $('#new').onclick = guard(() => create(all));
+  $('#newphotos').onclick = guard(() => projectFromPhotos(all));
+  $('#openfile').onclick = guard(async () => {
+    const [file] = await pickFile('.zip,application/zip');
+    if (!file) return;
+    say('pack.opening', {}, 600000);
+    const id = await openProject(file, k => say('pack.reading', { p: Math.round(k * 100) }, 600000));
+    say('pack.opened', {}, 3000);
+    return openMade(id);
+  });
 }
 /** Dialog for a new project. */
 async function create(list) {
-  const r = await placeDialog(
+  const r = await askPlace(
     'home.new',
     'new.from',
     null,

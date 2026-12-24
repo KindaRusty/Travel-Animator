@@ -1,6 +1,7 @@
 // Photo, video and sound work of the version without a server, done by the browser itself.
 import { fault, CLIP_SIZES } from '/web/shared.js';
 import { cutSound, pictureTrack } from './mp4.js';
+import { canvas, jpeg } from '/web/studio/jpeg.js';
 
 const SR = 48000;
 const fit = (w, h, side) => {
@@ -23,9 +24,10 @@ const drawTurned = (c, source, turn = 0) => {
 };
 /** A JPEG of w x h. */
 const paint = (source, w, h, quality, turn) => {
-  const c = new OffscreenCanvas(w, h);
+  // A picture of a video comes from the graphics chip, a decoded photo from memory.
+  const [c] = canvas(w, h, source instanceof ImageBitmap);
   drawTurned(c, source, turn);
-  return c.convertToBlob({ type: 'image/jpeg', quality });
+  return jpeg(c, quality);
 };
 /** A smaller JPEG copy, turned upright. */
 export async function shrink(blob, side, quality = 0.85) {

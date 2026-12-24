@@ -23,6 +23,7 @@ import { read, write, remove, list } from './store.js';
 import { hasSound } from './mp4.js';
 import * as media from './media.js';
 import { renderVideo } from './export.js';
+import { base64, saveToPhone } from '/web/studio/save-file.js';
 
 const uid = () => crypto.randomUUID();
 const bad = (key, status = 400, params) => Object.assign(fault(key, params), { status });
@@ -245,6 +246,14 @@ async function thumbnail(id, file, query) {
   await write(cached, made);
   return made;
 }
+/** Faces in a photo, found by Android: [left, top, right, bottom] fractions of the upright picture. */
+async function findFaces(id, file) {
+  if (isClip(file || '')) throw bad('e.noPhoto', 404);
+  const small = await media.shrink(await mediaFile(id, file), 1280, 0.92),
+    found = window.TA?.faces?.(await base64(small));
+  if (!found) throw bad('face.unavailable', 501);
+  return JSON.parse(found);
+}
 /** Checks a frame request and turns it into the arguments of media.frame. */
 function frameRequest(id, file, query) {
   const clip = { start: +query.get('s'), len: +query.get('l') },
@@ -412,19 +421,7 @@ async function listExports(id) {
 export async function toGallery(id, name) {
   const file = await read(at(id, 'exports', name));
   if (!window.TA || !file) return false;
-  const key = window.TA.saveStart(name, 'video/mp4');
-  if (!key) throw fault('e.gallery');
-  for (let i = 0; i < file.size; i += 3 << 18) {
-    // Pieces of 768 kB: base64 needs a multiple of 3 bytes.
-    const url = await new Promise((ok, no) => {
-      const r = new FileReader();
-      r.onload = () => ok(r.result);
-      r.onerror = () => no(r.error);
-      r.readAsDataURL(file.slice(i, i + (3 << 18)));
-    });
-    if (!window.TA.saveChunk(key, url.slice(url.indexOf(',') + 1))) throw fault('e.gallery');
-  }
-  if (!window.TA.saveEnd(key)) throw fault('e.gallery');
+  await saveToPhone(name, file, 'video/mp4');
   return true;
 }
 
@@ -474,6 +471,7 @@ async function projects([, , id, action], query, method, body, signal) {
     return json(await duplicateProject(id, (await data()).name));
   if (action === 'upload' && method === 'POST')
     return json(await upload(id, query.get('kind'), body, signal));
+  if (action === 'faces' && method === 'POST') return json(await findFaces(id, (await data()).file));
   if (action === 'audio' && method === 'POST') {
     const { audio, events } = await data(),
       project = { ...(await load(id)), audio },

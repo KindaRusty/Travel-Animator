@@ -158,6 +158,33 @@ const loadImg = src =>
   retry(() => image(src)).catch(() => {
     throw fail('e.image', { name: src });
   });
+/** Width and height of a JPEG, read from its header; null when it is something else. */
+async function jpegSize(blob) {
+  const d = new DataView(await blob.slice(0, 1 << 18).arrayBuffer());
+  for (let i = 2; i + 9 < d.byteLength && d.getUint8(i) === 0xff; i += 2 + d.getUint16(i + 2)) {
+    const kind = d.getUint8(i + 1);
+    if (kind >= 0xc0 && kind <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(kind))
+      return [d.getUint16(i + 7), d.getUint16(i + 5)];
+  }
+  return null;
+}
+/** A map picture, no side longer than `most`; `full` is its width in the file. */
+async function mapPicture(src, most) {
+  const blob = await get(src, r => r.blob()),
+    [w, h] = (await jpegSize(blob)) || [0, 0],
+    k = most / Math.max(w, h);
+  const image = await createImageBitmap(blob, {
+    imageOrientation: 'flipY',
+    ...(k < 1
+      ? {
+          resizeWidth: Math.round(w * k),
+          resizeHeight: Math.round(h * k),
+          resizeQuality: k < 0.45 ? 'medium' : 'low',
+        }
+      : {}),
+  });
+  return { image, full: w || image.width };
+}
 // The source data files the Paracel Islands under China; they belong to Vietnam on this map (see VN_ISLANDS).
 const paracel = p => p[0].every(([x, y]) => y > 15 && y < 17.6 && x > 110.8 && x < 113.2);
 /** Ground route through the bend points: shared by the video and the bend dialog, so both look identical. */
@@ -243,6 +270,13 @@ const CJK = {
   zh: '"Microsoft YaHei UI", "PingFang SC", "Noto Sans CJK SC", "Noto Sans SC"',
 };
 
+/** Whether the graphics chip takes no textures above 4096, as on entry-level phones. */
+function smallChip() {
+  const c = new OffscreenCanvas(1, 1).getContext('webgl2'),
+    most = c?.getParameter(c.MAX_TEXTURE_SIZE);
+  c?.getExtension('WEBGL_lose_context')?.loseContext();
+  return most <= 4096;
+}
 /** Builds the renderer on canvas `out`; the returned object draws one project frame by frame. */
 export async function createEngine(out, { quality = 1 } = {}) {
   let theme = THEMES.night,
@@ -346,7 +380,10 @@ export async function createEngine(out, { quality = 1 } = {}) {
     const cosl = Math.cos(((b[1] + b[3]) / 2) * RAD);
     const extent = Math.max((fit[2] - fit[0]) * cosl, (fit[3] - fit[1]) * 0.72) * RAD;
     const view = clamp(extent * 1.35, 0.42, 1.0); // width of the visible patch, radians
-    const ppd = Math.min((1.7 * WIDTH) / (view / RAD), big / ((b[2] - b[0]) * cosl), big / (b[3] - b[1]));
+    // The preview needs no finer texture than its own largest picture; lines keep their share of it.
+    const fine = quality < 1 ? 0.6 : 1;
+    const ppd =
+      fine * Math.min((1.7 * WIDTH) / (view / RAD), big / ((b[2] - b[0]) * cosl), big / (b[3] - b[1]));
     const c = document.createElement('canvas');
     c.width = Math.round((b[2] - b[0]) * cosl * ppd);
     c.height = Math.round((b[3] - b[1]) * ppd);
@@ -364,20 +401,20 @@ export async function createEngine(out, { quality = 1 } = {}) {
     g.lineJoin = 'round';
     g.strokeStyle = colors.line;
     g.shadowColor = colors.glow;
-    g.shadowBlur = 30;
-    g.lineWidth = 5;
+    g.shadowBlur = 30 * fine;
+    g.lineWidth = 5 * fine;
     g.stroke(path);
     g.stroke(path);
     g.shadowBlur = 0;
-    g.lineWidth = 2;
+    g.lineWidth = 2 * fine;
     g.strokeStyle = theme.light ? mix(colors.country, '#000000', 0.2) : mix(colors.country, '#ffffff', 0.72);
     g.stroke(path);
     for (const grp of isl) {
-      g.shadowBlur = 16;
+      g.shadowBlur = 16 * fine;
       for (const [la, lo] of grp.dots) {
         g.fillStyle = colors.dots;
         g.beginPath();
-        g.arc(X(lo), Y(la), 6, 0, 7);
+        g.arc(X(lo), Y(la), 6 * fine, 0, 7);
         g.fill();
       }
     }
@@ -412,8 +449,8 @@ export async function createEngine(out, { quality = 1 } = {}) {
         lo = grp.at[1]; // Label foot and text size, in map image coordinates.
       return {
         name: grp.name,
-        at: toVec(la - 46 / ppd, lo, 1.0012),
-        em: toVec(la - 12 / ppd, lo, 1.0012),
+        at: toVec(la - (46 * fine) / ppd, lo, 1.0012),
+        em: toVec(la - (12 * fine) / ppd, lo, 1.0012),
         dots: grp.dots.map(([y, x]) => toVec(y, x, 1.0012)),
       };
     });
@@ -741,11 +778,15 @@ export async function createEngine(out, { quality = 1 } = {}) {
   }
 
   // ───────── three.js scene ─────────
-  const superSample = () => (renderScale === 1 ? 1.5 : 1);
+  // A phone exports inside the page, and an entry-level graphics chip (textures up to 4096) draws the globe there
+  // without the extra size: a third faster, and its map pictures are no finer than that anyway.
+  const inPage = window.parent !== window,
+    basic = inPage && smallChip();
+  const superSample = () => (renderScale === 1 && !basic ? 1.5 : 1);
   // Export (quality 1) already draws 1.5x and scales down; GPU MSAA would give pixels that differ between two
   // renders of one t.
   const gl = new THREE.WebGLRenderer({
-    antialias: quality < 1,
+    antialias: quality < 1 || basic,
     preserveDrawingBuffer: true,
     powerPreference: 'high-performance',
   });
@@ -755,21 +796,21 @@ export async function createEngine(out, { quality = 1 } = {}) {
   scene.background = new THREE.Color('#03060f');
   const cam = new THREE.PerspectiveCamera(40, WIDTH / HEIGHT, 0.02, 60);
 
-  // LITE is set on phones with little memory.
+  // Map pictures no larger than the graphics chip takes. The preview is at most 648 pixels wide, so half of the
+  // full size (a quarter of the memory) looks the same there. LITE is set on phones with little memory.
   const lite = window.LITE || window.parent.LITE,
-    wide = lite ? 4096 : gl.capabilities.maxTextureSize < 16384 ? 8192 : 0;
+    preview = quality < 1,
+    chip = gl.capabilities.maxTextureSize;
   // The export page of the Windows version draws once and closes, so once a map picture is on the graphics
   // card its copy in memory (0.3 to 0.5 GB each) can go. Elsewhere it stays: a lost WebGL context needs it.
   const upload = tex => {
-    if (quality < 1 || window.parent !== window) return;
+    if (preview || inPage) return;
     gl.initTexture(tex);
     tex.image.close();
   };
-  const earthImg = await createImageBitmap(await get('/assets/earth16k.jpg', r => r.blob()), {
-    imageOrientation: 'flipY',
-    ...(wide ? { resizeWidth: wide, resizeHeight: wide / 2 } : {}),
-  });
-  const earthTex = new THREE.Texture(earthImg);
+  const earthTex = new THREE.Texture(
+    (await mapPicture('/assets/earth16k.jpg', Math.min(chip, lite ? 4096 : preview ? 8192 : 16384))).image,
+  );
   earthTex.flipY = false;
   earthTex.anisotropy = 16;
   earthTex.wrapS = THREE.RepeatWrapping;
@@ -802,10 +843,8 @@ export async function createEngine(out, { quality = 1 } = {}) {
     }),
   );
   scene.add(earth);
-  const regImg = await createImageBitmap(await get('/assets/region.jpg', r => r.blob()), {
-      imageOrientation: 'flipY',
-    }),
-    SHARP = regImg.width > 7000;
+  const nearby = await mapPicture('/assets/region.jpg', Math.min(chip, preview ? 4560 : 16384)),
+    SHARP = nearby.full > 7000;
   /** Sphere patch covering one longitude and latitude box. */
   function patchGeometry(w, so, e, no, r, N = 64) {
     const pos = [],
@@ -828,7 +867,7 @@ export async function createEngine(out, { quality = 1 } = {}) {
     return geo;
   }
   {
-    const tex = new THREE.Texture(regImg);
+    const tex = new THREE.Texture(nearby.image);
     tex.flipY = false;
     tex.anisotropy = 16;
     tex.needsUpdate = true;
@@ -1101,9 +1140,8 @@ export async function createEngine(out, { quality = 1 } = {}) {
   bl.height = HEIGHT / 4;
   const bg = bl.getContext('2d', KEEP);
   const layer = document.createElement('canvas');
-  layer.width = WIDTH;
-  layer.height = HEIGHT;
   const lg = layer.getContext('2d', KEEP);
+  let layerScale = 1;
   const soft = document.createElement('canvas');
   soft.width = WIDTH / 4;
   soft.height = HEIGHT / 4;
@@ -1120,6 +1158,29 @@ export async function createEngine(out, { quality = 1 } = {}) {
     return disc < 0 || -b - Math.sqrt(disc) > len - 0.004;
   }
   const lineColor = kind => (kind === 'rail' ? colors.rail : kind === 'sea' ? colors.sea : colors.road);
+  /**
+   * The part of the screen [x, y, width, height] a line needs, glow included; null when it is all outside.
+   * The export of the Windows version always takes the whole screen: its frames are compared with references.
+   */
+  function lineArea(spots) {
+    let [x0, y0, x1, y1] = [1e9, 1e9, -1e9, -1e9];
+    for (const p of spots)
+      if (p) {
+        x0 = Math.min(x0, p.x);
+        y0 = Math.min(y0, p.y);
+        x1 = Math.max(x1, p.x);
+        y1 = Math.max(y1, p.y);
+      }
+    // Whole steps of 40 pixels keep the edges on whole pixels of the small glow canvas.
+    const side = (a, b, most) => [
+      clamp(Math.floor(a / 40) * 40 - 80, 0, most),
+      clamp(Math.ceil(b / 40) * 40 + 80, 0, most),
+    ];
+    const [left, right] = side(x0, x1, WIDTH),
+      [top, bottom] = side(y0, y1, HEIGHT);
+    if (right <= left || bottom <= top) return null;
+    return preview || inPage ? [left, top, right - left, bottom - top] : [0, 0, WIDTH, HEIGHT];
+  }
   /** Draws the flight arc of a leg up to fraction `k`. */
   function arc(leg, k, a) {
     if (k <= 0 || a <= 0 || hidden === 'line') return;
@@ -1127,7 +1188,10 @@ export async function createEngine(out, { quality = 1 } = {}) {
       N = Math.floor(n),
       pts = leg.pts.slice(0, N + 1);
     if (n > N) pts.push({ v: arcPos(leg, k), c: leg.pts[N].c });
-    lg.clearRect(0, 0, WIDTH, HEIGHT);
+    const spots = pts.map(q => (visible(q.v) ? project(q.v) : null)),
+      area = lineArea(spots);
+    if (!area) return; // Nothing of this line is on screen.
+    lg.clearRect(...area);
     lg.lineCap = 'round';
     const kind = leg.way.line,
       rail = kind === 'rail',
@@ -1135,18 +1199,16 @@ export async function createEngine(out, { quality = 1 } = {}) {
     lg.lineWidth = rail ? 10 : kind === 'road' ? 14 : 7;
     let prev = null,
       line = [];
-    for (const q of pts) {
-      const vis = visible(q.v),
-        p = project(q.v);
-      if (solid && vis && prev) {
-        lg.strokeStyle = kind === 'arc' ? q.c : lineColor(kind);
+    for (const [i, p] of spots.entries()) {
+      if (solid && p && prev) {
+        lg.strokeStyle = kind === 'arc' ? pts[i].c : lineColor(kind);
         lg.beginPath();
         lg.moveTo(prev.x, prev.y);
         lg.lineTo(p.x, p.y);
         lg.stroke();
       }
-      prev = vis ? p : null;
-      if (vis) line.push(p);
+      prev = p;
+      if (p) line.push(p);
     }
     const stroke = (color, width, dash, cap) => {
       if (line.length < 2) return;
@@ -1166,15 +1228,18 @@ export async function createEngine(out, { quality = 1 } = {}) {
       stroke('#14222e', 3, [16, 12], 'butt'); // Center line.
     else if (kind === 'sea') stroke(colors.sea, 7, [30, 20], 'butt');
     else if (kind === 'walk') stroke(colors.road, 11, [0.1, 22], 'round'); // Dots.
-    sg.clearRect(0, 0, soft.width, soft.height);
+    const [x, y, w, h] = area,
+      from = area.map(v => v * layerScale),
+      small = area.map(v => v / 4);
+    sg.clearRect(...small);
     sg.filter = 'blur(4px)';
-    sg.drawImage(layer, 0, 0, soft.width, soft.height);
+    sg.drawImage(layer, ...from, ...small);
     ctx.save();
     ctx.globalAlpha = a;
     ctx.globalCompositeOperation = theme.glow;
-    ctx.drawImage(soft, 0, 0, WIDTH, HEIGHT);
+    ctx.drawImage(soft, ...small, x, y, w, h);
     ctx.globalCompositeOperation = 'source-over';
-    ctx.drawImage(layer, 0, 0);
+    ctx.drawImage(layer, ...from, x, y, w, h);
     ctx.restore();
   }
   /** Draws one line of text with shadow. */
@@ -2738,6 +2803,8 @@ export async function createEngine(out, { quality = 1 } = {}) {
     enterKind = enterOf(s);
     dress(id);
     trip = project;
+    // Pictures of the project that was open before.
+    for (const key of photoCache.keys()) if (JSON.parse(key)[0] !== trip.id) photoCache.delete(key);
     LANG = lang;
     videoText = VIDEO_TEXT[lang];
     vi = new Intl.NumberFormat(videoText.num);
@@ -2881,6 +2948,8 @@ export async function createEngine(out, { quality = 1 } = {}) {
       if (!countries.includes(c)) {
         countries.push(c);
         scene.add(c.mesh);
+        // Sent to the graphics chip now, not in the middle of playing.
+        if (preview) gl.initTexture(c.mesh.material.map);
       }
       s.c = c;
       s.focus = slerp(s.v, c.center, 0.45);
@@ -3072,6 +3141,11 @@ export async function createEngine(out, { quality = 1 } = {}) {
     out.width = Math.round(WIDTH * renderScale);
     out.height = Math.round(HEIGHT * renderScale);
     gl.setSize(WIDTH * superSample() * renderScale, HEIGHT * superSample() * renderScale, false);
+    // Lines are drawn no finer than the picture they end up in.
+    layerScale = renderScale;
+    layer.width = out.width;
+    layer.height = out.height;
+    lg.setTransform(layerScale, 0, 0, layerScale, 0, 0);
   }
   setQuality(renderScale);
   const c = gl.getContext(),

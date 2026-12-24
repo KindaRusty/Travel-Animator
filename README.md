@@ -11,7 +11,7 @@
 
 <p align="center">
   <a href="https://kindarusty.github.io/"><b>Website and demo video: kindarusty.github.io</b></a><br>
-  <sub>English, Tiếng Việt, 日本語, 中文</sub>
+  <sub>In English, Vietnamese, Japanese and Chinese</sub>
 </p>
 
 <p align="center">
@@ -34,6 +34,8 @@ Travel Animator draws the route on a 3D globe, moves the camera from stop to sto
 **Seven ways to travel.** Plane, train, car, bus, motorbike, ship and walking. Bend a route by dragging it.
 
 **Four themes.** Each has its own globe, colours, photo frame and entrance, and every part can be changed.
+
+**From photos to a trip.** Choose the photos of a trip: the app reads where and when they were taken, sorts them into stops, leaves out blurred and repeated ones, and proposes the route.
 
 **Two languages at once.** Vietnamese, English, Japanese or Chinese. Choose two and one export makes both videos.
 
@@ -81,11 +83,13 @@ npm start
 | Path | What it is |
 |---|---|
 | `web/` | the page; `engine.js` draws the video, `shared.js` holds the rules used everywhere |
+| `web/studio/` | parts of the page: dialogs, reading and choosing photos, project files, cover pictures |
 | `web/local/` | the same server inside the page, used by the Android app |
 | `server.js`, `render.js`, `video.js` | web server, MP4 export, video files |
 | `audio.py`, `sfx.py` | music, mixing and sound effects |
-| `desktop/`, `android/` | the Windows and Android apps |
+| `desktop/`, `android/` | the Windows and Android apps; `faces.cpp` asks Windows for the faces in a photo |
 | `tools/`, `tests/` | scripts for map data and packages; `npm test` |
+| `build/`, `dist/` | made by the scripts, not in git; `npm run clean` lists what can go, `npm run clean -- --yes` deletes it |
 
 [Releasing a new version](docs/RELEASING.md) explains building, signing and publishing.
 

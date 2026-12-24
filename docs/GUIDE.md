@@ -21,14 +21,18 @@
 - Tap the video to enlarge it, tap again to shrink it.
 - The page language and the text language of the video are under the Settings button.
 - Each time it opens, the app looks for a newer version on GitHub, like the Windows app. Press "Update" to download it. The first time, Android asks you to allow Travel Animator to install updates; then confirm, and open the app again when it is done. Projects are kept. The check can be switched off in Settings.
-- Finished videos go to the gallery, under Movies/Travel Animator. Keep the app open while it exports.
-- Uninstalling the app deletes the projects on the phone. Projects cannot yet be moved between the phone and the computer.
+- Finished videos go to the gallery, under Movies/Travel Animator; **Share** beside a video opens the share menu of the phone. Keep the app open while it exports.
+- Uninstalling the app deletes the projects on the phone. Save them as project files first (see "Project files").
 
 ## Page language
 
 The menu in the top right corner (on the first page and in the editor) switches the page between Vietnamese, English, Japanese and Chinese. The first time, the page follows the browser language; after that it remembers your choice. You can switch at any moment, even while playing, uploading or exporting.
 
 The page language is separate from the text in the video. When the page is in Japanese or Chinese, type place names in Latin letters to search.
+
+## Look of the app
+
+Under Settings, **App look** changes the background (light, dark, or like the device), corners, edges and the accent color. The video keeps its own look.
 
 ## Languages of the video
 
@@ -52,6 +56,25 @@ Removing a language keeps the text already typed. The choice is saved with the p
 6. Open **Export**, choose the quality, then export. Videos are saved in `projects/<project>/exports`.
 
 On a wide screen, press **7:3**, **6:4** or **5:5**, or drag the middle bar, to share the space between the preview and the panel. Double-click a slider to return it to its default.
+
+## Start from photos
+
+**From photos** on the first page (or on the **Trip** tab of an open project) makes the legs for you:
+
+1. Choose the photos and videos of the trip, all at once.
+2. The app reads the place and time stored in each file, puts photos taken near each other into one stop, and picks the best 2, 4 or 6 of each. Blurred, very dark or repeated photos are left out.
+3. Check the proposal: change a place, switch a stop off, join it with the one before, change the vehicle. Then create the legs.
+
+Photos sent through chat apps often lost their place. They are sorted by day instead, and you choose the places. Everything happens on your device.
+
+When you add more photos to a stop than fit, the app offers to pick the best ones in the same way.
+
+## Faces, length, colors, cover
+
+- **Find faces** (under **Crop, blur**) covers the faces the system finds. It can miss some or cover something else: check the photo and drag over what was missed.
+- **Fit to** 15, 30 or 60 seconds, on the **Export** tab, changes how long the video stays at each place. **Automatic** goes back.
+- **Colours from my photos**, on the **Style** tab, takes the colors of the route and countries from your photos.
+- **Save cover picture**, on the **Export** tab, saves the frame you see as a JPEG of 1080 × 1920.
 
 ## Timeline
 
@@ -90,6 +113,10 @@ On the **Style** tab, while the ending screen is switched on, there is an **Endi
 Photos, projects and videos stay on this computer. The page can be opened only from this computer.
 
 Projects made before the names in the code became English (December 2026) still open: they are converted when they are read (`web/upgrade.js`).
+
+## Project files
+
+**Save as file**, on a project card on the first page, puts the project with its photos, clips and sounds into one `.trip.zip`. **Open a project file** adds it as a new project, on this device or another one: this is how a project moves between the phone and the computer. On Android the file is in Download/Travel Animator.
 
 ## Current limits
 

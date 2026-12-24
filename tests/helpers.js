@@ -1,4 +1,4 @@
-// Shared test helpers: a private server on a free port and temporary project folders under .test/.
+// Shared test helpers: a private server on a free port and temporary project folders under build/test/.
 import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
@@ -16,7 +16,7 @@ const freePort = () =>
     });
   });
 export function tempDir() {
-  const base = path.join(ROOT, '.test', 'tmp');
+  const base = path.join(ROOT, 'build', 'test');
   fs.mkdirSync(base, { recursive: true });
   return fs.mkdtempSync(path.join(base, 't-'));
 }

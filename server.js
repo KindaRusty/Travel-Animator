@@ -37,6 +37,8 @@ const BASE = `http://127.0.0.1:${PORT}`;
 const DIR = path.resolve(process.env.STUDIO_DIR || path.join(ROOT, 'projects'));
 // The packaged Windows app brings its own Python (desktop/sound.py).
 const PYTHON = process.env.STUDIO_PYTHON || 'python';
+// Built from desktop/faces.cpp; without it the page says that faces cannot be found here.
+const FACES = process.env.STUDIO_FACES || path.join(ROOT, 'build/desktop/out/_internal/faces.exe');
 const MIME = {
   html: 'text/html; charset=utf-8',
   js: 'text/javascript',
@@ -391,6 +393,18 @@ async function thumbnail(id, file, query, signal) {
   return dst;
 }
 
+/** Faces in a photo, as [left, top, right, bottom] fractions of the upright picture. */
+async function findFaces(id, file) {
+  if (isClip(file) || !/^[\w-]+\.\w+$/.test(file || '')) throw new Bad('e.noPhoto', 404);
+  const src = mediaPath(id, file);
+  if (!fs.existsSync(FACES)) throw new Bad('face.unavailable', 501);
+  return JSON.parse(
+    await run(FACES, [src]).catch(() => {
+      throw new Bad('face.unavailable', 501);
+    }),
+  );
+}
+
 // Drop light previews and thumbnails whose file is no longer in media.
 function sweep(id) {
   const media = projectPath(id, 'media');
@@ -729,6 +743,7 @@ async function serveProjects(req, res, [, , id, action], query) {
   if (action === 'duplicate' && method === 'POST')
     return json(duplicateProject(id, (await readBody(req)).name));
   if (action === 'upload' && method === 'POST') return json(await upload(req, res, id, query.get('kind')));
+  if (action === 'faces' && method === 'POST') return json(await findFaces(id, (await readBody(req)).file));
   if (action === 'audio' && method === 'POST') {
     const asked = await readBody(req);
     const project = { ...loadProject(id), audio: asked.audio };

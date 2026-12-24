@@ -46,12 +46,18 @@
         <div>
           <h1 data-i18n="home.h1"></h1>
           <p data-i18n="home.intro"></p>
-          <button class="btn main" id="new" data-i18n="home.create"></button>
+          <div class="start">
+            <button class="btn main" id="new" data-i18n="home.create"></button>
+            <button class="btn" id="newphotos" data-i18n="auto.btn"></button>
+          </div>
         </div>
         <div class="table" id="table"></div>
       </section>
       <section class="shelf">
-        <h2 data-i18n="home.projects"></h2>
+        <div class="shelfhead">
+          <h2 data-i18n="home.projects"></h2>
+          <button class="btn" id="openfile" data-i18n="pack.open"></button>
+        </div>
         <div class="cards" id="cards"></div>
       </section>
       <div class="foot-home"><button class="reset" id="sources" data-i18n="src.title"></button></div>

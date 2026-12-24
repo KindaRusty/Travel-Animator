@@ -14,7 +14,7 @@
 using Microsoft::WRL::Callback;
 using Microsoft::WRL::ComPtr;
 
-static const COLORREF kPaper = RGB(0xFF, 0xFF, 0xFF);
+static const COLORREF kPaper = RGB(0xFF, 0xFF, 0xFF), kDarkPaper = RGB(0x1D, 0x1D, 0x20);
 static const UINT WM_READY = WM_APP + 1, WM_REALLY_CLOSE = WM_APP + 2, WM_TELL = WM_APP + 3, WM_INSTALL = WM_APP + 4;
 
 static std::wstring g_url;
@@ -76,6 +76,7 @@ static bool StartServer(int port, const fs::path& exeDir) {
     const fs::path in = exeDir / L"_internal";
     SetEnvironmentVariableW(L"PORT", std::to_wstring(port).c_str());
     SetEnvironmentVariableW(L"STUDIO_PYTHON", (in / L"sound" / L"sound.exe").c_str());
+    SetEnvironmentVariableW(L"STUDIO_FACES", (in / L"faces.exe").c_str());
     if (!GetEnvironmentVariableW(L"STUDIO_DIR", nullptr, 0))
         SetEnvironmentVariableW(L"STUDIO_DIR", ProjectsFolder(exeDir).c_str());
 
@@ -166,6 +167,15 @@ static void StartInstaller() {
     }
 }
 
+/** Title bar in the page's colors, on Windows 11; ignored elsewhere. */
+static void PaintTitle(HWND h, bool dark) {
+    const COLORREF text = dark ? RGB(0xF4, 0xF2, 0xED) : RGB(0, 0, 0);
+    const BOOL on = dark;
+    DwmSetWindowAttribute(h, DWMWA_USE_IMMERSIVE_DARK_MODE, &on, sizeof on);
+    DwmSetWindowAttribute(h, DWMWA_CAPTION_COLOR, dark ? &kDarkPaper : &kPaper, sizeof kPaper);
+    DwmSetWindowAttribute(h, DWMWA_TEXT_COLOR, &text, sizeof text);
+}
+
 static void SetUp(HWND h) {
     ComPtr<ICoreWebView2Settings> s;
     if (SUCCEEDED(g_web->get_Settings(&s))) {
@@ -198,7 +208,7 @@ static void SetUp(HWND h) {
             CoTaskMemFree(uri);
             return a->put_Handled(TRUE);
         }).Get(), &t);
-    // Words sent by web/app.js: answers of window.closeApp, and what to do about updates.
+    // Words sent by web/app.js: answers of window.closeApp, what to do about updates, and the page's look.
     g_web->add_WebMessageReceived(Callback<ICoreWebView2WebMessageReceivedEventHandler>(
         [h](ICoreWebView2*, ICoreWebView2WebMessageReceivedEventArgs* a) -> HRESULT {
             LPWSTR m = nullptr, from = nullptr;
@@ -212,6 +222,7 @@ static void SetUp(HWND h) {
                 if (word == L"check") Check(h);
                 if (word == L"update") Fetch(h);
                 if (word == L"cancel") g_cancel = true;
+                if (word == L"dark" || word == L"light") PaintTitle(h, word == L"dark");
             }
             CoTaskMemFree(from);
             CoTaskMemFree(m);
@@ -354,9 +365,7 @@ int WINAPI wWinMain(HINSTANCE inst, HINSTANCE, LPWSTR, int) {
     const int d = GetDpiForWindow(h), aw = a.right - a.left, ah = a.bottom - a.top;
     const int W = std::min<int>(MulDiv(1480, d, 96), aw * 94 / 100), H = std::min<int>(MulDiv(920, d, 96), ah * 94 / 100);
     SetWindowPos(h, nullptr, a.left + (aw - W) / 2, a.top + (ah - H) / 2, W, H, SWP_NOZORDER);
-    const COLORREF black = RGB(0, 0, 0);
-    DwmSetWindowAttribute(h, DWMWA_CAPTION_COLOR, &kPaper, sizeof kPaper);  // Windows 11; ignored elsewhere.
-    DwmSetWindowAttribute(h, DWMWA_TEXT_COLOR, &black, sizeof black);
+    PaintTitle(h, false);
     ShowWindow(h, SW_SHOWNORMAL);
     SetForegroundWindow(h);
 

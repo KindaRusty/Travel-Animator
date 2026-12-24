@@ -1,0 +1,80 @@
+// Sending photos and videos to the project, with progress in the card at the bottom.
+import { fault } from '/web/shared.js';
+import { t as T } from '/web/i18n.js';
+import { $, uid, failed, say } from './base.js';
+
+const converted = new WeakMap();
+/** A HEIC photo as JPEG, converted once; other files as they are. */
+export function toJpeg(file, quiet = false) {
+  if (!/\.(heic|heif)$/i.test(file.name) && !/hei[cf]/.test(file.type)) return file;
+  if (!converted.has(file)) {
+    if (!quiet) say('heic.converting', { name: file.name }, 60000);
+    const work = import('/node_modules/heic-to/dist/heic-to.js').then(({ heicTo }) =>
+      heicTo({ blob: file, type: 'image/jpeg', quality: 0.94 }),
+    );
+    converted.set(file, work);
+    work.catch(() => converted.delete(file));
+  }
+  return converted.get(file);
+}
+/** Uploads a file with progress; resolves with the server's answer. */
+export function send(url, file, signal, progress) {
+  // fetch cannot report upload progress, so use XMLHttpRequest.
+  return new Promise((ok, no) => {
+    const x = new XMLHttpRequest();
+    x.open('POST', url);
+    x.setRequestHeader('x-studio', '1');
+    x.responseType = 'json';
+    x.upload.onprogress = e => e.lengthComputable && progress(e.loaded / e.total);
+    x.onload = () => (x.status < 300 ? ok(x.response) : no(failed(x.response, x.status)));
+    x.onerror = () => no(fault('err.offlineUp'));
+    x.onabort = () => no(new DOMException('', 'AbortError'));
+    signal.addEventListener('abort', () => x.abort());
+    x.send(file);
+  });
+}
+let upSay;
+export const upText = () => {
+  if (upSay) $('#upload span').textContent = upSay();
+};
+export const uploadNote = (key, vars, k) => {
+  upSay = () => T(key, vars);
+  upText();
+  $('#upload .bar').hidden = k == null;
+  $('#upload i').style.width = (k || 0) * 100 + '%';
+};
+export const looksVideo = f => /^video\//.test(f.type) || /\.(mp4|mov|m4v)$/i.test(f.name);
+/** Converts if needed, checks and uploads one file; returns the media entry for the project. */
+export async function uploadOne(f, label, pid, signal) {
+  const video = looksVideo(f);
+  uploadNote('up.preparing', { name: label }, 0);
+  let body = f;
+  if (video) {
+    if (!/\.(mp4|mov|m4v)$/i.test(f.name)) throw fault('up.videoOnly');
+    if (f.size > 500 * 2 ** 20) throw fault('up.videoBig');
+  } else {
+    body = await toJpeg(f);
+    const probe = await createImageBitmap(body, { resizeWidth: 32 }).catch(() => {
+      throw fault('up.badImage');
+    });
+    probe.close();
+  }
+  const url = `/api/projects/${pid}/upload?kind=${video ? 'video' : 'image'}`;
+  const r = await send(url, body, signal, p =>
+    p < 1
+      ? uploadNote('up.uploading', { name: label, p: Math.floor(p * 100) }, p)
+      : uploadNote(video ? 'up.procVideo' : 'up.proc', { name: label }),
+  );
+  const item = {
+    id: uid(),
+    file: r.file,
+    name: f.name,
+    caption: {},
+    crop: null,
+    blur: [],
+    thumb: false,
+  };
+  if (!video) return item;
+  const clip = { start: 0, len: Math.min(4, r.dur), sound: false };
+  return { ...item, kind: 'video', dur: r.dur, w: r.w, h: r.h, hasAudio: r.hasAudio, clip };
+}

@@ -59,6 +59,7 @@ test('English labels match shared.js; every used key is in the dictionary', () =
     'server.js',
     'video.js',
     'render.js',
+    ...fs.readdirSync(path.join(ROOT, 'web/studio')).map(f => 'web/studio/' + f),
   ]
     .map(read)
     .join('\n');

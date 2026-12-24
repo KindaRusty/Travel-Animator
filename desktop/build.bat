@@ -21,6 +21,9 @@ set "CC=/nologo /std:c++20 /O2 /GL /MT /EHsc /utf-8 /guard:cf /DUNICODE /D_UNICO
 set "LD=desktop\webview2\WebView2LoaderStatic.lib /link /nologo /LTCG /guard:cf /HIGHENTROPYVA /DEPENDENTLOADFLAG:0x800 /MANIFEST:EMBED /SUBSYSTEM:WINDOWS user32.lib gdi32.lib dwmapi.lib shell32.lib ole32.lib advapi32.lib version.lib bcrypt.lib"
 cl %CC% /Fe"%B%\out\TravelAnimator.exe" desktop\window.cpp desktop\update.cpp "%B%\obj\window.res" %LD% ws2_32.lib winhttp.lib || exit /b 1
 cl %CC% /Fe"%B%\out\Uninstall.exe" desktop\setup.cpp "%B%\obj\setup.res" %LD% cabinet.lib propsys.lib || exit /b 1
+rem Finding faces (desktop\faces.cpp) with the detector of Windows.
+cl /nologo /std:c++20 /O2 /GL /MT /EHsc /utf-8 /guard:cf /DUNICODE /D_UNICODE /DNOMINMAX /W4 /WX /external:anglebrackets /external:W0 /Fo"%B%\obj\\" /Fe"%B%\out\_internal\faces.exe" desktop\faces.cpp ^
+  /link /nologo /LTCG /guard:cf /HIGHENTROPYVA /DEPENDENTLOADFLAG:0x800 /MANIFEST:EMBED /SUBSYSTEM:CONSOLE windowsapp.lib || exit /b 1
 
 rem Depends on desktop\sound.py and numpy only. Delete build\desktop\out\_internal\sound to build it again.
 if not exist "%B%\out\_internal\sound\sound.exe" python -m PyInstaller --noconfirm --clean --onedir --console --noupx --log-level WARN --name sound ^

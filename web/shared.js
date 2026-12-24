@@ -453,7 +453,13 @@ function check(p) {
     return ['p.name'];
   const bad = checkRoute(p) || checkStyle(p.style);
   if (bad) return bad;
-  if (!Array.isArray(p.fonts) || !p.fonts.every(f => isObj(f) && str(f.file, FILE))) return ['p.font'];
+  if (
+    !Array.isArray(p.fonts) ||
+    !p.fonts.every(f => isObj(f) && str(f.file, FILE) && typeof f.name === 'string')
+  )
+    return ['p.font'];
+  if (![p.title, p.subtitle].every(o => o === undefined || isObj(o))) return ['p.name'];
+  if (p.trips !== undefined && !Array.isArray(p.trips)) return ['p.stops'];
   return checkAudio(p) || (has(p.outro, outroOK) ? null : ['p.outro']);
 }
 

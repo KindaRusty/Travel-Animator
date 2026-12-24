@@ -312,3 +312,75 @@ test('settings: one or two video languages', { timeout: 120000 }, async () => {
   assert.equal(await fields(), 'title.' + first);
   assert.equal(await toggle(), 0);
 });
+
+test('a project from photos, then through a file into a second one', { timeout: 300000 }, async () => {
+  await page.goto(S.base);
+  await page.reload();
+  await page.waitForSelector('#newphotos');
+  // Two days without a place; the date is only in the names. One photo is there twice.
+  const files = ['IMG_20261001_100000', 'IMG_20261001_100020', 'IMG_20261002_150000'].map((name, i) => {
+    const to = path.join(tmp, name + '.jpg');
+    const source = i < 2 ? 'testsrc2=size=900x1200' : 'mandelbrot=size=900x600';
+    execFileSync(FFMPEG, ['-v', 'error', '-f', 'lavfi', '-i', source, '-frames:v', '1', to]);
+    return to;
+  });
+  const [chooser] = await Promise.all([page.waitForFileChooser(), click('#newphotos')]);
+  await chooser.accept(files);
+  await page.waitForSelector('.proposal li');
+  assert.equal((await page.$$('.proposal li')).length, 2);
+  await page.$eval('#ok', b => b.click());
+  await page.waitForFunction(
+    t => document.querySelector('#toast').textContent === t,
+    {},
+    en['auto.needPlace'],
+  );
+  for (const [button, name] of [
+    ['#astart', 'da nang'],
+    ['.proposal li:nth-child(1) [data-do=place]', 'ha noi'],
+    ['.proposal li:nth-child(2) [data-do=place]', 'ho chi minh'],
+  ]) {
+    await page.$eval(button, b => b.click());
+    await page.waitForSelector('#dlg[open] #q');
+    await page.type('#q', name);
+    await click('#hits button');
+    await page.$eval('#dlg #ok', b => b.click());
+    await page.waitForSelector('#dlg[open] .proposal');
+  }
+  await page.$eval('#aname', e => (e.value = 'From photos'));
+  await page.$eval('#ok', b => b.click());
+  await page.waitForSelector('#editor:not([hidden]) #wait[hidden]', { timeout: 120000 });
+  const p = await stored();
+  assert.deepEqual(
+    p.stops.map(s => [p.places[s.to].name.en, s.by, s.date, s.media.length]),
+    [
+      ['Hanoi', 'plane', '2026-10-01', 1],
+      ['Ho Chi Minh City', 'plane', '2026-10-02', 1],
+    ],
+  );
+  const second = await page.evaluate(async id => {
+    const { saveProject, openProject } = await import('/web/studio/project-file.js');
+    const parts = [];
+    let packed;
+    // Catches the file instead of downloading it.
+    window.TA = {
+      saveStart: () => 'key',
+      saveChunk: (_, text) => !!parts.push(Uint8Array.from(atob(text), c => c.charCodeAt(0))),
+      saveEnd: () => !!(packed = new Blob(parts)),
+    };
+    await saveProject(id);
+    delete window.TA;
+    await openProject(new Blob(['nothing'])).then(
+      () => (window.WRONG = 'opened'),
+      e => (window.WRONG = e.key),
+    );
+    return openProject(packed);
+  }, p.id);
+  assert.equal(await page.evaluate(() => window.WRONG), 'pack.bad');
+  const q = (await S.api('/api/projects/' + second)).body,
+    same = r => r.stops.map(s => [r.places[s.to].name, s.by, s.date, s.media.map(m => m.name)]);
+  assert.deepEqual(same(q), same(p));
+  assert.notEqual(q.stops[0].media[0].id, p.stops[0].media[0].id);
+  for (const s of q.stops)
+    assert.equal((await fetch(`${S.base}/projects/${second}/media/${s.media[0].file}`)).status, 200);
+  assert.deepEqual(errors, []);
+});

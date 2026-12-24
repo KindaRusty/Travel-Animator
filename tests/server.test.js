@@ -75,6 +75,13 @@ test('files with a fake format are rejected', async () => {
   assert.deepEqual(media(), []);
 });
 
+test('faces are looked for only in photos of the project', async () => {
+  const id = await make('Face test'),
+    ask = file => S.api(`/api/projects/${id}/faces`, 'POST', { file });
+  for (const file of ['none.jpg', '..\\project.json', '../project.json', 'v-1.mp4', '', undefined])
+    assert.equal((await ask(file)).status, 404, String(file));
+});
+
 test('a stale rev cannot overwrite', async () => {
   const id = await make('Rev test'),
     p = await read(id);
