@@ -357,6 +357,29 @@ test('full screen frame: one at a time, photos at least 1.5 s, videos play their
   assert.deepEqual(timing(media, null, false), timing(media, null, false, 'rounded'));
 });
 
+test('a photo can have a frame of its own; full screen ones wait for the cards before them', () => {
+  const card = {},
+    full = { frame: 'full' },
+    video = { kind: 'video', clip: { len: 4 } };
+  // Own frames equal to the shared one change nothing.
+  assert.deepEqual(timing([full, full], null, false), timing([{}, {}], null, false, 'full'));
+  assert.deepEqual(timing([{ frame: 'thin' }, video], null, false), timing([card, video], null, false));
+  assert.deepEqual(timing([{ frame: 'stamp' }], null, false, 'full'), timing([card], null, false));
+  const { pops, stay, min } = timing([card, video, full, card], null, false);
+  assert.ok(pops[2] >= pops[1] + 4 + 0.5 - 1e-9); // The video card has played its range.
+  assert.ok(pops[3] >= pops[2] + 1.5 - 1e-9);
+  assert.ok(stay === min && stay >= pops[3] + 1);
+  // A full screen video at the end plays its whole range.
+  const end = timing([card, { ...video, frame: 'full' }], null, false);
+  assert.ok(end.stay >= end.pops[1] + 4);
+
+  const p = project();
+  p.stops[0].media = [{ file: 'i-a.jpg', frame: 'stamp' }];
+  assert.equal(problem(p), null);
+  p.stops[0].media[0].frame = 'constructor';
+  assert.match(problem(p), /frame/);
+});
+
 test('projects and settings saved with the old names are converted', () => {
   const p = project();
   Object.assign(p.style, { look: 'giay', photo: 'tran', enter: 'lat' });

@@ -2,7 +2,7 @@
 // it with the browser's own H.264 and AAC encoders.
 import { fault } from '/web/shared.js';
 import { Mp4Writer } from './mp4.js';
-import { probe } from './media.js';
+import { probe, closeReaders } from './media.js';
 
 const W = 1080,
   H = 1920,
@@ -185,5 +185,6 @@ async function render({ src, lang, quality, audio, onProgress, signal }, makeEnc
     if (sound.state !== 'closed') sound.close();
     port1.close();
     stage.remove();
+    closeReaders();
   }
 }

@@ -67,7 +67,7 @@ Drag the photos in the panel to change their order.
 The **Style** tab starts with three rows of cards:
 
 - **Theme**: Pink Night, Postcard, Paper Map, Bright Sea. A theme changes the shading of the globe, the colours, the photo frame and the entrance. Colours, frame, entrance, ending background and sounds you chose yourself are kept. "Reset colours" returns to those of the current theme.
-- **Photo frame**: Polaroid, Thin border, Rounded, Stamp, Full screen. With Full screen, each photo fills the picture in turn, so places with many photos or videos last longer and the counters are hidden meanwhile. On the ending screen, photos still appear in small frames.
+- **Photo frame**: Polaroid, Thin border, Rounded, Stamp, Full screen. With Full screen, each photo fills the picture in turn, so places with many photos or videos last longer and the counters are hidden meanwhile. On the ending screen, photos still appear in small frames. One photo or video can have a frame of its own: select it on the **Trip** tab and choose under **Frame of this photo**. Full screen ones then cover the cards of the same place for a moment. A button under the shared frames removes all own frames again.
 - **Photo entrance**: Pop, Drop, Flip, Fade. Press the chosen one again to replay it.
 
 ## Ending screen

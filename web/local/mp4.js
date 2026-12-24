@@ -1,5 +1,5 @@
-// Reads and writes just enough of the MP4 format: writes H.264 + AAC files, finds and cuts out the
-// sound track of an uploaded video.
+// Reads and writes just enough of the MP4 format: writes H.264 + AAC files, finds the picture and sound
+// tracks of an uploaded video.
 const text = s => Uint8Array.from(s, c => c.charCodeAt(0));
 const u16 = (...v) => Uint8Array.from(v.flatMap(x => [(x >> 8) & 255, x & 255]));
 const u32 = (...v) => {
@@ -256,19 +256,57 @@ const inside = (v, b, ...path) => {
   }
   return b;
 };
-/** The first sound track, or null. */
-async function soundTrack(file) {
+/** The first track of a kind ('soun' or 'vide'), or null. */
+async function findTrack(file, kind) {
   const v = await header(file);
   if (!v) return null;
   for (const trak of boxes(v)) {
     if (trak.name !== 'trak') continue;
     const mdia = inside(v, trak, 'mdia'),
       hdlr = mdia && inside(v, mdia, 'hdlr');
-    if (hdlr && name4(v, hdlr.start + 8) === 'soun') return { v, mdia };
+    if (!hdlr || name4(v, hdlr.start + 8) !== kind) continue;
+    const mdhd = inside(v, mdia, 'mdhd');
+    return {
+      v,
+      trak,
+      stbl: inside(v, mdia, 'minf', 'stbl'),
+      scale: v.getUint32(mdhd.start + (v.getUint8(mdhd.start) ? 20 : 12)),
+    };
   }
   return null;
 }
-export const hasSound = async file => !!(await soundTrack(file).catch(() => null));
+/** Where every sample of a track lies in the file and when it is decoded: [{ pos, size, t }], t in seconds. */
+function sampleTable({ v, stbl, scale }) {
+  const at = name => inside(v, stbl, name)?.start;
+  const stts = at('stts'),
+    stsz = at('stsz'),
+    stsc = at('stsc'),
+    wide = at('stco') === undefined,
+    stco = wide ? at('co64') : at('stco');
+  const fixed = v.getUint32(stsz + 4),
+    count = v.getUint32(stsz + 8),
+    out = [];
+  for (let e = 0, t = 0; e < v.getUint32(stts + 4); e++)
+    for (let k = v.getUint32(stts + 8 + e * 8); k > 0 && out.length < count; k--) {
+      out.push({ pos: 0, size: fixed || v.getUint32(stsz + 12 + out.length * 4), t: t / scale });
+      t += v.getUint32(stts + 12 + e * 8);
+    }
+  const runs = v.getUint32(stsc + 4),
+    chunks = v.getUint32(stco + 4);
+  let sample = 0;
+  for (let r = 0, c = 0; c < chunks && sample < out.length; c++) {
+    if (r + 1 < runs && v.getUint32(stsc + 8 + (r + 1) * 12) === c + 1) r++;
+    let pos = wide
+      ? v.getUint32(stco + 8 + c * 8) * 2 ** 32 + v.getUint32(stco + 12 + c * 8)
+      : v.getUint32(stco + 8 + c * 4);
+    for (let k = v.getUint32(stsc + 12 + r * 12); k > 0 && sample < out.length; k--, sample++) {
+      out[sample].pos = pos;
+      pos += out[sample].size;
+    }
+  }
+  return out.slice(0, sample);
+}
+export const hasSound = async file => !!(await findTrack(file, 'soun').catch(() => null));
 
 const RATES = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12000, 11025, 8000];
 /**
@@ -276,14 +314,10 @@ const RATES = [96000, 88200, 64000, 48000, 44100, 32000, 24000, 22050, 16000, 12
  * Returns { data, skip }: `skip` = seconds in front of `from`. Null when the sound is not plain AAC.
  */
 export async function cutSound(file, from, to) {
-  const found = await soundTrack(file);
-  if (!found) return null;
-  const { v, mdia } = found,
-    stbl = inside(v, mdia, 'minf', 'stbl'),
-    mdhd = inside(v, mdia, 'mdhd'),
-    at = name => inside(v, stbl, name)?.start;
-  const scale = v.getUint32(mdhd.start + (v.getUint8(mdhd.start) ? 20 : 12)),
-    stsd = at('stsd') + 8;
+  const track = await findTrack(file, 'soun');
+  if (!track) return null;
+  const { v, stbl } = track,
+    stsd = inside(v, stbl, 'stsd').start + 8;
   if (name4(v, stsd + 4) !== 'mp4a') return null;
   // AudioSpecificConfig sits behind descriptor tag 5, whose length may use several bytes.
   let cfg = -1;
@@ -307,47 +341,103 @@ export async function cutSound(file, from, to) {
     channels = (cfg >> 3) & 15;
   if (type !== 2 || rate >= RATES.length || !channels) return null;
 
-  const stts = at('stts'),
-    stsz = at('stsz'),
-    stsc = at('stsc'),
-    wide = at('stco') === undefined,
-    stco = wide ? at('co64') : at('stco');
-  const fixed = v.getUint32(stsz + 4),
-    count = v.getUint32(stsz + 8),
-    sizeOf = i => fixed || v.getUint32(stsz + 12 + i * 4);
-  const chunkAt = c =>
-    wide
-      ? v.getUint32(stco + 8 + c * 8) * 2 ** 32 + v.getUint32(stco + 12 + c * 8)
-      : v.getUint32(stco + 8 + c * 4);
-  const times = [];
-  for (let e = 0, t = 0; e < v.getUint32(stts + 4); e++)
-    for (let k = v.getUint32(stts + 8 + e * 8); k > 0 && times.length < count; k--) {
-      times.push(t / scale);
-      t += v.getUint32(stts + 12 + e * 8);
-    }
   const parts = [];
-  let first = null,
-    sample = 0;
-  const runs = v.getUint32(stsc + 4),
-    chunks = v.getUint32(stco + 4);
-  for (let r = 0, c = 0; c < chunks && sample < count; c++) {
-    if (r + 1 < runs && v.getUint32(stsc + 8 + (r + 1) * 12) === c + 1) r++;
-    let pos = chunkAt(c);
-    for (let k = v.getUint32(stsc + 12 + r * 12); k > 0 && sample < count; k--, sample++) {
-      const size = sizeOf(sample),
-        t = times[sample];
-      // A few packets of run-up let the decoder settle.
-      if (t > from - 0.1 && t < to + 0.05) {
-        first ??= t;
-        const len = size + 7;
-        // prettier-ignore
-        parts.push(Uint8Array.of(0xff, 0xf1, (1 << 6) | (rate << 2) | (channels >> 2),
-          ((channels & 3) << 6) | (len >> 11), (len >> 3) & 255, ((len & 7) << 5) | 31, 0xfc),
-        file.slice(pos, pos + size));
-      }
-      pos += size;
-    }
+  let first = null;
+  for (const { pos, size, t } of sampleTable(track)) {
+    // A few packets of run-up let the decoder settle.
+    if (t <= from - 0.1 || t >= to + 0.05) continue;
+    first ??= t;
+    const len = size + 7;
+    // prettier-ignore
+    parts.push(Uint8Array.of(0xff, 0xf1, (1 << 6) | (rate << 2) | (channels >> 2),
+      ((channels & 3) << 6) | (len >> 11), (len >> 3) & 255, ((len & 7) << 5) | 31, 0xfc),
+    file.slice(pos, pos + size));
   }
   if (!parts.length) return null;
   return { data: await new Blob(parts).arrayBuffer(), skip: from - first };
+}
+
+const hex = n => n.toString(16).toUpperCase();
+/** Codec name of an hvcC box, as in "hvc1.1.6.L153.B0". */
+function hevcName(entry, c) {
+  let flags = 0;
+  for (let i = 0, n = new DataView(c.buffer, c.byteOffset).getUint32(2); i < 32; i++)
+    flags = ((flags << 1) | ((n >>> i) & 1)) >>> 0;
+  const limits = [...c.subarray(6, 12)];
+  while (limits.length && !limits.at(-1)) limits.pop();
+  const profile = ['', 'A', 'B', 'C'][c[1] >> 6] + (c[1] & 31);
+  return [entry, profile, hex(flags), (c[1] & 32 ? 'H' : 'L') + c[12], ...limits.map(hex)].join('.');
+}
+/**
+ * The picture track, ready for a VideoDecoder: { config, turn, samples: [{ pos, size, t, key }] }. `t` is when a
+ * picture shows, in seconds; `turn` = degrees to turn it clockwise. Null when it is not plain H.264 or H.265.
+ */
+export async function pictureTrack(file) {
+  const track = await findTrack(file, 'vide');
+  if (!track) return null;
+  const { v, trak, stbl, scale } = track,
+    stsd = inside(v, stbl, 'stsd').start + 8,
+    entry = name4(v, stsd + 4),
+    kind = { avc1: 'avcC', avc3: 'avcC', hvc1: 'hvcC', hev1: 'hvcC' }[entry];
+  if (!kind || v.getUint32(stsd - 4) !== 1) return null;
+  const parts = [...boxes(v, stsd + 86, stsd + v.getUint32(stsd))],
+    conf = parts.find(b => b.name === kind),
+    ratio = parts.find(b => b.name === 'pasp');
+  if (!conf || (ratio && v.getUint32(ratio.start) !== v.getUint32(ratio.start + 4))) return null;
+  const description = new Uint8Array(v.buffer, v.byteOffset + conf.start, conf.end - conf.start).slice();
+
+  const tkhd = inside(v, trak, 'tkhd'),
+    at = tkhd.start + (v.getUint8(tkhd.start) ? 52 : 40),
+    [a, b, c, d] = [0, 4, 12, 16].map(o => v.getInt32(at + o) / 65536);
+  const turn = { '1,0,0,1': 0, '0,1,-1,0': 90, '-1,0,0,-1': 180, '0,-1,1,0': 270 }[[a, b, c, d]];
+  if (turn === undefined) return null;
+
+  // An edit list moves the whole track: skipped pictures at its start, or an empty wait.
+  let shift = 0;
+  const elst = inside(v, trak, 'edts', 'elst');
+  if (elst) {
+    const long = v.getUint8(elst.start),
+      step = long ? 20 : 12,
+      count = v.getUint32(elst.start + 4),
+      movie = inside(v, { start: 0, end: v.byteLength }, 'mvhd').start,
+      unit = v.getUint32(movie + (v.getUint8(movie) ? 20 : 12));
+    for (let i = 0, o = elst.start + 8; i < count; i++, o += step) {
+      const length = long ? Number(v.getBigInt64(o)) : v.getUint32(o),
+        from = long ? Number(v.getBigInt64(o + 8)) : v.getInt32(o + 4);
+      if (from >= 0) {
+        if (i + 1 < count) return null; // Several cuts: rare, left to the video player.
+        shift -= from / scale;
+      } else shift += length / unit;
+    }
+  }
+  const samples = sampleTable(track),
+    ctts = inside(v, stbl, 'ctts'),
+    stss = inside(v, stbl, 'stss');
+  if (!samples.length) return null;
+  for (const s of samples) {
+    s.t += shift;
+    s.key = !stss;
+  }
+  if (ctts)
+    for (let e = 0, i = 0; e < v.getUint32(ctts.start + 4); e++)
+      for (let k = v.getUint32(ctts.start + 8 + e * 8); k > 0 && i < samples.length; k--)
+        samples[i++].t += v.getInt32(ctts.start + 12 + e * 8) / scale;
+  if (stss)
+    for (let i = 0; i < v.getUint32(stss.start + 4); i++) {
+      const s = samples[v.getUint32(stss.start + 8 + i * 4) - 1];
+      if (s) s.key = true;
+    }
+  return {
+    config: {
+      codec:
+        kind === 'avcC'
+          ? `${entry}.${[...description.subarray(1, 4)].map(n => hex(n).padStart(2, '0')).join('')}`
+          : hevcName(entry, description),
+      description,
+      codedWidth: v.getUint16(stsd + 32),
+      codedHeight: v.getUint16(stsd + 34),
+    },
+    turn,
+    samples,
+  };
 }

@@ -245,7 +245,8 @@ async function thumbnail(id, file, query) {
   await write(cached, made);
   return made;
 }
-function clipFrame(id, file, query) {
+/** Checks a frame request and turns it into the arguments of media.frame. */
+function frameRequest(id, file, query) {
   const clip = { start: +query.get('s'), len: +query.get('l') },
     size = query.get('c'),
     n = +query.get('n'),
@@ -255,8 +256,14 @@ function clipFrame(id, file, query) {
   if (!Object.hasOwn(CLIP_SIZES, size) || !Number.isInteger(n) || n < 0 || !sideOK) throw bad('e.badFrame');
   if (!isClip(file)) throw bad('e.notVideo');
   if (!clipOK(clip)) throw bad('e.badClip');
-  return media.frame(`${id}/${file}`, () => mediaFile(id, file), clip, size, n, side);
+  return [`${id}/${file}`, () => mediaFile(id, file), clip, size, n, side];
 }
+/** For the drawing page of an export: a frame by its address, as a picture instead of a JPEG. */
+window.clipFrame = async address => {
+  const url = new URL(address, location.origin),
+    [, , id, , file] = decodeURIComponent(url.pathname).split('/');
+  return media.liveFrame(...frameRequest(id, file, url.searchParams));
+};
 
 // ───────── sound ─────────
 let worker;
@@ -436,7 +443,7 @@ async function projectFile([, id, area, file], query) {
   // Without a server there is no lighter copy: the video itself is the preview.
   if (area === 'media' || (area === 'light' && isClip(file))) return send(await mediaFile(id, file), mime);
   if (area === 'thumb') return send(await thumbnail(id, file, query), 'image/jpeg');
-  if (area === 'frames') return send(await clipFrame(id, file, query), 'image/jpeg');
+  if (area === 'frames') return send(await media.frame(...frameRequest(id, file, query)), 'image/jpeg');
   if (area === 'exports') {
     const found = await read(at(id, 'exports', file));
     if (found) return send(found, 'video/mp4');

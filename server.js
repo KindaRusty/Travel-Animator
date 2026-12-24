@@ -579,12 +579,12 @@ function startJob(id, { langs, quality }) {
   };
   jobs.set(job.id, job);
   // The same size the engine will ask for.
-  const full = frameOf(project.style) === 'full';
+  const full = m => (m.frame || frameOf(project.style)) === 'full';
   const keys = project.stops
     .flatMap(s => s.media)
     .filter(isVideo)
     .map(m =>
-      video.framesDir(projectPath(id, '.cache'), m.file, m.clip, 'x', full ? coverSide(m) : undefined),
+      video.framesDir(projectPath(id, '.cache'), m.file, m.clip, 'x', full(m) ? coverSide(m) : undefined),
     );
   for (const k of keys) held.set(k, (held.get(k) || 0) + 1);
   const release = () => {

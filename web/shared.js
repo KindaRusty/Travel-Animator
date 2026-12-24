@@ -98,13 +98,39 @@ function fullScreenTiming(media, stay) {
   return { min, auto: min, stay: total, pops };
 }
 
+/** Time a full screen photo needs to clear the picture for the photo card after it, in seconds. */
+export const FULL_FADE = 0.35;
+/** Photo cards and full screen photos at one place: cards gather on the map, full screen ones cover them. */
+function mixedTiming(media, stay, full) {
+  const pops = [],
+    length = m => (isVideo(m) ? m.clip.len : 0);
+  let at = 0.5,
+    seen = 0; // When the cards so far have been looked at.
+  media.forEach((m, k) => {
+    if (full[k]) {
+      at = Math.max(at, seen);
+      pops.push(at);
+      at += Math.max(1.5, length(m));
+      if (k + 1 < media.length && !full[k + 1]) at += FULL_FADE;
+    } else {
+      pops.push(at);
+      seen = Math.max(seen, at + 1.2, at + 0.5 + length(m));
+      at += 0.5;
+    }
+  });
+  const min = Math.ceil((full.at(-1) ? at + 0.2 : seen) * 2 - 1e-6) / 2;
+  return { min, auto: min, stay: Math.min(Math.max(stay || min, min), Math.max(8, min)), pops };
+}
+
 /**
  * How long to stay at a place. `pops` are the times each photo or video appears, counted from arrival;
- * `frame` is the frame style. With videos, the stay is long enough for every one to play its whole range.
+ * `frame` is the frame of the photos that have none of their own. With videos, the stay is long enough for every one to play its whole range.
  */
 export function timing(media, stay, last, frame = 'polaroid') {
   const n = media.length;
-  if (frame === 'full' && n) return fullScreenTiming(media, stay);
+  const full = media.map(m => (m.frame || frame) === 'full');
+  if (n && full.every(Boolean)) return fullScreenTiming(media, stay);
+  if (full.some(Boolean)) return mixedTiming(media, stay, full);
   const pops = media.map((_, k) => 0.5 + k * 0.5);
   const videoEnd = (end, m, k) =>
     isVideo(m) ? Math.max(end, Math.ceil((pops[k] + m.clip.len + 0.5) * 2 - 1e-6) / 2) : end;
@@ -348,6 +374,7 @@ function checkMedia(media) {
   for (const m of media) {
     const badBlur = !Array.isArray(m?.blur || []) || !(m?.blur || []).every(frac);
     if (!isObj(m) || !str(m.file, FILE) || !frac(m.crop) || badBlur) return ['p.photo'];
+    if (!has(m.frame, v => Object.hasOwn(FRAMES, v))) return ['p.look'];
   }
   for (const m of media) if (m.kind !== undefined && !videoOK(m)) return ['p.video'];
   return null;

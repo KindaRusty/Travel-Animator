@@ -17,6 +17,7 @@ import {
   frameOf,
   enterOf,
   coverSide,
+  FULL_FADE,
   fault,
   note,
   retry,
@@ -422,7 +423,7 @@ export async function createEngine(out, { quality = 1 } = {}) {
   // ───────── photos ─────────
   // crop / blur are [left, top, right, bottom] as fractions of the original photo.
   async function loadPhoto(q) {
-    const max = frameKind === 'full' ? 2600 : 1100,
+    const max = (q.frame || frameKind) === 'full' ? 2600 : 1100,
       key = JSON.stringify([trip.id, q.file, q.crop, q.blur, max]);
     let c = photoCache.get(key);
     if (!c) {
@@ -518,6 +519,20 @@ export async function createEngine(out, { quality = 1 } = {}) {
     queue.push(e);
     return e;
   }
+  const loadFrame = url =>
+    get(url, r => {
+      if (!r.ok) throw fail('e.videoFrame', { name: decodeURIComponent(url.split('/').pop().split('?')[0]) });
+      return r.blob();
+    }).then(createImageBitmap);
+  // The version without a server hands over its frames directly, see web/local/media.js.
+  const direct = window.parent.clipFrame;
+  const picture = url =>
+    direct
+      ? direct(url).catch(err => {
+          console.warn('Video frame through a JPEG:', err.message);
+          return loadFrame(url);
+        })
+      : loadFrame(url);
   /** Starts waiting frame downloads while slots are free. */
   function pump() {
     while (active < LANES && queue.length) {
@@ -526,12 +541,7 @@ export async function createEngine(out, { quality = 1 } = {}) {
       e.sent = true;
       active++;
       // Once sent, let it finish: aborting makes the server stop cutting frames and start over later.
-      get(e.url, r => {
-        if (!r.ok)
-          throw fail('e.videoFrame', { name: decodeURIComponent(e.url.split('/').pop().split('?')[0]) });
-        return r.blob();
-      })
-        .then(createImageBitmap)
+      picture(e.url)
         .then(b => {
           if (store.get(e.url) !== e) b.close();
           else {
@@ -547,7 +557,7 @@ export async function createEngine(out, { quality = 1 } = {}) {
     }
   }
   const videoCard = async q => {
-    const side = SIZE === 'x' && frameKind === 'full' ? coverSide(q) : 0,
+    const side = SIZE === 'x' && (q.frame || frameKind) === 'full' ? coverSide(q) : 0,
       k = side ? Math.min(1, side / Math.max(q.w, q.h)) : 1;
     const img = side ? frameCanvas(q, q.w * k, q.h * k, Infinity) : frameCanvas(q, q.w, q.h, SIDE_MAX);
     const card = {
@@ -645,6 +655,7 @@ export async function createEngine(out, { quality = 1 } = {}) {
             ...(isVideo(q) ? await videoCard(q) : { img: await loadPhoto(q) }),
             text: tx(q.caption) || stop.city,
             thumb: q.thumb,
+            frame: q.frame || frameKind,
             id: q.id,
             kind: q.kind,
             clip: q.clip,
@@ -1705,6 +1716,9 @@ export async function createEngine(out, { quality = 1 } = {}) {
     p.closePath();
     return p;
   }
+  const isFull = c => c.frame === 'full',
+    /** Frame of a photo card; full screen photos also appear as cards, on the ending screen. */
+    small = c => (isFull(c) ? 'polaroid' : c.frame);
   /**
    * One photo in the chosen frame, centered at (x, y). flip: width left while turning; back: the reverse side
    * is showing.
@@ -1723,7 +1737,7 @@ export async function createEngine(out, { quality = 1 } = {}) {
       fs = 30,
       flip = 1,
       back = false,
-      frame = frameKind,
+      frame = small(c),
     } = {},
   ) {
     if (a <= 0 || sc <= 0.01) return;
@@ -1841,7 +1855,8 @@ export async function createEngine(out, { quality = 1 } = {}) {
   }
   /** Camera flash when a photo appears. */
   function flash(leg, t, o) {
-    for (const p of leg.pops) {
+    for (const [i, p] of leg.pops.entries()) {
+      if (isFull(leg.b.cards[i])) continue;
       const q = ramp(t, p, p + 0.4);
       if (q > 0 && q < 1) {
         const r = 200 + 700 * easeOut(q),
@@ -1859,26 +1874,24 @@ export async function createEngine(out, { quality = 1 } = {}) {
   }
   /** Share of the screen covered by full screen photos, 0 to 1. */
   function covered(t) {
-    if (frameKind !== 'full') return 0;
     let k = 0;
     for (const leg of legs)
-      if (leg.b.cards.length)
+      for (const run of leg.runs)
         k = Math.max(
           k,
-          sramp(t, leg.pops[0], leg.pops[0] + 0.2) * (1 - sramp(t, leg.out + 0.2, leg.out + 0.5)),
+          sramp(t, leg.pops[run.from], leg.pops[run.from] + 0.2) *
+            (1 - sramp(t, run.out + 0.2, run.out + 0.5)),
         );
     return k;
   }
-  /** Full screen photos and videos of a stop. */
-  function fullPhotos(leg, t) {
-    if (!leg.b.cards.length || t < leg.pops[0] || t > leg.t2 + 0.7) return;
+  /** Full screen photos and videos shown one after another, `run.from` to `run.to` of a stop. */
+  function fullPhotos(leg, run, t) {
+    if (t < leg.pops[run.from] || t > run.out + 0.85) return;
     const o = project(leg.b.v),
-      out = easeIO(ramp(t, leg.out, leg.out + 0.5));
-    let last = 0;
-    leg.pops.forEach((p, i) => {
-      if (t >= p) last = i;
-    });
-    for (let i = Math.max(0, last - 1); i <= last; i++) {
+      out = easeIO(ramp(t, run.out, run.out + 0.5));
+    let last = run.from;
+    for (let i = run.from; i <= run.to; i++) if (t >= leg.pops[i]) last = i;
+    for (let i = Math.max(run.from, last - 1); i <= last; i++) {
       const c = leg.b.cards[i];
       if (!c) continue;
       const e = ramp(t, leg.pops[i], leg.pops[i] + 0.5),
@@ -1921,7 +1934,7 @@ export async function createEngine(out, { quality = 1 } = {}) {
     const c = leg.b.cards[last];
     ctx.save();
     ctx.globalAlpha =
-      sramp(t, leg.pops[last] + 0.2, leg.pops[last] + 0.45) * (1 - sramp(t, leg.out, leg.out + 0.2));
+      sramp(t, leg.pops[last] + 0.2, leg.pops[last] + 0.45) * (1 - sramp(t, run.out, run.out + 0.2));
     ctx.font = `600 52px ${FONT}`;
     ctx.fillStyle = colors.text;
     ctx.textAlign = 'center';
@@ -1931,12 +1944,11 @@ export async function createEngine(out, { quality = 1 } = {}) {
   }
   /** Photo cards of a stop. */
   function photos(leg, t) {
-    if (frameKind === 'full') return fullPhotos(leg, t);
     if (!leg.b.cards.length || t < leg.t1 || t > leg.t2 + 0.7) return;
     const o = project(leg.b.v);
     leg.b.cards.forEach((c, i) => {
       const e = ramp(t, leg.pops[i], leg.pops[i] + 0.5);
-      if (e <= 0) return;
+      if (e <= 0 || isFull(c)) return;
       const out = easeIO(ramp(t, leg.out + i * 0.07, leg.out + 0.5 + i * 0.07)),
         m = entrance(e, i);
       const mv = (m.from ? easeOut(e) : 1) * (1 - out),
@@ -1960,6 +1972,7 @@ export async function createEngine(out, { quality = 1 } = {}) {
       );
     });
     flash(leg, t, o);
+    for (const run of leg.runs) fullPhotos(leg, run, t);
   }
   /** Row of counters with labels. */
   function statRow(items, y, a, size = 58, gap = 310, color, shadow, glow) {
@@ -2071,7 +2084,7 @@ export async function createEngine(out, { quality = 1 } = {}) {
     text(`+${vi.format(Math.round(leg.km * k))} km`, CX, 1410, 64, 800, { a: fa });
     const na = a * sramp(t, leg.t1, leg.t1 + 0.3) * (1 - sramp(t, leg.t2 - 0.2, leg.t2 + 0.0));
     if (na > 0) {
-      const big = leg.dom || (frameKind === 'full' && leg.b.cards.length) ? leg.b.city : leg.b.country,
+      const big = leg.dom || leg.runs.length ? leg.b.city : leg.b.country,
         s = 80,
         fl = show.flags ? 104 : 0,
         w = Math.min(measure(big, s, 800), 760),
@@ -2510,7 +2523,6 @@ export async function createEngine(out, { quality = 1 } = {}) {
             zoom: 1.02,
             caption: c.city,
             fs: 50,
-            frame: frameKind === 'full' ? 'polaroid' : frameKind,
           },
         );
       });
@@ -2781,7 +2793,12 @@ export async function createEngine(out, { quality = 1 } = {}) {
         when: l.date ? videoText.date(...l.date.split('-').map(Number)) : '',
       };
     });
-    for (const q of next) q.cards = layout(await loadPhotos(q));
+    for (const q of next) {
+      q.cards = await loadPhotos(q);
+      // Full screen photos leave the room on the map to the others.
+      layout(q.cards.filter(c => !isFull(c)));
+      layout(q.cards.filter(isFull));
+    }
     stops = next;
     home = stops[0].code;
     base = stops[0].to;
@@ -2806,6 +2823,14 @@ export async function createEngine(out, { quality = 1 } = {}) {
       Object.assign(leg, { km0: km, t0: T, t1: T + leg.fly, t2: T + leg.fly + stay });
       leg.pops = pops.map(k => leg.t1 + k);
       leg.out = leg.t2 - 0.15;
+      leg.runs = [];
+      b.cards.forEach((c, k) => {
+        if (!isFull(c)) return;
+        if (leg.runs.at(-1)?.to === k - 1) leg.runs.at(-1).to = k;
+        else leg.runs.push({ from: k, to: k });
+      });
+      for (const run of leg.runs)
+        run.out = run.to === b.cards.length - 1 ? leg.out : leg.pops[run.to + 1] - FULL_FADE;
       km += leg.km;
       T = leg.t2;
       legs.push(leg);

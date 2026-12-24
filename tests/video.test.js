@@ -151,3 +151,31 @@ test('MP4 export with video: picture and sound within 1 frame', { timeout: 60000
   );
   assert.ok(Math.abs(off) < 1 / 30, `${off} s apart`);
 });
+
+test('phone app: finds every picture of a turned video for the decoder', { timeout: 60000 }, async () => {
+  const { pictureTrack } = await import('../web/local/mp4.js');
+  const src = path.join(tmp, 'b.mp4'),
+    turned = path.join(tmp, 'turned.mp4');
+  // B-frames: pictures are stored in another order than shown, and an edit list hides the delay.
+  // prettier-ignore
+  ff('-y', '-f', 'lavfi', '-i', 'testsrc2=s=320x180:r=30:d=2', '-c:v', 'libx264', '-pix_fmt', 'yuv420p', '-g', '30',
+    '-bf', '2', '-sc_threshold', '0', src);
+  ff('-y', '-display_rotation', '270', '-i', src, '-c', 'copy', turned);
+  const { config, turn, samples } = await pictureTrack(new Blob([fs.readFileSync(turned)]));
+  assert.match(config.codec, /^avc1\.6400[0-9A-F]{2}$/);
+  assert.deepEqual([config.codedWidth, config.codedHeight, turn], [320, 180, 90]);
+  assert.deepEqual(
+    samples.filter(s => s.key).map(s => Math.round(s.t * 30)),
+    [0, 30],
+  );
+  assert.deepEqual(
+    samples.map(s => Math.round(s.t * 30)).sort((a, b) => a - b),
+    Array.from({ length: 60 }, (_, i) => i),
+  );
+  assert.notDeepEqual(
+    samples.map(s => s.t),
+    samples.map(s => s.t).sort((a, b) => a - b),
+  );
+  // Whatever it cannot read is left to the video player.
+  assert.equal(await pictureTrack(new Blob(['not a video at all'])), null);
+});

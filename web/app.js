@@ -425,8 +425,8 @@ const stopTime = i =>
 // Where to show off frames and entrances: the selected place if it has photos, else the first place that
 // does.
 const photoLeg = () => events.legs[stop()?.media.length ? sel : project.stops.findIndex(s => s.media.length)];
-const photoTime = L =>
-  frameOf(project.style) === 'full' ? L.pops[0] + 0.9 : Math.min(L.pops.at(-1) + 0.9, L.t2 - 0.25);
+const photoTime = (L, k = frameOf(project.style) === 'full' ? 0 : L.pops.length - 1) =>
+  Math.min(L.pops[k] + 0.9, L.t2 - 0.25);
 let demoId = 0;
 /** Replays just the part where the photos appear, without sound. */
 function demo(L) {
@@ -445,10 +445,18 @@ function demo(L) {
   };
   requestAnimationFrame(step);
 }
-/** Moves the playhead to a time or to a named spot ('sel', 'photo', 'demo', 'outro'). */
+/** Moves the playhead to a time or to a named spot ('sel', 'photo', 'pic', 'demo', 'outro'). */
 function seek(at) {
   if (!events) return;
   demoId++;
+  if (at === 'pic') {
+    const L = events.legs[sel];
+    if (L?.pops[pic] !== undefined) {
+      t = photoTime(L, pic);
+      return show();
+    }
+    at = 'sel';
+  }
   if (at === 'photo' || at === 'demo') {
     const L = photoLeg();
     if (L && L.pops.length) {
@@ -2354,7 +2362,8 @@ const picks = (kind, list, on, pic) =>
     `</div>`);
 /** Markup of the look, frame and entrance choices. */
 function lookPanel() {
-  const s = project.style;
+  const s = project.style,
+    own = allMedia().filter(q => q.m.frame).length;
   const named = (group, keys) => keys.map(k => [k, T(group + '.' + k)]);
   return (
     `<h3>${T('style.look')}</h3>` +
@@ -2375,6 +2384,7 @@ function lookPanel() {
         frameOf(s),
         k => `<img data-sw="frames.${k}" alt="">`,
       ) +
+      (own ? `<button class="reset" data-act="oneframe">${T('style.ownFrames', { n: own })}</button>` : '') +
       `
     `) +
     `<h3>${T('style.enter')}</h3>` +
@@ -2391,12 +2401,12 @@ function lookPanel() {
 const swatchCache = new Map();
 /** Puts real thumbnails into the style choices. */
 function fillSwatches() {
-  if (tab !== 'style' || !engine || !events || working || playing) return;
+  if (!$('#panel [data-sw]') || !engine || !events || working || playing) return;
   const key = JSON.stringify([
     project.id,
     project.style,
     project.start,
-    project.stops.find(s => s.media.length)?.media[0],
+    { ...project.stops.find(s => s.media.length)?.media[0], frame: 0 },
   ]);
   let sw = swatchCache.get(key);
   if (!sw) {
@@ -2499,7 +2509,14 @@ const panels = {
             `aria-label="${move('Later')}">${T('trip.later')}</button>` +
             `<button class="btn warn" data-act="delpic">` +
             `${T(isVideo(m) ? 'trip.delVideo' : 'trip.delPhoto')}</button></div>` +
-            `${toggle(T('trip.onEnding'), m.thumb, 'thumb', '')}`
+            `${toggle(T('trip.onEnding'), m.thumb, 'thumb', '')}` +
+            `<h3>${T(isVideo(m) ? 'trip.frameVideo' : 'trip.framePhoto')}</h3>` +
+            picks(
+              'ownframe',
+              [['', T('trip.sameFrame')], ...Object.keys(FRAMES).map(k => [k, T('frame.' + k)])],
+              m.frame || '',
+              k => `<img data-sw="frames.${k || frameOf(project.style)}" alt="">`,
+            )
           : '') +
         `
       `) +
@@ -2980,6 +2997,16 @@ const acts = {
       },
       { at: 'keep' },
     ),
+  ownframe: v =>
+    update(
+      () => {
+        const m = stop().media[pic];
+        if (v) m.frame = v;
+        else delete m.frame;
+      },
+      { at: 'pic' },
+    ),
+  oneframe: () => update(() => allMedia().forEach(q => delete q.m.frame), { at: 'photo' }),
   autostay: () =>
     update(() => {
       stop().stay = null;
