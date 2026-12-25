@@ -1,6 +1,6 @@
 {
   "name": "travel-animator",
-  "version": "1.3.0",
+  "version": "1.4.0",
   "description": "Turns a trip into a vertical map video",
   "license": "GPL-3.0-only",
   "private": true,
