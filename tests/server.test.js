@@ -90,11 +90,35 @@ test('a stale rev cannot overwrite', async () => {
   assert.equal((await S.api('/api/projects/' + id, 'PUT', { ...p, rev: 1, name: '' })).status, 400);
 });
 
-test('a deleted project moves to .trash', async () => {
+test('a deleted project moves to .trash and back', async () => {
   const id = await make('Delete test');
   assert.equal((await S.api('/api/projects/' + id, 'DELETE')).status, 200);
   assert.equal((await S.api('/api/projects/' + id)).status, 404);
   assert.ok(fs.readdirSync(path.join(S.dir, '.trash')).some(d => d.startsWith(id + '-')));
+  const [gone] = (await S.api('/api/trash')).body;
+  assert.equal(gone.name, 'Delete test');
+  assert.ok(gone.size > 0);
+  // Its name was given away meanwhile: it comes back under another one.
+  assert.equal(await make('Delete test'), id);
+  const back = (await S.api('/api/trash/' + gone.key, 'POST')).body.id;
+  assert.equal(back, id + '-2');
+  assert.equal((await read(back)).id, back);
+  assert.equal((await S.api('/api/trash/' + gone.key, 'POST')).status, 404);
+  assert.equal((await S.api('/api/trash/..%2F' + id, 'DELETE')).status, 400);
+  assert.equal((await S.api(`/api/projects/${back}?forever`, 'DELETE')).status, 200);
+  assert.deepEqual((await S.api('/api/trash')).body, []);
+  // Finished videos of all projects in one list.
+  const dir = path.join(S.dir, id, 'exports');
+  fs.mkdirSync(dir);
+  for (const f of ['a-vi-1.mp4', 'a.part.mp4', 'note.txt']) fs.writeFileSync(path.join(dir, f), 'x');
+  const all = (await S.api('/api/exports')).body;
+  assert.deepEqual(
+    all.map(f => [f.id, f.name, f.file]),
+    [[id, 'Delete test', 'a-vi-1.mp4']],
+  );
+  assert.equal((await S.api(`/api/projects/${id}/export/note.txt`, 'DELETE')).status, 404);
+  assert.equal((await S.api(`/api/projects/${id}/export/a-vi-1.mp4`, 'DELETE')).status, 200);
+  assert.deepEqual((await S.api('/api/exports')).body, []);
 });
 
 test('cancelling an export', { timeout: 240000 }, async () => {

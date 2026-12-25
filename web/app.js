@@ -1,6 +1,7 @@
 // The studio page: puts the parts of web/editor/ together, opens projects, and handles the top bar and shortcuts.
 import '/web/editor/panel-input.js';
 import '/web/editor/scrub.js';
+import '/web/editor/shortcuts.js';
 import { pollJob } from '/web/editor/export-job.js';
 import { LOOK, useStyle } from '/web/editor/page-look.js';
 import { draw, TABS } from '/web/editor/panels.js';
@@ -77,24 +78,6 @@ $('#saved').onclick = guard(async () => {
     });
     $('#name').value = state.project.name;
     say('hist.restored');
-  }
-});
-addEventListener('keydown', e => {
-  if (!state.project || $('#dlg').open) return;
-  const typing = e.target.matches('input:not([type=range]):not([type=color]), select, textarea'),
-    k = e.key.toLowerCase();
-  if ((e.ctrlKey || e.metaKey) && !typing && (k === 'z' || k === 'y')) {
-    e.preventDefault();
-    k === 'y' || e.shiftKey ? step(state.redo, state.undo) : step(state.undo, state.redo);
-  } else if (
-    e.key === ' ' &&
-    !typing &&
-    !e.target.closest('button') &&
-    state.events &&
-    state.project.stops.length
-  ) {
-    e.preventDefault();
-    setPlay(!state.playing);
   }
 });
 

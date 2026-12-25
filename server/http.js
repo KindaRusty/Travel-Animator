@@ -10,12 +10,12 @@ import { addCjk, nearestPlace, search, townsIn, withSights } from '../web/places
 import { readTrip } from '../web/trip-text.js';
 import { upgradeProject } from '../web/upgrade.js';
 import { Bad, invalid, reply } from './errors.js';
-import { jobs, listExports, startJob } from './exports.js';
+import { allExports, deleteExport, jobs, listExports, startJob } from './exports.js';
 import { BASE, PORT, ROOT, projectPath } from './paths.js';
 import { clipFrame, findFaces, mediaPath, sweep, thumbnail } from './pictures.js';
 import { createProject, duplicateProject, listProjects, loadProject, save } from './projects.js';
 import { mixAudio, sample } from './sound.js';
-import { trashProject } from './trash.js';
+import { emptyTrash, listTrash, restoreProject, trashProject } from './trash.js';
 import { upload } from './upload.js';
 import * as video from './video.js';
 
@@ -111,7 +111,7 @@ async function serveProjectFile(req, res, [, id, area, file], query, signal) {
 }
 
 /** /api/projects/... : list, create, read, save, delete and the actions on one project. */
-async function serveProjects(req, res, [, , id, action], query) {
+async function serveProjects(req, res, [, , id, action, file], query) {
   const method = req.method;
   const get = method === 'GET' || method === 'HEAD';
   const json = data => sendJson(res, data);
@@ -125,7 +125,7 @@ async function serveProjects(req, res, [, , id, action], query) {
     if (method === 'PUT') return json(save(id, await readBody(req)));
     if (method === 'DELETE') {
       loadProject(id);
-      await trashProject(id);
+      await trashProject(id, query.has('forever'));
       return json({ ok: true });
     }
   }
@@ -143,6 +143,10 @@ async function serveProjects(req, res, [, , id, action], query) {
     return send(req, res, await mixAudio(project, asked.events, stop.signal));
   }
   if (action === 'export') {
+    if (method === 'DELETE') {
+      deleteExport(id, file);
+      return json({ ok: true });
+    }
     if (!get) return json(jobView(startJob(id, await readBody(req))));
     const mine = [...jobs.values()].filter(j => j.project.id === id);
     return json({ files: listExports(id), job: mine.map(jobView).at(-1) || null });
@@ -229,6 +233,16 @@ async function handle(req, res) {
     const name = segments[2]?.replace(/\.wav$/, '');
     if (!SFX_NAMES.includes(name)) throw new Bad('e.noSound', 404);
     return send(req, res, await sample(name));
+  }
+  if (area === 'exports' && get) return json(allExports());
+  if (area === 'trash') {
+    const [, , key] = segments;
+    if (!key && get) return json(listTrash());
+    if (key && method === 'POST') return json(await restoreProject(key));
+    if (key && method === 'DELETE') {
+      await emptyTrash(key);
+      return json({ ok: true });
+    }
   }
   if (area === 'projects') return serveProjects(req, res, segments, query);
   throw new Bad('e.notFound', 404);

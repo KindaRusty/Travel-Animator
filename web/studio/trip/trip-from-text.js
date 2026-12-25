@@ -7,6 +7,7 @@ import { pastTrips, readTimeline } from './past-trips.js';
 import { far, likelyWay } from '../photos/photo-groups.js';
 
 const nameOf = place => (place ? textIn(place.name, uiLang()) : '');
+const SAMPLES = ['type.ph', 'type.sample2', 'type.sample3'];
 const near = (a, b) => a && b && far(a, b) < 5;
 
 /** First and last day in the words of the page: a date that was read the wrong way round is seen at once. */
@@ -83,11 +84,25 @@ export async function describeTrip({ fresh = false, hasLegs = false, start = nul
   const known = start;
   let words = '',
     legs = [],
+    unknown = [], // Names that may be places the list does not have.
+    began = '', // The first day, asked for when the text only counts days.
     replace = false,
     name = '',
     past = [], // Trips of a Timeline file, and the one that is shown.
     pastAt = 0,
     scroll = 0;
+  /** What a text or a past trip says. */
+  const take = read => {
+    ({ start, legs } = legsOf(read, known, fresh));
+    unknown = read.unknown || [];
+    countDays();
+  };
+  const countDays = () => {
+    if (began)
+      for (const leg of legs)
+        if (leg.day)
+          leg.date = new Date(Date.parse(began) + (leg.day - 1) * 86400000).toISOString().slice(0, 10);
+  };
   /** Fills in the vehicles from the distances, after every change. */
   const guess = () => {
     let at = start;
@@ -101,7 +116,11 @@ export async function describeTrip({ fresh = false, hasLegs = false, start = nul
     const asked = await dialog(
       `<div class="in"><h2${mark('type.title')}></h2><p class="note"${mark('type.help')}></p>` +
         `<textarea id="plan" rows="5" maxlength="6000" spellcheck="false"${mark('type.ph', null, 'i18n-ph')}${mark('type.title', null, 'i18n-label')}></textarea>` +
-        `<div class="row wrap"><span class="note"${mark('past.help')}></span>` +
+        `<div class="samples" id="samples"><span class="note"${mark('type.samples')}></span>` +
+        SAMPLES.map((k, i) => `<button data-sample="${i}"></button>`).join('') +
+        `</div><div class="samples" id="unknown" role="status"></div>` +
+        `<label class="field" id="daybox" hidden><span${mark('type.dayOne')}></span><input type="date" id="dayone"></label>` +
+        `<div class="row wrap" id="pastrow"><span class="note"${mark('past.help')}></span>` +
         `<button class="btn" id="past" data-icon="openfile"${mark('past.btn')}></button></div>` +
         `<label class="field" id="pastbox" hidden><span${mark('past.which')}></span><select id="pasttrip"></select></label>` +
         (fresh
@@ -137,6 +156,16 @@ export async function describeTrip({ fresh = false, hasLegs = false, start = nul
               ? T('type.none')
               : '';
           d.querySelector('#ok').disabled = !legs.length;
+          d.querySelector('#samples').hidden = !!plan.value.trim() || legs.length > 0;
+          for (const b of d.querySelectorAll('[data-sample]')) b.textContent = T(SAMPLES[b.dataset.sample]);
+          d.querySelector('#unknown').innerHTML = unknown.length
+            ? `<span class="note">${T('type.unknown')}</span>` +
+              unknown
+                .map((u, i) => `<button data-unknown="${i}" data-icon="pin">${esc(u.name)}</button>`)
+                .join('')
+            : '';
+          d.querySelector('#daybox').hidden = !legs.some(l => l.day);
+          d.querySelector('#dayone').value = began;
           if (fresh) {
             if (!typedName) title.value = suggested();
             const s = d.querySelector('#astart');
@@ -164,7 +193,7 @@ export async function describeTrip({ fresh = false, hasLegs = false, start = nul
             read = await namedTrip(past[i]);
           if (me !== asking || !d.open || !plan.isConnected) return;
           pastAt = i;
-          ({ start, legs } = legsOf(read, known, fresh));
+          take(read);
           paint();
         };
         d.querySelector('#past').onclick = guard(async () => {
@@ -195,9 +224,24 @@ export async function describeTrip({ fresh = false, hasLegs = false, start = nul
             const me = ++asking,
               read = await api('/api/trip', 'POST', { text: plan.value }).catch(() => null);
             if (me !== asking || !read || !d.open || !plan.isConnected) return;
-            ({ start, legs } = legsOf(read, known, fresh));
+            take(read);
             paint();
           }, 350);
+        };
+        d.querySelector('#samples').onclick = e => {
+          if (!e.target.dataset.sample) return;
+          plan.value = e.target.textContent;
+          plan.oninput();
+          plan.focus();
+        };
+        d.querySelector('#unknown').onclick = e => {
+          const i = e.target.closest('button')?.dataset.unknown;
+          if (i) leave({ unknown: +i });
+        };
+        d.querySelector('#dayone').onchange = e => {
+          began = e.target.value;
+          countDays();
+          paint();
         };
         if (title) title.oninput = () => (typedName = title.value.trim());
         box.onchange = e => {
@@ -235,6 +279,21 @@ export async function describeTrip({ fresh = false, hasLegs = false, start = nul
     if (!asked) return null;
     if (asked.ok)
       return { start, name, replace, legs: legs.map(({ place, by, date }) => ({ place, by, date })) };
+    if (asked.unknown !== undefined) {
+      const { at } = unknown[asked.unknown],
+        found = await askPlace('tl.add', 'place.find');
+      if (!found) continue;
+      const { name: n, code, lat, lon } = found,
+        next = legs.findIndex(l => l.at > at);
+      legs.splice(next < 0 ? legs.length : next, 0, {
+        place: { name: n, code, lat, lon },
+        by: null,
+        date: '',
+        at,
+      });
+      unknown.splice(asked.unknown, 1);
+      continue;
+    }
     const got = await askPlace(
       asked.i < 0 ? 'place.origin' : 'place.change',
       'place.find',

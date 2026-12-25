@@ -150,6 +150,25 @@ export default {
           )
           .join(''),
     ),
+  // Videos of every trip side by side.
+  videos: () =>
+    svg(
+      'videos',
+      [0, 3, 1]
+        .map((n, i) =>
+          come(
+            0,
+            40,
+            0.2 + i * 0.4,
+            box(30 + i * 92, 22, 76, 118, NIGHT, 9) +
+              scene(n, 36 + i * 92, 28, 64, 90) +
+              dot(68 + i * 92, 74, 15, '#fff') +
+              `<path d="M${63 + i * 92} 66v16l13-8z" fill="${INK}"/>` +
+              bar(40 + i * 92, 154, 48, 'var(--ink)'),
+          ),
+        )
+        .join(''),
+    ),
   // The bar fills, and the video is there.
   export: () =>
     svg(

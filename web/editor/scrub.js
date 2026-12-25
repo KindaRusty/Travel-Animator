@@ -79,26 +79,23 @@ route0.onpointerup = route0.onpointercancel = e => {
     follow();
   }
 };
-$('#knob').onkeydown = e => {
+/** Stops the video at a time and keeps the needle in sight. */
+export function needleTo(seconds) {
   if (!ready()) return;
-  const step = e.shiftKey ? 1 : 0.1,
-    to = {
-      ArrowLeft: state.time - step,
-      ArrowDown: state.time - step,
-      ArrowRight: state.time + step,
-      ArrowUp: state.time + step,
-      Home: 0,
-      End: state.events.duration,
-    }[e.key];
-  if (to === undefined) return;
-  e.preventDefault();
   setPlay(false);
-  state.time = clamp(Math.round(to * 1000) / 1000, 0, state.events.duration);
+  state.time = clamp(Math.round(seconds * 1000) / 1000, 0, state.events.duration);
   show();
   follow();
   const x = xAt(state.time);
   if (x < route0.scrollLeft + 40) route0.scrollLeft = x - 40;
   else if (x > route0.scrollLeft + route0.clientWidth - 40) route0.scrollLeft = x - route0.clientWidth + 40;
+}
+// The other keys of the needle work everywhere (shortcuts.js).
+$('#knob').onkeydown = e => {
+  const way = { ArrowDown: -1, ArrowUp: 1 }[e.key];
+  if (!way) return;
+  e.preventDefault();
+  needleTo(state.time + way * (e.shiftKey ? 1 : 0.1));
 };
 route0.onclick = guard(e => {
   if (skipClick) return void (skipClick = false);

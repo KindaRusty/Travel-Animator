@@ -2,21 +2,13 @@
 import { showMe } from '/web/home/show-me.js';
 import { t as T, uiLang } from '/web/i18n.js';
 import { GUIDE } from '/web/lang/guide.js';
-import { $$, esc, guard } from '/web/studio/base.js';
+import { $$, esc, guard, matches, plain } from '/web/studio/base.js';
 
 // What was looked for and shown last, for somebody who comes back to read on.
 let wanted = '',
   last = '';
 const names = text => text.replace(/\{([\w.]+)\}/g, (_, key) => T(key)),
   html = text => esc(text).replace(/\{([\w.]+)\}/g, (_, key) => `<b>${T(key)}</b>`);
-/** For comparing: without accents and capitals. Unlike strip() it keeps Japanese and Chinese. */
-const plain = s =>
-  s
-    .toLowerCase()
-    .replace(/\u0111/g, 'd')
-    .normalize('NFD')
-    .replace(/[\u0300-\u036f]/g, '');
-
 export async function guidePage(box, all) {
   const { demo } = await import('/web/home/demos/index.js'),
     lang = uiLang(),
@@ -42,16 +34,15 @@ export async function guidePage(box, all) {
 
   const texts = new Map(entries.map(e => [e.id, plain(names(e[lang].join(' ')))]));
   const find = () => {
-    const words = plain(wanted).split(/\s+/).filter(Boolean);
     let found = 0;
     for (const section of box.querySelectorAll('section')) {
       let here = 0;
       for (const a of section.querySelectorAll('article'))
-        here += !(a.hidden = !words.every(w => texts.get(a.dataset.id).includes(w)));
+        here += !(a.hidden = !matches(texts.get(a.dataset.id), wanted));
       section.hidden = !here;
       found += here;
     }
-    box.querySelector('nav').hidden = words.length > 0;
+    box.querySelector('nav').hidden = !!wanted.trim();
     box.querySelector('#nofind').textContent = found ? '' : T('guide.none');
   };
   box.querySelector('#find').oninput = e => {

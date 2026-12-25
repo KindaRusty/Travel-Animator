@@ -397,7 +397,7 @@ test('a project from photos, then through a file into a second one', { timeout: 
     ],
   );
   const second = await page.evaluate(async id => {
-    const { saveProject, openProject } = await import('/web/studio/files/project-file.js');
+    const { saveProject, openProject, readFile } = await import('/web/studio/files/project-file.js');
     const parts = [];
     let packed;
     // Catches the file instead of downloading it.
@@ -408,11 +408,11 @@ test('a project from photos, then through a file into a second one', { timeout: 
     };
     await saveProject(id);
     delete window.TA;
-    await openProject(new Blob(['nothing'])).then(
+    await readFile(new Blob(['nothing'])).then(
       () => (window.WRONG = 'opened'),
       e => (window.WRONG = e.key),
     );
-    return (await openProject(packed)).id;
+    return (await openProject(await readFile(packed))).id;
   }, p.id);
   assert.equal(await page.evaluate(() => window.WRONG), 'pack.bad');
   const q = (await S.api('/api/projects/' + second)).body,

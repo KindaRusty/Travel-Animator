@@ -1,13 +1,13 @@
 // The export queue: one video is made at a time.
 import fs from 'node:fs';
 import path from 'node:path';
-import { addJob, isActive, newJob } from '../web/server-rules.js';
+import { addJob, isActive, isExport, newJob } from '../web/server-rules.js';
 import { coverSide, formatOf, frameOf, isVideo } from '../web/shared.js';
 import { Bad, reply } from './errors.js';
 import { BASE, projectPath } from './paths.js';
 import { PageDrawing } from './page-drawing.js';
 import { held } from './pictures.js';
-import { loadProject } from './projects.js';
+import { listProjects, loadProject } from './projects.js';
 import { renderVideo } from './render.js';
 import { mixAudio } from './sound.js';
 import * as video from './video.js';
@@ -28,7 +28,13 @@ export function startJob(id, { langs, quality, here }) {
     .flatMap(s => s.media)
     .filter(isVideo)
     .map(m =>
-      video.framesDir(projectPath(id, '.cache'), m.file, m.clip, 'x', full(m) ? coverSide(m, formatOf(project).size) : undefined),
+      video.framesDir(
+        projectPath(id, '.cache'),
+        m.file,
+        m.clip,
+        'x',
+        full(m) ? coverSide(m, formatOf(project).size) : undefined,
+      ),
     );
   for (const k of keys) held.set(k, (held.get(k) || 0) + 1);
   const release = () => {
@@ -76,10 +82,21 @@ export const listExports = id => {
     ? []
     : fs
         .readdirSync(dir)
-        .filter(f => /\.mp4$/.test(f) && !/\.part\./.test(f))
+        .filter(isExport)
         .map(f => ({
           file: f,
           ...(({ size, mtimeMs }) => ({ size, time: mtimeMs }))(fs.statSync(path.join(dir, f))),
         }))
         .sort((a, b) => b.time - a.time);
 };
+/** The finished videos of all projects, the newest first. */
+export const allExports = () =>
+  listProjects()
+    .flatMap(({ id, name, covers }) => listExports(id).map(f => ({ ...f, id, name, cover: covers[0] || '' })))
+    .sort((a, b) => b.time - a.time);
+/** Deletes a finished video. */
+export function deleteExport(id, file) {
+  const from = projectPath(id, 'exports', file || '');
+  if (!isExport(file || '') || !fs.existsSync(from)) throw new Bad('e.noFile', 404);
+  fs.rmSync(from);
+}

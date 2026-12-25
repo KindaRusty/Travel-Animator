@@ -48,6 +48,7 @@ const SIGHTS = [
   ['Cù Lao Chàm', 'Cham Islands', 'VN', 'Quảng Nam', 15.956, 108.51, 'cu lao cham', 'チャム島', '占婆岛'],
   ['Thác Bản Giốc', 'Ban Gioc Falls', 'VN', 'Cao Bằng', 22.856, 106.722, 'ban gioc|thac ban gioc', 'バンゾック滝', '板约瀑布'],
   ['Mộc Châu', 'Moc Chau', 'VN', 'Sơn La', 20.835, 104.684, '', 'モクチャウ', '木州'],
+  ['Mai Châu', 'Mai Chau', 'VN', 'Hòa Bình', 20.663, 105.083, '', 'マイチャウ', ''],
   ['Tà Xùa', 'Ta Xua', 'VN', 'Sơn La', 21.296, 104.44, '', '', ''],
   ['Quan Lạn', 'Quan Lan', 'VN', 'Quảng Ninh', 20.887, 107.49, 'minh chau', '', ''],
 ];

@@ -1,11 +1,14 @@
 // Moving pictures: the pages of the app, projects and settings.
 import {
   after,
+  arrow,
   bar,
   box,
   come,
+  dot,
   icon,
   INK,
+  line,
   NIGHT,
   photo,
   pin,
@@ -15,8 +18,10 @@ import {
   SCENES,
   sheet,
   svg,
+  text,
   turns,
   world,
+  write,
   YELLOW,
 } from './parts.js';
 
@@ -76,6 +81,47 @@ export default {
     ),
   // A card gets a twin.
   projects: () => svg('projects', come(-134, 0, 0.6, project(3, 168)) + project(3, 34)),
+  // The word typed leaves one card, and the star puts it on top.
+  find: () =>
+    svg(
+      'find',
+      sheet(60, 18, 200, 34, 17) +
+        write(0.3, text(80, 41, 16, 'var(--ink)', 'Kyoto')) +
+        `<g class="blink">${[0, 2].map(i => box(24 + i * 94, 66, 84, 92, 'var(--paper)', 9) + scene([0, 3, 1][i], 29 + i * 94, 71, 74, 54)).join('')}</g>` +
+        sheet(118, 66, 84, 92, 9) +
+        scene(3, 123, 71, 74, 54) +
+        bar(126, 140, 44, 'var(--ink)') +
+        dot(188, 82, 11, YELLOW) +
+        icon('star', 188, 82, 15, INK),
+    ),
+  // Out of the bin and back among the others.
+  trash: () =>
+    svg(
+      'trash',
+      box(24, 34, 122, 112, 'none', 12, 'stroke="var(--dash)" stroke-width="2.5" stroke-dasharray="8 7"') +
+        icon('delete', 85, 90, 44, 'var(--dash)') +
+        arrow(161, 90) +
+        come(-124, 8, 0.6, project(0, 180)),
+    ),
+  // Everything into one file.
+  backup: () =>
+    svg(
+      'backup',
+      [0, 3, 1, 2]
+        .map(
+          (n, i) =>
+            sheet(20 + (i % 2) * 62, 26 + (i > 1) * 66, 54, 58, 7) +
+            scene(n, 24 + (i % 2) * 62, 30 + (i > 1) * 66, 46, 38),
+        )
+        .join('') +
+        arrow(158, 90) +
+        `<path d="M198 34h54l28 28v84h-82z" fill="${YELLOW}"/><path d="M252 34v28h28" fill="none" stroke="${INK}" stroke-width="2.5"/>` +
+        [0, 3, 1, 2]
+          .map((n, i) =>
+            come(-110, 0, 0.4 + i * 0.5, scene(n, 210 + (i % 2) * 30, 78 + (i > 1) * 28, 26, 22)),
+          )
+          .join(''),
+    ),
   // The file of a project goes from one device to the other.
   pack: () =>
     svg(

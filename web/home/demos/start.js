@@ -20,6 +20,22 @@ import {
 } from './parts.js';
 
 export default {
+  // A trip that is there already.
+  sample: () =>
+    svg(
+      'sample',
+      line('M40 132Q92 40 150 96T284 62', YELLOW, 3.5) +
+        [
+          [40, 132, 0.2],
+          [150, 96, 0.8],
+          [284, 62, 1.4],
+        ]
+          .map(([x, y, s]) => pin(x, y, 0.8, after(s)))
+          .join('') +
+        photo(2, 92, 58, -5, 1.25, after(0.5)) +
+        photo(3, 206, 124, 4, 1.25, after(1.1)),
+      NIGHT,
+    ),
   // A place is typed, and its pin stands on the map.
   new: () =>
     svg(

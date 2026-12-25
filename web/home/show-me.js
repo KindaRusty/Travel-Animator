@@ -10,6 +10,7 @@ import { isVideo, WAYS } from '/web/shared.js';
 import { $, $$, clamp, say } from '/web/studio/base.js';
 
 const PATIENCE = 20000, // The first project of a visit takes a while to open.
+  SETTLE = 2000, // Pictures above the button still arrive and push it away.
   GAP = 7; // Between the button and the ring, in px.
 
 /** Finds the first photo or video that fits; answers the leg and the place in it. */
@@ -111,7 +112,9 @@ async function light(press, words) {
     first = await until(() => seen(press) || small());
   if (first === 'small') return say('guide.small');
   if (!first) return;
-  first.scrollIntoView({ block: 'center', inline: 'center' });
+  const show = e => e.scrollIntoView({ block: 'center', inline: 'center' }),
+    settled = performance.now() + SETTLE;
+  show(first);
   const spot = document.createElement('div'),
     label = document.createElement('p'),
     gone = new AbortController();
@@ -127,7 +130,12 @@ async function light(press, words) {
   // Panels are drawn anew now and then, so the element is looked for on every frame.
   const follow = () => {
     if (gone.signal.aborted) return;
-    const r = seen(press)?.getBoundingClientRect();
+    const button = seen(press);
+    let r = button?.getBoundingClientRect();
+    if (r && (r.top < 0 || r.bottom > innerHeight) && performance.now() < settled) {
+      show(button);
+      r = button.getBoundingClientRect();
+    }
     spot.hidden = !r;
     if (r) {
       const width = label.offsetWidth,

@@ -158,10 +158,10 @@ export async function projectFromPhotos(projects) {
       return openMade(id);
     }
   } catch (e) {
-    await api('/api/projects/' + id, 'DELETE').catch(() => {});
+    await api(`/api/projects/${id}?forever`, 'DELETE').catch(() => {});
     throw e;
   }
-  await api('/api/projects/' + id, 'DELETE');
+  await api(`/api/projects/${id}?forever`, 'DELETE');
 }
 
 /** Uploads photos and videos into leg `i`, skipping the ones that do not fit or fail. */

@@ -19,6 +19,7 @@ const DATA = [
   'web/lang/video.js',
   'web/lang/guide.js',
   'web/lang/news.js',
+  'web/lang/sample.js',
   'web/i18n.js',
   'desktop/setup-text.js',
   'web/sights.js',

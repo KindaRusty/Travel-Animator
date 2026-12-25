@@ -38,7 +38,7 @@ function site() {
   return new Promise(ok => server.listen(0, '127.0.0.1', () => ok(server)));
 }
 const hue = { name: { vi: 'Hu\u1ebf', en: 'Hue' }, code: 'VN', lat: 16.46, lon: 107.6 };
-/** [method, address, body]; a text body is sent as it is. `ID` stands for the project made first. */
+/** [method, address, body]; a text body is sent as it is. `ID` stands for the project made first, `KEY` for the last one in the trash. */
 const QUESTIONS = [
   ['GET', '/api/places?q=ha%20noi'],
   ['GET', '/api/places?q=' + encodeURIComponent('\u4eac\u90fd')],
@@ -69,13 +69,28 @@ const QUESTIONS = [
   ['GET', '/api/jobs/nothing-here'],
   ['GET', '/api/sfx/nothing-here.wav'],
   ['GET', '/api/nothing-here'],
+  ['GET', '/api/exports'],
+  ['DELETE', '/api/projects/ID/export/nothing-here.mp4'],
   ['DELETE', '/api/projects/ID'],
   ['GET', '/api/projects/ID'],
+  ['GET', '/api/projects'],
+  ['GET', '/api/trash'],
+  ['POST', '/api/trash/nothing-here'],
+  ['POST', '/api/trash/KEY'],
+  ['GET', '/api/projects/ID'],
+  ['GET', '/api/trash'],
+  ['DELETE', '/api/projects/ID'],
+  ['GET', '/api/trash'],
+  ['DELETE', '/api/trash/KEY'],
+  ['GET', '/api/trash'],
+  ['DELETE', '/api/projects/ID-copy?forever'],
+  ['GET', '/api/trash'],
 ];
 /** Runs in the browser, on a page of either server: every answer as [status, JSON]. */
 async function ask(questions, leg) {
   const answers = [];
   let id = '',
+    key = '',
     project = null;
   for (const [method, address, body] of questions) {
     if (body === 'WITH_LEG') {
@@ -83,7 +98,7 @@ async function ask(questions, leg) {
       project.places = { ...project.places, b: { ...Object.values(project.places)[0], lat: 21 } };
     }
     const sent = body === 'WITH_LEG' ? project : body,
-      r = await fetch(address.replace('ID', id), {
+      r = await fetch(address.replace('ID', id).replace('KEY', key), {
         method,
         headers: { 'x-studio': '1' },
         ...(sent !== undefined && { body: typeof sent === 'string' ? sent : JSON.stringify(sent) }),
@@ -91,11 +106,12 @@ async function ask(questions, leg) {
       said = await r.json().catch(() => null);
     if (method === 'POST' && address === '/api/projects' && r.ok) id = said.id;
     if (method === 'GET' && address === '/api/projects/ID' && r.ok) project = said;
+    if (address === '/api/trash') key = said[0]?.key;
     answers.push([r.status, said]);
   }
   return answers;
 }
-const MOVING = new Set(['time', 'updated', 'created', 'savedAt', 'mtime']);
+const MOVING = new Set(['time', 'updated', 'created', 'savedAt', 'mtime', 'key', 'size']);
 const plain = value =>
   typeof value === 'string' ? value.replace(/\b[a-z]-[0-9a-f]{8,}\b/g, 'random') : value;
 /**

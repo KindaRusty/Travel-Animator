@@ -29,6 +29,27 @@ export const GUIDE = [
         zh: ['新建项目', '点{home.new}，起个名字并选择出发地。样式、字体和音乐可以从旧项目复制。'],
       },
       {
+        id: 'sample',
+        at: 'home',
+        press: '#sample',
+        vi: [
+          'Xem một chuyến đi mẫu',
+          'Chưa có ảnh để thử thì bấm nút này ở trang chính. App vẽ sẵn một chuyến đi Nhật Bản để bạn phát, sửa và xuất thử. Xem xong cứ xóa.',
+        ],
+        en: [
+          'See a sample trip',
+          'No photos at hand? Press this button on the first page. The app draws a trip to Japan for you to play, change and export. Delete it when you are done.',
+        ],
+        ja: [
+          'サンプルの旅を見る',
+          '手元に写真がないときは、ホームのこのボタンを押します。アプリが日本の旅を描くので、再生、編集、書き出しを試せます。終わったら削除してかまいません。',
+        ],
+        zh: [
+          '看看示例旅行',
+          '手边没有照片时，点首页的这个按钮。应用会画出一趟日本之旅，供你播放、修改和试着导出。看完可以删除。',
+        ],
+      },
+      {
         id: 'sort',
         at: 'home',
         press: '#newphotos',
@@ -55,19 +76,19 @@ export const GUIDE = [
         press: '#newtext',
         vi: [
           'Viết lịch trình bằng lời',
-          'Bấm {type.btn} rồi viết như nhắn cho bạn bè: nơi, ngày, số đêm, phương tiện. Các chặng hiện ra bên dưới khi bạn gõ, chỗ nào sai thì sửa ngay tại đó.',
+          'Bấm {type.btn} rồi viết như nhắn cho bạn bè: nơi, ngày, số đêm, phương tiện. App hiểu cả “Ngày 1”, “mai”, “thứ sáu tuần sau”. Các chặng hiện ra bên dưới để bạn sửa; tên nào chưa nhận ra thì app hỏi lại.',
         ],
         en: [
           'Write the plan in words',
-          'Press {type.btn} and write as you would to a friend: places, dates, nights, vehicles. The legs appear below while you type, and you can correct each of them there.',
+          'Press {type.btn} and write as you would to a friend: places, dates, nights, vehicles. “Day 1”, “tomorrow” and “next Friday” work too. The legs appear below for you to correct, and the app asks about names it does not know.',
         ],
         ja: [
           '言葉で旅程を書く',
-          '{type.btn}を押して、友だちに伝えるように書きます。場所、日付、泊数、乗り物。入力に合わせて下に区間が出るので、違うところはその場で直せます。',
+          '{type.btn}を押して、友だちに伝えるように書きます。場所、日付、泊数、乗り物。「1日目」「明日」「来週の金曜日」もわかります。下に出た区間はその場で直せ、知らない名前があればたずねます。',
         ],
         zh: [
           '用文字写行程',
-          '点{type.btn}，像跟朋友说话一样写：地点、日期、几晚、交通工具。输入时下方会出现各段行程，不对的地方可以当场修改。',
+          '点{type.btn}，像跟朋友说话一样写：地点、日期、几晚、交通工具。“第一天”“明天”“下周五”也能看懂。下方会出现各段行程供你修改，不认识的名字应用会问你。',
         ],
       },
       {
@@ -386,19 +407,19 @@ export const GUIDE = [
         need: 'leg',
         vi: [
           'Phím tắt',
-          'Phím cách để phát hoặc dừng, Ctrl+Z để hoàn tác, Ctrl+Y để làm lại. Bấm vào kim rồi dùng phím mũi tên: mỗi lần 0,1 giây, giữ Shift là 1 giây.',
+          'Phím cách để phát hoặc dừng, Ctrl+Z để hoàn tác, Ctrl+Y để làm lại. Phím mũi tên đi từng 0,1 giây, giữ Shift là 1 giây. Bấm phím ? để xem tất cả phím tắt.',
         ],
         en: [
           'Keyboard',
-          'The space bar plays and stops, Ctrl+Z undoes, Ctrl+Y redoes. Select the needle and use the arrow keys: 0.1 seconds each time, 1 second with Shift.',
+          'The space bar plays and stops, Ctrl+Z undoes, Ctrl+Y redoes. The arrow keys move by 0.1 seconds, with Shift by 1 second. Press ? to see all of them.',
         ],
         ja: [
           'キーボード',
-          'スペースキーで再生と停止、Ctrl+Zで元に戻し、Ctrl+Yでやり直します。針を選んで矢印キーを押すと0.1秒、Shiftを押しながらだと1秒動きます。',
+          'スペースキーで再生と停止、Ctrl+Zで元に戻し、Ctrl+Yでやり直します。矢印キーで0.1秒、Shiftを押しながらだと1秒動きます。?を押すとすべての一覧が出ます。',
         ],
         zh: [
           '键盘快捷键',
-          '空格键播放或停止，Ctrl+Z 撤销，Ctrl+Y 重做。选中指针后用方向键移动：每次 0.1 秒，按住 Shift 为 1 秒。',
+          '空格键播放或停止，Ctrl+Z 撤销，Ctrl+Y 重做。方向键每次移动 0.1 秒，按住 Shift 为 1 秒。按 ? 查看全部快捷键。',
         ],
       },
     ],
@@ -878,6 +899,27 @@ export const GUIDE = [
         ],
       },
       {
+        id: 'videos',
+        at: 'videos',
+        press: '#page .videos article, #page .empty',
+        vi: [
+          'Xem lại mọi video đã xuất',
+          'Trang {page.projects} có mục {page.videos}, gom video của tất cả dự án. Xem, tải về hoặc xóa bớt cho nhẹ máy ngay tại đó.',
+        ],
+        en: [
+          'All exported videos in one place',
+          'The page {page.projects} has {page.videos}, with the videos of all projects. Watch, download, or delete some to free space.',
+        ],
+        ja: [
+          '書き出した動画をまとめて見る',
+          '{page.projects}ページの{page.videos}に、すべてのプロジェクトの動画が並びます。再生、ダウンロードのほか、削除して容量を空けられます。',
+        ],
+        zh: [
+          '集中查看已导出的视频',
+          '{page.projects}页面里的{page.videos}汇集了所有项目的视频。可以在那里观看、下载，或删除一些来腾出空间。',
+        ],
+      },
+      {
         id: 'cover',
         at: 'export',
         press: '#panel [data-act=cover]',
@@ -977,19 +1019,84 @@ export const GUIDE = [
         need: 'project',
         vi: [
           'Nhân bản hoặc xóa dự án',
-          'Trong trang {page.projects}, mỗi thẻ có nút {home.dup} và {home.del}. Nhân bản trước khi thử một kiểu khác hẳn.',
+          'Trong trang {page.projects}, mỗi thẻ có nút {home.dup} và {home.del}. Nhân bản trước khi thử một kiểu khác hẳn. Dự án xóa đi nằm trong thùng rác.',
         ],
         en: [
           'Duplicate or delete a project',
-          'On the page {page.projects} every card has {home.dup} and {home.del}. Duplicate a project before you try something very different.',
+          'On the page {page.projects} every card has {home.dup} and {home.del}. Duplicate a project before you try something very different. Deleted ones wait in the trash.',
         ],
         ja: [
           'プロジェクトの複製と削除',
-          '{page.projects}ページの各カードに{home.dup}と{home.del}があります。大きく変えてみる前に複製しておくと安心です。',
+          '{page.projects}ページの各カードに{home.dup}と{home.del}があります。大きく変えてみる前に複製しておくと安心です。削除したものはゴミ箱に残ります。',
         ],
         zh: [
           '复制或删除项目',
-          '在{page.projects}页面，每张卡片都有{home.dup}和{home.del}。想大改之前，先复制一份。',
+          '在{page.projects}页面，每张卡片都有{home.dup}和{home.del}。想大改之前，先复制一份。删除的项目会放在回收站。',
+        ],
+      },
+      {
+        id: 'find',
+        at: 'projects',
+        press: '#find, .cards article',
+        need: 'project',
+        vi: [
+          'Tìm, sắp xếp và ghim dự án',
+          'Trang {page.projects} tìm được theo tên dự án hoặc tên nơi đã đến, và xếp theo lần sửa, ngày đi hoặc tên. Ngôi sao ở góc ảnh ghim dự án lên đầu. Ô tìm kiếm hiện khi có từ 5 dự án.',
+        ],
+        en: [
+          'Find, sort and pin projects',
+          'The page {page.projects} searches names of projects and places, and sorts by last edit, day of the trip or name. The star on the picture keeps a project on top. The search box appears from 5 projects on.',
+        ],
+        ja: [
+          'プロジェクトを探す、並べる、固定する',
+          '{page.projects}ページではプロジェクト名や場所の名前で検索でき、編集順、旅の日付順、名前順に並べられます。写真の角の星で先頭に固定します。検索欄は5件以上で表示されます。',
+        ],
+        zh: [
+          '查找、排序和置顶项目',
+          '{page.projects}页面可以按项目名或地名搜索，并按编辑时间、出行日期或名称排序。图片角上的星星可以置顶项目。有 5 个以上项目时会显示搜索框。',
+        ],
+      },
+      {
+        id: 'trash',
+        at: 'trash',
+        press: '#page .trash li, #page .empty',
+        vi: [
+          'Lấy lại dự án đã xóa',
+          'Mở {page.trash} trong trang {page.projects} rồi bấm {trash.restore}. Dự án nằm ở đó cho đến khi bạn bấm {trash.drop}.',
+        ],
+        en: [
+          'Get a deleted project back',
+          'Open {page.trash} on the page {page.projects} and press {trash.restore}. A project stays there until you press {trash.drop}.',
+        ],
+        ja: [
+          '削除したプロジェクトを戻す',
+          '{page.projects}ページの{page.trash}を開き、{trash.restore}を押します。{trash.drop}を押すまで残っています。',
+        ],
+        zh: [
+          '找回删除的项目',
+          '在{page.projects}页面打开{page.trash}，点{trash.restore}。项目会一直留在那里，直到你点{trash.drop}。',
+        ],
+      },
+      {
+        id: 'backup',
+        at: 'projects',
+        press: '#backup',
+        need: 'project',
+        vi: [
+          'Sao lưu mọi dự án',
+          'Bấm {back.all} để có một file chứa tất cả dự án kèm ảnh, video và nhạc. Trên máy khác, {pack.open} thêm lại tất cả. Hơn 4 GB thì app chia thành nhiều file.',
+        ],
+        en: [
+          'Back up all projects',
+          'Press {back.all} for one file with every project and its photos, videos and sounds. On another device {pack.open} adds them all. Above 4 GB the app makes several files.',
+        ],
+        ja: [
+          'すべてのプロジェクトをバックアップする',
+          '{back.all}を押すと、写真、動画、音を含むすべてのプロジェクトが一つのファイルになります。別の端末では{pack.open}でまとめて追加できます。4GBを超えると複数のファイルに分かれます。',
+        ],
+        zh: [
+          '备份所有项目',
+          '点{back.all}，得到一个包含所有项目及其照片、视频和声音的文件。在另一台设备上用{pack.open}可全部添加。超过 4 GB 时会分成多个文件。',
         ],
       },
       {
@@ -999,19 +1106,19 @@ export const GUIDE = [
         need: 'project',
         vi: [
           'Chuyển dự án sang máy khác',
-          'Bấm {pack.save} trên thẻ dự án để gói cả ảnh, video và nhạc vào một file. Trên máy kia bấm {pack.open}. Đây cũng là cách sao lưu.',
+          'Bấm {pack.save} trên thẻ dự án để gói cả ảnh, video và nhạc vào một file. Trên máy kia bấm {pack.open}.',
         ],
         en: [
           'Move a project to another device',
-          'Press {pack.save} on the card to put it into one file with its photos, videos and sounds. On the other device press {pack.open}. This is also how to make a backup.',
+          'Press {pack.save} on the card to put it into one file with its photos, videos and sounds. On the other device press {pack.open}.',
         ],
         ja: [
           'プロジェクトを別の端末へ移す',
-          'カードの{pack.save}を押すと、写真、動画、音ごと一つのファイルになります。別の端末で{pack.open}を押します。バックアップにも使えます。',
+          'カードの{pack.save}を押すと、写真、動画、音ごと一つのファイルになります。別の端末で{pack.open}を押します。',
         ],
         zh: [
           '把项目移到另一台设备',
-          '点卡片上的{pack.save}，把照片、视频和声音一起打包成一个文件。在另一台设备上点{pack.open}。这也是备份的方法。',
+          '点卡片上的{pack.save}，把照片、视频和声音一起打包成一个文件。在另一台设备上点{pack.open}。',
         ],
       },
       {

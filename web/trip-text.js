@@ -133,7 +133,7 @@ function fit(row, key, spot, language) {
     // a word like "beautiful" is not the town Dep: a word written with marks must carry those of the name.
     if (
       marked(low) &&
-      !vi.toLowerCase().startsWith(low) &&
+      !` ${vi.toLowerCase()}`.includes(' ' + low) &&
       (!capital || (language === 'vi' && (own || people < 1000000)))
     )
       return 0;
@@ -169,11 +169,10 @@ function findPlaces(list, text, language) {
     }
   // "Kiyomizu temple" is no town, and the Jinjiang hotel is not in Jinjiang.
   const sight = /^(?:寺|城|路|街|湖|塔|宮|宫|神社|公園|公园|酒店|飯店|饭店|ホテル|大街|大学|駅|站)/;
-  const lodging = /\b(?:hotel|hostel|resort|homestay|cafe|villa|khach san|nha nghi|ks|nha hang|quan) $/;
   const names = hits.filter(
     h =>
       !sight.test(text.slice(h.spot.to, h.spot.to + 3)) &&
-      !lodging.test(strip(text.slice(0, h.spot.from).split('\n').at(-1)) + ' '),
+      !LODGING.test(strip(text.slice(0, h.spot.from).split('\n').at(-1)) + ' '),
   );
   hits.splice(0, hits.length, ...names);
   // Longer names first, then the likelier place.
@@ -199,12 +198,14 @@ function findPlaces(list, text, language) {
 
 // ───────── vehicles, dates, order ─────────
 const blank = s => s.replace(/[^\n]/g, ' ');
+/** Small letters without marks between two spaces. One character for each character: only shifted by one. */
+const flatten = text =>
+  [...` ${text} `]
+    .map(c => (/[\p{L}\p{N}]/u.test(c) && c.length < 2 ? strip(c)[0] || c : ' '.repeat(c.length)))
+    .join('');
 /** Vehicles named in a piece of text whose places were blanked out: [{ way, from }]. */
 function vehiclesIn(text, language) {
-  // One character for each character, so that positions stay the same.
-  const flat = [...` ${text} `]
-      .map(c => (c.length > 1 ? ' ' : /[\p{L}\p{N}]/u.test(c) ? strip(c)[0] || c : ' '))
-      .join(''),
+  const flat = flatten(text),
     found = [];
   const table = [...LATIN, ...(language === 'vi' ? [['plane', /(?<= )bay(?= )/g]] : []), ...CJK];
   for (const [way, words] of table)
@@ -237,6 +238,7 @@ const DATE_RULES = [
   ],
 ];
 const DAY = 86400000,
+  WEEK = 7 * DAY,
   SOON = 60; // A date without a year may lie this many days ahead; the app is mostly used for trips already made.
 /**
  * Gives a year to dates written without one, in the order of the text: the first is the latest that is not far in the
@@ -255,8 +257,78 @@ function yearFinder(today) {
     return y;
   };
 }
-/** Dates in a line: [{ date, from }]. */
-function datesIn(line, language, yearOf) {
+// Days told from today, or from the day named before: each rule gives a function from that day to the one meant.
+const weekday = (n, weeks) => day => {
+  const inWeek = day + (n - ((new Date(day).getUTCDay() + 6) % 7)) * DAY; // Weeks begin on Monday.
+  // "Friday" is the next one to come, "Friday next week" the one in the week after.
+  return inWeek + (weeks ?? (inWeek < day ? 1 : 0)) * WEEK;
+};
+const VI_DAYS = { hai: 0, 2: 0, ba: 1, 3: 1, tu: 2, 4: 2, nam: 3, 5: 3, sau: 4, 6: 4, bay: 5, 7: 5 },
+  EN_DAYS = 'monday tuesday wednesday thursday friday saturday sunday'.split(' ');
+const weeksOf = word =>
+  !word ? null : /sau|toi|next|来|下/.test(word) ? 1 : /truoc|qua|last|先|上/.test(word) ? -1 : null;
+const after = n => () => day => day + n * DAY;
+const NEAR_RULES = {
+  vi: [
+    [/ (?:hom nay|sang nay|chieu nay|toi nay)(?= )/g, after(0)],
+    [/ (?:hom qua)(?= )/g, after(-1)],
+    [/ (?:ngay kia|ngay mot|mot nua)(?= )/g, after(2)],
+    [/ (?:ngay mai|sang mai|chieu mai|toi mai|mai)(?= )/g, after(1)],
+    [
+      /(?<! ngay) (?:thu (hai|ba|tu|nam|sau|bay|[2-7])|(chu nhat))(?: (tuan sau|tuan toi|toi|tuan truoc|tuan nay|nay))?(?= )/g,
+      m => weekday(m[2] ? 6 : VI_DAYS[m[1]], weeksOf(m[3])),
+    ],
+    [/ cuoi tuan(?: (sau|toi|truoc|nay))?(?= )/g, m => weekday(5, weeksOf(m[1]))],
+  ],
+  en: [
+    [/ (?:today|tonight)(?= )/g, after(0)],
+    [/ yesterday(?= )/g, after(-1)],
+    [/ (?:the )?day after tomorrow(?= )/g, after(2)],
+    [/ tomorrow(?= )/g, after(1)],
+    [
+      new RegExp(`(?: (next|last|this))? (${EN_DAYS.join('|')})(?: (next week))?(?= )`, 'g'),
+      m => weekday(EN_DAYS.indexOf(m[2]), weeksOf(m[1] || m[3])),
+    ],
+    [/(?: (next|last|this))? weekend(?= )/g, m => weekday(5, weeksOf(m[1]))],
+  ],
+  ja: [
+    [/今日|本日/g, after(0)],
+    [/昨日/g, after(-1)],
+    [/明後日|あさって/g, after(2)],
+    [/明日|あした/g, after(1)],
+    [
+      /(来週|先週|今週)?の?([月火水木金土日])曜/g,
+      m => weekday('月火水木金土日'.indexOf(m[2]), weeksOf(m[1])),
+    ],
+    [/(来週|先週|今週)?の?週末/g, m => weekday(5, weeksOf(m[1]))],
+  ],
+  zh: [
+    [/今天|今日/g, after(0)],
+    [/昨天/g, after(-1)],
+    [/后天/g, after(2)],
+    [/明天|明日/g, after(1)],
+    [
+      /(下|上|这|本)?个?(?:周|星期|礼拜)([一二三四五六日天])/g,
+      m => weekday(Math.min(6, '一二三四五六日天'.indexOf(m[2])), weeksOf(m[1])),
+    ],
+    [/(下|上|这|本)?个?周末/g, m => weekday(5, weeksOf(m[1]))],
+  ],
+};
+/** Days such as "tomorrow" and "Friday next week" in a line without its names: [{ meant, from, to }]. */
+function nearDays(line, language) {
+  const cjk = language === 'ja' || language === 'zh',
+    text = cjk ? line : flatten(line),
+    found = [];
+  for (const [rule, read] of NEAR_RULES[language])
+    for (const m of text.matchAll(rule)) {
+      const from = m.index,
+        to = from + m[0].length;
+      if (!found.some(f => from < f.to && to > f.from)) found.push({ meant: read(m), from, to });
+    }
+  return found;
+}
+/** Dates in a line: [{ date, from }]. `bare` is the line without the names of places. */
+function datesIn(line, bare, language, yearOf, days) {
   const found = [];
   for (const [rule, read] of DATE_RULES) {
     if (language === 'vi' && rule.source.includes('jan|')) continue; // "xe may 2 ngay" is not May 2.
@@ -267,23 +339,39 @@ function datesIn(line, language, yearOf) {
       found.push({ month, day, y, from: m.index, to: m.index + m[0].length });
     }
   }
+  // "Friday 12 March" is one day, and the date says it better.
+  if (!found.length) found.push(...nearDays(bare, language));
   const two = n => String(n).padStart(2, '0');
   return found
     .sort((a, b) => a.from - b.from)
-    .flatMap(({ month, day, y, from }) => {
+    .flatMap(({ meant, month, day, y, from }) => {
+      if (meant) {
+        const d = new Date(meant(days.last ?? days.today));
+        [month, day, y] = [d.getUTCMonth() + 1, d.getUTCDate(), d.getUTCFullYear()];
+      }
       const year = yearOf(month, day, y);
-      return year ? [{ date: `${year}-${two(month)}-${two(day)}`, from }] : [];
+      if (!year) return [];
+      days.last = Date.UTC(year, month - 1, day);
+      return [{ date: `${year}-${two(month)}-${two(day)}`, from }];
     });
 }
-/** Nights spent, from "for two nights", "2泊", "3日間", "玩三天"; 0 when nothing is said. */
-function nightsIn(line) {
-  const s = strip(line.replace(/[\u3000]/g, ' ')),
-    nights = /(\w+) (?:dem|nights?)\b/.exec(s) || /([\d一二两三四五六七八九十]+) ?(?:泊|晚|夜)/.exec(line),
-    days =
-      /(\w+) (?:ngay|days?)\b/.exec(s) ||
-      /([\d一二两三四五六七八九十]+) ?(?:日間|天)/.exec(line.replace(/第./g, ''));
-  return (nights && count(nights[1])) || (days && count(days[1])) || 0;
+const HAN_NUMBER = '(?<![第\\d一二两三四五六七八九十])[\\d一二两三四五六七八九十]+',
+  NIGHTS = new RegExp(`(\\w+) (?:dem|nights?)(?= )|(${HAN_NUMBER}) ?(?:泊|晚|夜)`, 'g'),
+  DAYS = new RegExp(`(\\w+) (?:ngay|days?)(?= )|(${HAN_NUMBER}) ?(?:日間|天)`, 'g');
+/** Every stay in a piece of text, from "for two nights", "2泊", "3日間", "玩三天"; "3 days 2 nights" is one of two. */
+function nightsIn(text) {
+  const flat = flatten(text),
+    read = rule => [...flat.matchAll(rule)].map(m => count(m[1] || m[2])).filter(Boolean),
+    nights = read(NIGHTS);
+  return nights.length ? nights : read(DAYS);
 }
+const LABEL =
+  /(?<!\d) (?:(?:ngay|day) (\d{1,2})|ngay thu (\w+)|day (one|two|three|four|five|six|seven|eight|nine|ten))(?= )(?! (?:thang|dem|night|\d))|第([\d一二三四五六七八九十]+)[天日]|(\d{1,2})日目/g;
+/** "Day 2", "第二天", "2日目", in a trip that counts its days: [{ n, from }]. */
+const labelsIn = line =>
+  [...flatten(line).matchAll(LABEL)]
+    .map(m => ({ n: { nhat: 1, tu: 4 }[m[2]] || count(m[1] || m[2] || m[3] || m[4] || m[5]), from: m.index }))
+    .filter(l => l.n);
 const FROM_BEFORE =
     /(?:^|[\s(,])(?:từ|tu|xuất phát (?:từ|ở)|khởi hành (?:từ|ở)|from|start(?:ing|s)? (?:in|from|at)|leav(?:e|ing)|depart(?:ing)?(?: from)?)\s*$|[从由]\s*$/iu,
   FROM_AFTER = /^\s*(?:から|発|を出発|出发)/,
@@ -305,11 +393,48 @@ function clausesOf(line, full, start) {
   }
   return out;
 }
-const later = (date, n) => {
-  const d = new Date(date + 'T00:00:00Z');
-  d.setUTCDate(d.getUTCDate() + n);
-  return d.toISOString().slice(0, 10);
-};
+const later = (date, n) => new Date(Date.parse(date) + n * DAY).toISOString().slice(0, 10);
+/** Midnight of this day here, as the same day in UTC: what the dates are reckoned in. */
+const today0 = (d = new Date()) => Date.UTC(d.getFullYear(), d.getMonth(), d.getDate());
+
+const LODGING = /\b(?:hotel|hostel|resort|homestay|cafe|villa|khach san|nha nghi|ks|nha hang|quan) $/,
+  ARROW = '→|->|–>|=>|>',
+  GOES_TO = new RegExp(
+    `(?:${ARROW}|(?<!\\p{L})(?:to|in|at|from|via|visit|đến|tới|ra|vào|về|sang|lên|xuống|qua|ghé|ở|tại|từ|thăm))\\s*$`,
+    'iu',
+  ),
+  ARROW_NEXT = new RegExp(`^\\s*(?:${ARROW})`),
+  ARROW_BEFORE = new RegExp(`(?:${ARROW})\\s*$`),
+  WEEKDAY = new Set([...EN_DAYS, ...MONTHS]);
+/**
+ * Names that stand where a place belongs and are in no list: a capital letter after "to" or beside an arrow. A guess
+ * for the page to ask about: [{ name, at }].
+ */
+function unknownNames(rest) {
+  const found = [],
+    names = new RegExp(
+      `\\p{Lu}[\\p{L}\\p{M}'’-]*(?: \\p{Lu}[\\p{L}\\p{M}'’-]*)*|[${HAN}${KANA}ー]{2,8}`,
+      'gu',
+    );
+  for (const m of rest.matchAll(names)) {
+    const before = rest.slice(0, m.index).split('\n').at(-1),
+      next = rest.slice(m.index + m[0].length).split('\n')[0],
+      words = strip(m[0]).split(' ').filter(Boolean);
+    const placed = isCjk(m[0])
+      ? ARROW_NEXT.test(next) || (ARROW_BEFORE.test(before) && /^\s*(?:$|[,、，(（])/.test(next))
+      : ARROW_NEXT.test(next) || GOES_TO.test(before);
+    if (
+      !placed ||
+      vehiclesIn(m[0], 'en').length ||
+      LODGING.test(`${strip(before)} `) ||
+      LODGING.test(`${words[0]} `)
+    )
+      continue;
+    if (!isCjk(m[0]) && words.every(w => COMMON.has(w) || WEEKDAY.has(w) || w.length < 2)) continue;
+    if (!found.some(f => f.name === m[0])) found.push({ name: m[0], at: m.index });
+  }
+  return found.slice(0, 6);
+}
 const placeOf = r => ({
   name: { vi: r[0], en: r[1], ...(r[8] && { ja: r[8] }), ...(r[9] && { zh: r[9] }) },
   code: r[2],
@@ -317,11 +442,31 @@ const placeOf = r => ({
   lon: r[5],
 });
 /**
- * A trip from its description: { from, stops: [{ place, by, date }] }. `from` is where it starts, null when the text
- * does not say; `by` null when no vehicle is named; `date` ''. `list` = rows of web/places.js; `today`
- * decides the year of dates written without one.
+ * Gives dates to the stops from the days the text counts ("Day 2") and the nights spent. Without any date in the text
+ * the stops get `day`, the number of the day they are on, and the page asks when the trip began.
  */
-export function readTrip(list, text, today = Date.now()) {
+function datesFromDays(stops, first) {
+  const counted = Math.min(...stops.map(s => s.label || Infinity)) <= 2, // "On day 15" is of the month.
+    known = counted && stops.find(s => s.label && s.date),
+    began = known ? later(known.date, 1 - known.label) : first;
+  if (counted && began) for (const s of stops) if (s.label) s.date ||= later(began, s.label - 1);
+  stops.forEach((s, i) => {
+    const before = stops[i - 1];
+    if (!s.date && before?.date && before.nights) s.date = later(before.date, before.nights);
+  });
+  if (stops.some(s => s.date) || !(counted || stops.some(s => s.nights))) return;
+  stops.forEach((s, i) => {
+    const before = stops[i - 1];
+    s.day = (counted && s.label) || (before ? before.nights && before.day && before.day + before.nights : 1);
+  });
+}
+/**
+ * A trip from its description: { from, stops: [{ place, by, date, day, at }], unknown }. `from` is where it starts, null
+ * when the text does not say; `by` null when no vehicle is named; `date` '' and then maybe `day`, see above; `at` is
+ * the place in the text. `unknown` are names that may be places: [{ name, at }]. `list` = rows of web/places.js;
+ * `today` decides the year of dates written without one, and what "tomorrow" is.
+ */
+export function readTrip(list, text, today = today0()) {
   text = String(text || '')
     .normalize('NFC')
     .slice(0, MOST_TEXT);
@@ -332,7 +477,10 @@ export function readTrip(list, text, today = Date.now()) {
   for (const { spot } of places) rest = rest.slice(0, spot.from) + blank(spot.raw) + rest.slice(spot.to);
   let from = null;
   const stops = [],
-    yearOf = yearFinder(today);
+    yearOf = yearFinder(today),
+    days = { today, last: null };
+  let firstDate = '', // The first date of the text, when it stands before the trip is told.
+    label = null; // The day of the trip that the lines are about.
   const same = (a, b) => a === b.row || (a[4] === b.row[4] && a[5] === b.row[5]);
   let start = 0;
   for (const line of text.split('\n')) {
@@ -340,7 +488,9 @@ export function readTrip(list, text, today = Date.now()) {
       first = stops.length,
       restLine = rest.slice(start, end),
       made = []; // Stops of this line with their place in the text.
-    let general = null;
+    let general = null,
+      early = 0; // Nights named before the first place of the line.
+    const labels = labelsIn(restLine);
     for (const { from: a, to: b } of clausesOf(restLine, line, start)) {
       const here = places.filter(p => p.spot.from >= a && p.spot.to <= b),
         ways = vehiclesIn(rest.slice(a, b), language).map(w => ({ ...w, from: w.from + a })),
@@ -368,16 +518,22 @@ export function readTrip(list, text, today = Date.now()) {
         if ((origin && !from) || (linked && !at)) from = p.row;
         else if (at && same(at, p)) goals.push(stops.at(-1));
         else {
-          const stop = { row: p.row, by: null, date: '', nights: 0, spot: p.spot };
+          const stop = { row: p.row, by: null, date: '', nights: 0, label: null, spot: p.spot };
           stops.push(stop);
           made.push(stop);
           goals.push(stop);
         }
       });
+      // "2 nights in Hue, 3 in Da Nang": each stay to its place; one after the place belongs to the one before.
+      const nights = nightsIn(rest.slice(a, b)),
+        stays = nights.length > 1 && nights.length === goals.length ? goals : [goals.at(-1) || made.at(-1)];
+      if (stays[0]) stays.forEach((s, i) => (s.nights ||= nights[i] || 0));
+      else early ||= nights[0] || 0;
       const start0 = from || stops[0]?.row;
       const home = HOME.exec(rest.slice(a, b));
       if (home && !(here.at(-1)?.spot.from > a + home.index) && start0 && stops.at(-1)?.row !== start0) {
-        const stop = { row: start0, by: null, date: '', nights: 0, spot: { from: a + home.index, to: b } };
+        const spot = { from: a + home.index, to: b },
+          stop = { row: start0, by: null, date: '', nights: 0, label: null, spot };
         stops.push(stop);
         made.push(stop);
         goals.push(stop);
@@ -409,7 +565,8 @@ export function readTrip(list, text, today = Date.now()) {
     }
     // "Edinburgh, Glasgow, Inverness, by car": said once for the whole line.
     if (general) for (const s of made.length ? made : stops.slice(-1)) s.by ||= general;
-    const dates = datesIn(line, language, yearOf);
+    const dates = datesIn(line, restLine, language, yearOf, days);
+    if (!stops.length) firstDate ||= dates[0]?.date || '';
     for (const [i, d] of dates.entries()) {
       const at = start + d.from,
         clause = clausesOf(restLine, line, start).find(c => c.from <= at && c.to > at),
@@ -422,17 +579,25 @@ export function readTrip(list, text, today = Date.now()) {
       // The second date of "15 March to 17 March" is the day of leaving.
       if (target && !target.date && !(i && made.length < 2)) target.date = d.date;
     }
-    const nights = nightsIn(line.replace(/(?:Ngày|Day)\s*\d+/gi, ''));
-    if (nights && made.length) made.at(-1).nights ||= nights;
+    if (early && made.length) made.at(-1).nights ||= early;
+    for (const s of made)
+      s.label =
+        (labels.findLast(l => start + l.from <= s.spot.from) || (label ? null : labels[0]))?.n || label;
+    // "Day 2" on a line of its own is said of the lines below it.
+    if (labels.length) label = made.length ? null : labels.at(-1).n;
+    else if (made.length) label = null;
     start = end + 1;
   }
-  // A day follows from the one before and the nights spent there.
-  stops.forEach((s, i) => {
-    const before = stops[i - 1];
-    if (!s.date && before?.date && before.nights) s.date = later(before.date, before.nights);
-  });
+  datesFromDays(stops, firstDate);
   return {
     from: from && placeOf(from),
-    stops: stops.map(({ row, by, date }) => ({ place: placeOf(row), by, date })),
+    stops: stops.map(({ row, by, date, day, spot }) => ({
+      place: placeOf(row),
+      by,
+      date,
+      ...(day && { day }),
+      at: spot.from,
+    })),
+    unknown: unknownNames(rest),
   };
 }

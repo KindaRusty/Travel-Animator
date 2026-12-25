@@ -133,7 +133,11 @@ test('the news: four languages, pictures that exist, this version among them', (
       for (const l of ['en', 'vi', 'ja', 'zh']) assert.ok(i[l], `${n.version} ${l}`);
       if (i.demo) assert.ok(pictures.includes(i.demo), i.demo);
       if (i.go)
-        assert.ok(en['tab.' + i.go] || ['new', 'newtext', 'newphotos', 'map', 'guide'].includes(i.go), i.go);
+        assert.ok(
+          en['tab.' + i.go] ||
+            ['new', 'newtext', 'newphotos', 'map', 'guide', 'projects', 'videos', 'trash'].includes(i.go),
+          i.go,
+        );
     }
   }
   assert.ok(

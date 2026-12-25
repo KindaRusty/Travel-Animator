@@ -37,6 +37,7 @@ import {
 } from '/web/shared.js';
 import { ART } from '/web/studio/art.js';
 import { $, esc, guard, list, num, size } from '/web/studio/base.js';
+import { videoButtons } from '/web/studio/files/exported.js';
 import { titlesFor } from '/web/studio/trip/titles.js';
 import { TUNES } from '/web/tunes.js';
 
@@ -287,11 +288,7 @@ const panels = {
                 `<div class="file"><b>${esc(f.file)}</b><p class="note">${size(f.size)}, ` +
                 new Date(f.time).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) +
                 `</p><div class="tools" style="margin-top:6px">` +
-                `<button class="btn" data-act="watch" data-v="${esc(f.file)}" data-icon="watch">${T('ex.watch')}</button>` +
-                (window.TA?.share || window.WEB?.canShare
-                  ? `<button class="btn" data-act="share" data-v="${esc(f.file)}" data-icon="share">${T('share.btn')}</button>`
-                  : '') +
-                `<a class="btn" data-icon="download" href="/projects/${state.project.id}/exports/${esc(f.file)}?download" download>${T('ex.download')}</a></div></div>`,
+                `${videoButtons(state.project.id, f.file)}</div></div>`,
             )
             .join('') +
           (window.WEB

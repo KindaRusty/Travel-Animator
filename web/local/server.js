@@ -21,6 +21,7 @@ import {
   idBase,
   isActive,
   isClip,
+  isExport,
   jobView,
   lookFiles,
   newJob,
@@ -29,6 +30,7 @@ import {
   summary,
   uploadKind,
   addJob,
+  TRASHED,
 } from '/web/server-rules.js';
 import { readTrip } from '/web/trip-text.js';
 import { tuneOf } from '/web/tunes.js';
@@ -67,9 +69,12 @@ const MIME = {
 const send = (body, mime) => ({ type: 'file', body, mime });
 
 // ───────── projects ─────────
-async function load(id) {
+// Folders cannot be moved here, so a project in the trash stays where it is, with the time in this file beside it.
+const TRASH_MARK = 'trashed';
+const trashedAt = async id => +(await (await read(at(id, TRASH_MARK)))?.text()) || 0;
+async function load(id, trashed = false) {
   const file = await read(at(id, 'project.json'));
-  if (!file) throw bad('e.noProject', 404);
+  if (!file || !!(await trashedAt(id)) !== trashed) throw bad('e.noProject', 404);
   return upgradeProject(JSON.parse(await file.text()));
 }
 const store = (id, project) => write(at(id, 'project.json'), JSON.stringify(project));
@@ -101,16 +106,45 @@ async function saveNow(id, project) {
   return { rev: project.rev };
 }
 const history = async id => (await list(at(id, 'history'))).map(f => parseInt(f.name));
+const folders = async () => (await list('projects')).filter(f => f.isFolder).map(f => f.name);
 async function listProjects() {
   const found = [];
-  for (const { name: id, isFolder } of await list('projects'))
-    if (isFolder)
+  for (const id of await folders())
+    if (!(await trashedAt(id)))
       try {
         found.push(summary(id, await load(id)));
       } catch (e) {
         console.warn('Skipped project', id, e.message);
       }
   return found.sort((a, b) => b.updated - a.updated);
+}
+async function sizeOf(path) {
+  let sum = 0;
+  for (const { name, isFolder } of await list(path))
+    sum += isFolder ? await sizeOf(`${path}/${name}`) : (await read(`${path}/${name}`))?.size || 0;
+  return sum;
+}
+/** Projects in the trash, the last deleted first. */
+async function listTrash() {
+  const found = [];
+  for (const id of await folders()) {
+    const time = await trashedAt(id);
+    if (time)
+      found.push({
+        ...summary(id, await load(id, true)),
+        key: `${id}-${time}`,
+        deleted: time,
+        size: await sizeOf(at(id)),
+      });
+  }
+  return found.sort((a, b) => b.deleted - a.deleted);
+}
+/** The id of a project in the trash. */
+async function trashed(key) {
+  const [, id] = TRASHED.exec(key) || [];
+  if (!id) throw bad('e.noProject', 404);
+  await load(id, true);
+  return id;
 }
 const copyFile = async (from, to) => {
   const file = await read(from);
@@ -381,6 +415,13 @@ async function startJob(id, { langs, quality }) {
   });
   return job;
 }
+/** The finished videos of all projects, the newest first. */
+async function allExports() {
+  const found = [];
+  for (const { id, name, covers } of await listProjects())
+    for (const f of await listExports(id)) found.push({ ...f, id, name, cover: covers[0] || '' });
+  return found.sort((a, b) => b.time - a.time);
+}
 async function listExports(id) {
   const files = [];
   for (const { name } of await list(at(id, 'exports'))) {
@@ -438,7 +479,7 @@ async function dataOf(body) {
     throw bad('e.unreadable');
   }
 }
-async function projects([, , id, action], query, method, body, signal) {
+async function projects([, , id, action, file], query, method, body, signal) {
   const get = method === 'GET' || method === 'HEAD';
   const data = () => dataOf(body);
   if (!id) return json(get ? await listProjects() : await createProject(await data()));
@@ -448,7 +489,8 @@ async function projects([, , id, action], query, method, body, signal) {
     if (method === 'DELETE') {
       await load(id);
       if ([...jobs.values()].some(j => j.project.id === id && isActive(j))) throw bad('e.busyDelete', 409);
-      await remove(at(id));
+      if (query.has('forever')) await remove(at(id));
+      else await write(at(id, TRASH_MARK), String(Date.now()));
       return json({ ok: true });
     }
   }
@@ -465,6 +507,11 @@ async function projects([, , id, action], query, method, body, signal) {
     return send(media.wav(await mixAudio(project, events)), 'audio/wav');
   }
   if (action === 'export') {
+    if (method === 'DELETE') {
+      if (!isExport(file || '') || !(await read(at(id, 'exports', file)))) throw bad('e.noFile', 404);
+      await remove(at(id, 'exports', file));
+      return json({ ok: true });
+    }
     if (!get) return json(jobView(await startJob(id, await data())));
     const mine = [...jobs.values()].filter(j => j.project.id === id);
     return json({ files: await listExports(id), job: mine.map(jobView).at(-1) || null });
@@ -492,6 +539,20 @@ async function handle(address, method, body, signal) {
     [root, area] = segments;
   if (segments.some(x => x === '.' || x === '..')) throw bad('e.badPath');
   if (root === 'projects' && segments.length === 4) return projectFile(segments, query);
+  if (area === 'exports') return json(await allExports());
+  if (area === 'trash') {
+    const [, , key] = segments;
+    if (!key && method === 'GET') return json(await listTrash());
+    if (key && method === 'POST') {
+      const id = await trashed(key);
+      await remove(at(id, TRASH_MARK));
+      return json({ id });
+    }
+    if (key && method === 'DELETE') {
+      await remove(at(await trashed(key)));
+      return json({ ok: true });
+    }
+  }
   if (area === 'projects') return projects(segments, query, method, body, signal);
   if (area === 'places') {
     if (query.has('q')) return json(search(await places(), query.get('q')));

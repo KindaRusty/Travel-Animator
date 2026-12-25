@@ -6,7 +6,7 @@ import { NEWS, newsAfter } from '/web/lang/news.js';
 import { dialog, esc, guard } from '/web/studio/base.js';
 
 const SEEN = 'studio.newsSeen', // The version whose window was shown last.
-  MOST = 6; // Pictures in the window.
+  MOST = 9; // Pictures in the window.
 
 /** Opens the place where a new thing is: an editor tab of the newest project, a page, or a way to begin. */
 const open = guard((go, all) => {

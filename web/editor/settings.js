@@ -41,8 +41,8 @@ async function setVideoLangs(first, second) {
   );
 }
 /** Settings: languages of the video, language of the page (phones), updates (Windows app). */
-export const settings = () =>
-  dialog(
+export async function settings() {
+  const next = await dialog(
     `<div class="in"><h2${mark('set.title')}></h2><div class="row">` +
       `<span id="setl1"${mark('set.lang1')}></span>` +
       `<select class="langbox" id="vl1" aria-labelledby="setl1"></select></div>` +
@@ -82,10 +82,14 @@ export const settings = () =>
         : '') +
       (window.WEB ? webSettings() : '') +
       `<div class="foot">` +
-      (state.project ? `<a class="btn left" href="#guide" data-icon="guide"${mark('page.guide')}></a>` : '') +
+      (state.project
+        ? `<a class="btn left" href="#guide" data-icon="guide"${mark('page.guide')}></a>` +
+          `<button class="btn mouse" id="showkeys"${mark('keys.title')}></button>`
+        : '') +
       `<button class="btn main" data-close${mark('btn.done')}></button></div></div>`,
     (d, close) => {
       d.querySelector('.foot a')?.addEventListener('click', () => close());
+      d.querySelector('#showkeys')?.addEventListener('click', () => close('keys'));
       if (window.WEB) wireWebSettings(d);
       const one = d.querySelector('#vl1'),
         two = d.querySelector('#vl2');
@@ -142,4 +146,6 @@ export const settings = () =>
       }
     },
   );
+  if (next === 'keys') (await import('/web/editor/shortcuts.js')).showKeys();
+}
 for (const b of $$('[data-icon=settings]')) b.onclick = settings;

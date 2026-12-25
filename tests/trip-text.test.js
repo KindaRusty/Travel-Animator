@@ -79,3 +79,30 @@ test('dates without a year: the last trip made, over new year, and none that do 
   assert.deepEqual(dates('Hanoi to Hue 12 March', 2026, 11, 25), ['2026-03-12']);
   assert.deepEqual(dates('Hanoi to Hue 31 April', 2026, 11, 25), ['']);
 });
+test('stays, counted days and days such as tomorrow', () => {
+  const now = Date.UTC(2026, 11, 25), // A Friday.
+    when = text => readTrip(list, text, now).stops.map(s => s.date.slice(5) || `day ${s.day}`);
+  for (const [text, want] of [
+    ['10/3 Hà Nội đi Huế 2 đêm rồi vào Đà Nẵng 3 đêm rồi bay về Hà Nội', '03-10 03-12 03-15'],
+    ['10 March: 2 nights in Hue, 3 nights in Da Nang\nHoi An', '03-10 03-12 03-15'],
+    ['Ngày 1: Hà Nội → Huế\nNgày 3: Đà Nẵng', 'day 1 day 3'],
+    ['Khởi hành 12/3\nNgày 1\nHà Nội → Huế\nNgày thứ ba\nĐà Nẵng', '03-12 03-14'],
+    ['Day 1 Tokyo\nDay 3 Kyoto\nDay 5 (16 March) Osaka', '03-12 03-14 03-16'],
+    ['第一天 东京\n第三天 京都', 'day 1 day 3'],
+    ['1日目 東京\n3日目 京都', 'day 1 day 3'],
+    ['Mai bay từ Hà Nội vào Đà Nẵng, thứ sáu tuần sau đi tàu ra Huế', '12-26 01-01'],
+    ['Tomorrow fly to Tokyo, next Friday train to Kyoto', '12-26 01-01'],
+    ['明日 東京へ、来週の金曜日 京都へ', '12-26 01-01'],
+    ['明天飞东京，下周五去京都', '12-26 01-01'],
+    ['Thứ năm 12/3 đi Huế\nchủ nhật vào Đà Nẵng', '03-12 03-15'],
+    ['Ngày 15 đi Huế, ngày 17 Đà Nẵng', 'day undefined day undefined'],
+  ])
+    assert.equal(when(text).join(' '), want, text);
+});
+test('names that are in no list are asked about, other words are not', () => {
+  const unknown = text => readTrip(list, text).unknown.map(u => u.name);
+  assert.deepEqual(unknown('Hà Nội bay sang Tokyo, đi Phú Sĩ, rồi ghé Zubzub, về Hà Nội'), ['Zubzub']);
+  assert.deepEqual(unknown('Hanoi → Blorgville → Hue'), ['Blorgville']);
+  assert.deepEqual(unknown('Stay at Hotel Aurora, to Old Town on Monday\nNgày 2 ăn mì Quảng ở Huế'), []);
+  assert.equal(read('Hà Nội đi Phú Sĩ'), 'Hanoi > Mount Fuji');
+});

@@ -9,13 +9,15 @@ export const cleanName = name =>
   String(name || '')
     .trim()
     .slice(0, 120);
-/** What the first page shows about a project. */
+/** What the page shows about a project; `places` are its names in every language, to be searched. */
 export function summary(id, project) {
   const media = project.stops.flatMap(s => s.media);
   return {
     id,
     name: project.name,
     updated: project.updated,
+    date: project.stops.find(s => s.date)?.date || '',
+    places: [...new Set(Object.values(project.places).flatMap(p => Object.values(p.name)))].filter(Boolean),
     stops: project.stops.length,
     photos: media.length,
     covers: [...media.filter(q => q.thumb), ...media.filter(q => !q.thumb)].slice(0, 3).map(q => q.file),
@@ -38,6 +40,10 @@ export function startProject(name, place, langs, source) {
 }
 /** Files of the look and sound, which a project started from another one needs too. */
 export const lookFiles = project => [...project.fonts.map(f => f.file), project.audio.file].filter(Boolean);
+/** A project in the trash is known by its id and the time it was deleted. */
+export const TRASHED = /^([a-z0-9-]{1,60})-(\d{13})$/;
+/** Names of finished videos. */
+export const isExport = name => /^[a-z0-9-]+\.mp4$/.test(name);
 export const copyName = (project, name) => String(name || `${project.name} (copy)`).slice(0, 120);
 
 // Earlier copies: the 10 latest, taken at least 3 minutes apart.

@@ -1,22 +1,13 @@
 // The first page: go on with the latest project, begin a trip, and what the trips so far add up to.
-import { card, contents, cover, STARTS, wireCards } from '/web/home/projects.js';
+import { ago, card, contents, cover, pinnedFirst, STARTS, wireCards } from '/web/home/projects.js';
 import { credits } from '/web/home/credits.js';
-import { locale, t as T } from '/web/i18n.js';
+import { t as T } from '/web/i18n.js';
 import { ART } from '/web/studio/art.js';
 import { esc, guard, num } from '/web/studio/base.js';
 import { webNotes } from '/web/studio/web-page.js';
 
-const DAY = 86400000,
-  RECENT = 3,
+const RECENT = 3,
   MOST_FLAGS = 12;
-/** "today", "3 days ago", and the date when it is longer ago. */
-function ago(time) {
-  const midnight = t => new Date(t).setHours(0, 0, 0, 0),
-    days = Math.round((midnight(Date.now()) - midnight(time)) / DAY);
-  return days < 14
-    ? new Intl.RelativeTimeFormat(locale(), { numeric: 'auto' }).format(-days, 'day').toLowerCase()
-    : new Date(time).toLocaleDateString(locale(), { dateStyle: 'long' });
-}
 const photos = p =>
   `<div class="table"><svg viewBox="0 0 100 60" preserveAspectRatio="none">` +
   `<path d="M-14 58Q4 -8 38 6T104 12" fill="none" stroke="var(--ink)" stroke-width="2.5" vector-effect="non-scaling-stroke"/></svg>` +
@@ -29,7 +20,8 @@ const goOn = p =>
   (p.covers.length ? photos(p) : ART.projects) +
   `</section>`;
 const welcome = () =>
-  `<section class="hero"><div><h1>${T('home.h1')}</h1><p>${T('home.intro')}</p></div>${ART.projects}</section>`;
+  `<section class="hero"><div><h1>${T('home.h1')}</h1><p>${T('home.intro')}</p>` +
+  `<button class="btn main" id="sample">${T('sample.btn')}</button></div>${ART.projects}</section>`;
 
 /** The numbers and flags of My map. Reading every project takes a moment, so they come after the page is there. */
 async function travelled(box, all) {
@@ -71,13 +63,20 @@ export async function dashboard(box, all) {
     (others.length
       ? `<section><div class="pagehead"><h2>${T('home.recent')}</h2>` +
         `<a class="btn" href="#projects" data-icon="folder">${T('home.all')}</a></div>` +
-        `<div class="cards">${others.slice(0, RECENT).map(card).join('')}</div></section>`
+        `<div class="cards">${pinnedFirst(others).slice(0, RECENT).map(card).join('')}</div></section>`
       : '') +
     `<div class="note webnotes" id="webnotes" hidden></div>` +
-    `<p><button class="reset" id="sources">${T('src.title')}</button></p>`;
+    `<p class="tools">` +
+    (last ? `<button class="reset" id="sample">${T('sample.again')}</button>` : '') +
+    `<button class="reset" id="sources">${T('src.title')}</button></p>`;
   if (window.WEB) webNotes(all.length);
   for (const [id, s] of Object.entries(STARTS)) box.querySelector('#' + id).onclick = guard(() => s.go(all));
   if (others.length) wireCards(box.querySelector('.cards'), all);
   box.querySelector('#sources').onclick = credits;
+  box.querySelector('#sample').onclick = guard(async e => {
+    e.target.disabled = true; // Drawing it takes a moment.
+    const { sampleTrip } = await import('/web/home/sample-trip.js');
+    await sampleTrip().finally(() => (e.target.disabled = false));
+  });
   await travelled(box.querySelector('#travelled'), all);
 }

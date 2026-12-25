@@ -14,7 +14,7 @@ export const clamp = (x, a, b) => Math.min(b, Math.max(a, x)),
 const numbers = {}; // Formatters are slow to make, and the playhead writes numbers on every frame.
 export const num = (x, d = 0) =>
     (numbers[locale() + d] ||= new Intl.NumberFormat(locale(), { maximumFractionDigits: d })).format(x),
-  size = b => num(b / 1e6, b < 1e7 ? 1 : 0) + ' MB';
+  size = b => (b < 1e5 ? num(Math.ceil(b / 1e3)) + ' kB' : num(b / 1e6, b < 1e7 ? 1 : 0) + ' MB');
 /** An error from the server: `code` is the HTTP status, `key` the message to translate. */
 export const failed = (j, status) =>
   Object.assign(
@@ -34,6 +34,18 @@ export async function api(url, method = 'GET', data, raw) {
   if (!r.ok) throw failed(j, r.status);
   return j;
 }
+/** For comparing: without accents and capitals. Unlike strip() it keeps Japanese and Chinese. */
+export const plain = s =>
+  s
+    .toLowerCase()
+    .replace(/\u0111/g, 'd')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '');
+/** Whether a text, made plain before, has every word that was typed. */
+export const matches = (text, typed) =>
+  plain(typed)
+    .split(/\s+/)
+    .every(word => text.includes(word));
 // A toast takes a string or a function returning one; a function is translated again when the language
 // changes.
 let toastT, toastSay;

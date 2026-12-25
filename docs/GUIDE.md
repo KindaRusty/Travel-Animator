@@ -52,8 +52,8 @@ Removing a language keeps the text already typed. The choice is saved with the p
 
 The menu is at the left, on phones at the bottom:
 
-- **Home**: go on with the project you edited last, begin a trip in one of three ways, and see how many countries, places and kilometres your trips add up to.
-- **Projects**: all projects, to open, duplicate, save as a file or delete.
+- **Home**: go on with the project you edited last, begin a trip in one of three ways, and see how many countries, places and kilometres your trips add up to. **See a sample trip** makes a finished trip with drawn pictures to try things on; delete it when you like.
+- **Projects**: all projects, to open, duplicate, save as a file or delete. From five projects on there is a search box, for names of projects and places, and a choice of order. The star on a picture keeps the project on top. Two more tabs lead to **Exported videos**, those of all projects, and to the **Trash**.
 - **My map**: every trip on one map.
 - **Guide**: every function with a moving picture and a search box. **Show me** opens the right place and puts a light on the button to press; where something is missing first, such as a photo, it shows where to add it. In the editor, the guide is also under Settings.
 - **What's new**: what came with each version. After an update the app shows the news once by itself. **Try it** opens the place where the new thing is.
@@ -87,7 +87,7 @@ When you add more photos to a stop than fit, the app offers to pick the best one
 
 > 12 March Hanoi to Hue by train, then a bus to Da Nang for 2 nights, fly home
 
-Write it as you like, one line or many, in Vietnamese, English, Japanese or Chinese. The app looks for places, dates, nights and vehicles, and shows the legs below while you type. Check them: every place, vehicle and date can be changed there. It is not a chat program and does not understand everything; a village that is not in the list of places is left out. The text never leaves your device.
+Write it as you like, one line or many, in Vietnamese, English, Japanese or Chinese. The app looks for places, dates, nights and vehicles, and shows the legs below while you type. Check them: every place, vehicle and date can be changed there. It also reads trips that count their days ("Day 1", "Day 3"; it then asks which day is day 1), "tomorrow", "Friday" and "Friday next week". It is not a chat program and does not understand everything: names that look like a place but are not in the list are shown as buttons, press one to find it on the map. The text never leaves your device.
 
 ### Past trips from Google Maps
 
@@ -132,7 +132,7 @@ The app works out where you lived in each month. Every time you were more than 6
 - Press and drag left or right anywhere, even on the blocks, to scrub. A click without dragging selects a leg; a click on the ruler or an empty spot jumps there. Dragging to the edge scrolls the timeline.
 - To reorder legs, hover over a block (or select it) and drag the handle in its top corner. The leg panel also has "Move earlier" and "Move later".
 - On a touch screen, dragging the ruler or the needle scrubs, dragging elsewhere scrolls.
-- Keyboard: select the needle, then use the arrow keys (0.1 s), Shift and an arrow (1 s), Home, End. The space bar plays and stops.
+- Keyboard: the arrow keys move by 0.1 s, with Shift by 1 s; Home and End go to the start and the end, Page Up and Page Down to the leg before and after. The space bar plays and stops, N adds a leg, 1 to 5 open the tabs. Press **?** to see all of them.
 
 Drag the photos in the panel to change their order.
 
@@ -165,8 +165,8 @@ On the **Style** tab, while the ending screen is switched on, there is an **Endi
 
 - The page saves after every edit. `Ctrl+Z` undoes, `Ctrl+Y` redoes.
 - Click "Saved on this device" in the top bar to open one of the 10 latest copies. Copies are at least 3 minutes apart.
-- Deleted projects are in `projects/.trash`. To restore one, copy its folder back to `projects` and give it its old name (without the number at the end).
-- To back up, copy the whole `projects` folder somewhere else.
+- Deleted projects wait in the **Trash** (page **Projects**), with their photos and exported videos, until you press **Delete for good**. **Restore** brings one back. On Windows they are in `projects/.trash`.
+- **Back up all**, on the page **Projects**, puts every project with its photos, clips and sounds into one `.trips.zip`; above 4 GB it makes several. Exported videos, kept styles and settings are not in it. **Open a project file** adds all of them again, beside the projects there are.
 
 Photos, projects and videos stay on this computer. The page can be opened only from this computer.
 

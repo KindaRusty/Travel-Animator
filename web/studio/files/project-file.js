@@ -20,23 +20,59 @@ function fileHolders(p) {
     ...(p.audio.file ? [[p.audio, 'audio']] : []),
   ];
 }
-/** Saves project `id` as "<name>.trip.zip"; returns the file name. */
-export async function saveProject(id, step) {
+/** The files of one project for a ZIP, under `folder`. */
+async function filesOf(id, folder = '') {
   const project = await api('/api/projects/' + id),
     names = [...new Set(fileHolders(project).map(([h]) => h.file))],
-    files = [];
+    files = [{ name: folder + MANIFEST, blob: new Blob([JSON.stringify(project)]) }];
   for (const name of names) {
     const r = await fetch(`/projects/${id}/media/${name}`);
     if (!r.ok) throw fault('e.noFile');
-    files.push({ name: 'media/' + name, blob: await r.blob() });
+    files.push({ name: `${folder}media/${name}`, blob: await r.blob() });
   }
-  files.unshift({ name: MANIFEST, blob: new Blob([JSON.stringify(project)]) });
-  const packed = await zip(files, step).catch(e => {
-    throw e instanceof RangeError ? fault('pack.big') : e;
-  });
-  const name = fileName(project.name) + '.trip.zip';
+  return { project, files };
+}
+/** Saves project `id` as "<name>.trip.zip"; returns the file name. */
+export async function saveProject(id, step) {
+  const { project, files } = await filesOf(id),
+    packed = await zip(files, step).catch(e => {
+      throw e instanceof RangeError ? fault('pack.big') : e;
+    }),
+    name = fileName(project.name) + '.trip.zip';
   await saveFile(name, packed);
   return name;
+}
+const MOST = 4e9; // One ZIP cannot hold more.
+/**
+ * Saves all `projects` in one file, or in several when they are too large for one. `step(n)` is told the project being
+ * packed. Returns { names, left }: the files, and the names of projects that could not be packed.
+ */
+export async function saveAll(projects, step) {
+  const names = [],
+    left = [],
+    day = new Date().toLocaleDateString('sv'); // 2026-12-25
+  let files = [],
+    size = 0;
+  const flush = async () => {
+    const name = `Travel Animator ${day}${names.length ? ` (${names.length + 1})` : ''}.trips.zip`;
+    await saveFile(name, await zip(files));
+    names.push(name);
+    [files, size] = [[], 0];
+  };
+  for (const [i, p] of projects.entries()) {
+    step(i + 1);
+    const got = await filesOf(p.id, `${p.id}/`).catch(e => console.warn(p.id, e)),
+      more = got?.files.reduce((sum, f) => sum + f.blob.size, 0);
+    if (!got || more > MOST) {
+      left.push(p.name);
+      continue;
+    }
+    if (size + more > MOST) await flush();
+    files.push(...got.files);
+    size += more;
+  }
+  if (files.length) await flush();
+  return { names, left };
 }
 /** Fresh ids for legs and photos: those in the file are only text from somewhere else. */
 function newIds(p) {
@@ -63,24 +99,32 @@ function fitClip(m, dur) {
   m.clip.start = Math.max(0, Math.min(m.clip.start, dur - m.clip.len));
   m.clip.len = Math.min(m.clip.len, dur - m.clip.start);
 }
-/** Creates a project from such a file and returns { id, left }: `left` is the message about what was left out. Nothing is left behind when it fails. */
-export async function openProject(file, step = () => {}) {
-  let entries, p, left;
+/** Opens a file of saveProject() or saveAll(): { entries, folders }, one folder for each project in it. */
+export async function readFile(file) {
+  const entries = await unzip(file).catch(e => {
+      console.warn(e);
+      throw fault('pack.bad');
+    }),
+    // Another program may have put everything into one more folder.
+    folders = [...entries.keys()]
+      .filter(n => /^(?:[^/]+\/){0,2}project\.json$/.test(n))
+      .map(n => n.slice(0, -MANIFEST.length));
+  if (!folders.length) throw fault('pack.bad');
+  return { entries, folders };
+}
+/** Creates a project from one folder of readFile() and returns { id, left }: `left` is the message about what was left out. Nothing is left behind when it fails. */
+export async function openProject({ entries, folders }, folder = folders[0], step = () => {}) {
+  let p, left;
   try {
-    entries = await unzip(file);
-    // Another program may have put everything into one folder.
-    const main = [...entries.keys()].find(n => n === MANIFEST || /^[^/]+\/project\.json$/.test(n));
-    if (entries.get(main).size > MAX_MANIFEST) throw new Error('too large');
-    p = JSON.parse(await (await entries.get(main).blob()).text());
-    p.folder = main.slice(0, -MANIFEST.length);
+    const main = entries.get(folder + MANIFEST);
+    if (main.size > MAX_MANIFEST) throw new Error('too large');
+    p = JSON.parse(await (await main.blob()).text());
     const wrong = problemInfo(upgradeProject(p));
     if (wrong || !p.export) throw new Error(wrong?.error || 'no export settings');
   } catch (e) {
     console.warn(e);
     throw fault('pack.bad');
   }
-  const { folder } = p;
-  delete p.folder;
   newIds(p);
   const { id } = await api('/api/projects', 'POST', {
     name: p.name,
@@ -128,7 +172,7 @@ export async function openProject(file, step = () => {}) {
     await api('/api/projects/' + id, 'PUT', { ...p, id, rev });
     return { id, left };
   } catch (e) {
-    await api('/api/projects/' + id, 'DELETE').catch(() => {});
+    await api(`/api/projects/${id}?forever`, 'DELETE').catch(() => {});
     throw e;
   }
 }

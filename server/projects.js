@@ -15,17 +15,19 @@ import { upgradeProject } from '../web/upgrade.js';
 import { Bad, invalid } from './errors.js';
 import { DIR, projectPath } from './paths.js';
 
-export const loadProject = id => {
-  const file = projectPath(id, 'project.json');
+/** The project in a folder. */
+export const readProject = dir => {
+  const file = path.join(dir, 'project.json');
   if (!fs.existsSync(file)) throw new Bad('e.noProject', 404);
   return upgradeProject(JSON.parse(fs.readFileSync(file, 'utf8')));
 };
-const writeJson = (file, data) => {
+export const loadProject = id => readProject(projectPath(id));
+export const writeJson = (file, data) => {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file + '.tmp', JSON.stringify(data, null, 1));
   fs.renameSync(file + '.tmp', file);
 };
-const newId = name => {
+export const newId = name => {
   const base = idBase(name);
   let id = base,
     n = 2;
