@@ -3,6 +3,36 @@
 // of the editor, a page, or the name of a way to begin. A new release puts its entry on top (docs/RELEASING.md).
 export const NEWS = [
   {
+    version: '1.4.2',
+    date: '2026-12-25',
+    items: [
+      {
+        en: 'On the website, the first trip opens about three times as fast on a slow connection: a light globe comes first, the sharp one follows',
+        vi: 'Trên bản web, chuyến đầu tiên mở nhanh hơn khoảng ba lần khi mạng chậm: địa cầu bản nhẹ hiện trước, bản nét theo sau',
+        ja: 'ブラウザー版：遅い回線でも最初の旅が約3倍速く開きます。軽い地球儀を先に表示し、あとから鮮明な画像に',
+        zh: '网页版：网速慢时，第一个旅程的打开速度约为原来的三倍，先显示轻量地球，再换成清晰的',
+      },
+      {
+        en: 'The website shows its first page at once instead of a blank screen',
+        vi: 'Bản web hiện khung trang ngay, không còn màn hình trắng',
+        ja: 'ブラウザー版は白い画面の代わりに、すぐにページの形を表示',
+        zh: '网页版会立即显示页面框架，不再是白屏',
+      },
+      {
+        en: 'On phones, long sections of Style and Text fold away and show your present choice',
+        vi: 'Trên điện thoại, các mục dài ở Kiểu và Chữ được gập lại, ghi sẵn lựa chọn hiện tại',
+        ja: 'スマホでは「デザイン」と「文字」の長い項目を折りたたみ、今の設定を表示',
+        zh: '手机上，“样式”和“文字”里较长的部分会折叠，并显示当前选择',
+      },
+      {
+        en: 'Switches are easier to hit: a tap on the words works too',
+        vi: 'Công tắc dễ bấm hơn: chạm vào chữ cũng được',
+        ja: 'スイッチが押しやすく：文字の部分をタップしても切り替わります',
+        zh: '开关更容易点中：点文字也可以',
+      },
+    ],
+  },
+  {
     version: '1.4.1',
     date: '2026-12-25',
     items: [
