@@ -30,10 +30,6 @@ if (
   throw new Error(`Choose a folder of its own for the website, not ${target}`);
 
 execFileSync(process.execPath, [path.join(root, 'tools/build-www.mjs'), made], { stdio: 'inherit' });
-execFileSync('python', [path.join(root, 'tools/web_assets.py'), made, path.join(root, 'build/web')], {
-  cwd: root,
-  stdio: 'inherit',
-});
 
 const files = new Map(); // path -> Buffer
 const put = (folder, to = '') => {
@@ -44,9 +40,7 @@ const put = (folder, to = '') => {
     }
 };
 put(made);
-put(path.join(root, 'build/web/assets'), 'assets/'); // The map pictures as WebP.
 put(path.join(root, 'tools/brand/web'), 'icons/');
-for (const f of files.keys()) if (/^assets\/.*\.jpg$/.test(f)) files.delete(f);
 
 /** Addresses in the code begin at the root of a site; here they get the folder in front. */
 const ADDRESS = /(["'`(])\/(?=(?:web|node_modules|assets|api|projects)\/|sw\.js)/g;
@@ -62,7 +56,6 @@ for (const f of files.keys())
     if (missed)
       throw new Error(`An address inside another one stays without ${base}: ${f}: ${missed[0].trim()}`);
   }
-edit('web/engine/scene.js', t => swap(t, '.jpg', '.webp'));
 
 /** The modules a file loads, and theirs: the browser fetches them at once instead of one step after the other. */
 const modules = new Set();

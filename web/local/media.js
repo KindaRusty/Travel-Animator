@@ -404,28 +404,6 @@ export async function clipSound(file, { start, len }) {
     return out;
   });
 }
-/** 16 bit WAV file of a stereo pair. */
-export function wav(channels, tail = '') {
-  const head = new DataView(new ArrayBuffer(44)),
-    n = channels.length,
-    data = new Int16Array(channels[0].length * n),
-    word = (at, s) => [...s].forEach((c, i) => head.setUint8(at + i, c.charCodeAt(0)));
-  for (const [k, c] of channels.entries())
-    for (let i = 0; i < c.length; i++) data[i * n + k] = Math.max(-1, Math.min(1, c[i])) * 32767;
-  word(0, 'RIFF');
-  head.setUint32(4, 36 + data.byteLength, true);
-  word(8, 'WAVEfmt ');
-  head.setUint32(16, 16, true);
-  head.setUint16(20, 1, true);
-  head.setUint16(22, n, true);
-  head.setUint32(24, SR, true);
-  head.setUint32(28, SR * n * 2, true);
-  head.setUint16(32, n * 2, true);
-  head.setUint16(34, 16, true);
-  word(36, 'data');
-  head.setUint32(40, data.byteLength, true);
-  return new Blob([head, data, tail], { type: 'audio/wav' });
-}
 /** Seconds of a sound file as its header tells; 0 when it does not. */
 export const length = blob =>
   new Promise(ok => {

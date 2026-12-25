@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { spawn } from 'node:child_process';
-import { FFMPEG, run } from './process.js';
+import { FFMPEG, run, toSamples } from './process.js';
 import { CLIP_SIZES, fault } from '../web/shared.js';
 
 const CACHE_MAX = 2 * 2 ** 30;
@@ -243,13 +243,12 @@ export async function frames(cache, src, file, clip, size, signal, own) {
 
 /** Sound of the range, 48 kHz stereo, exactly `len` long. */
 export const sound = (src, dst, clip, signal) =>
-  run(
-    FFMPEG,
+  toSamples(
     // prettier-ignore
-    ['-v', 'error', '-y', '-ss', String(clip.start), ...input(src), '-map', '0:a:0', '-vn',
-      '-af', 'aresample=48000:async=1:first_pts=0,apad', '-t', String(clip.len),
-      '-ac', '2', '-ar', '48000', '-c:a', 'pcm_s16le', dst],
-    { signal },
+    ['-ss', String(clip.start), ...input(src), '-map', '0:a:0',
+      '-af', 'aresample=48000:async=1:first_pts=0,apad', '-t', String(clip.len)],
+    dst,
+    signal,
   );
 
 /** Past 2 GB of cached frames, deletes the oldest sets, except those in use (`held`) or being made. */

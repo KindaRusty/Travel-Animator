@@ -75,7 +75,6 @@ static bool Answers(int port) {
 static bool StartServer(int port, const fs::path& exeDir) {
     const fs::path in = exeDir / L"_internal";
     SetEnvironmentVariableW(L"PORT", std::to_wstring(port).c_str());
-    SetEnvironmentVariableW(L"STUDIO_PYTHON", (in / L"sound" / L"sound.exe").c_str());
     SetEnvironmentVariableW(L"STUDIO_FACES", (in / L"faces.exe").c_str());
     if (!GetEnvironmentVariableW(L"STUDIO_DIR", nullptr, 0))
         SetEnvironmentVariableW(L"STUDIO_DIR", ProjectsFolder(exeDir).c_str());

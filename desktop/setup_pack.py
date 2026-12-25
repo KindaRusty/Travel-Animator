@@ -1,18 +1,19 @@
 """Prepares the installer (desktop/setup.cpp).
 python desktop/setup_pack.py page <setup.html>              the page with its fonts and words built in
 python desktop/setup_pack.py join <program> <folder> <out>  the program followed by the packed files
-Packing uses LZMS from Windows itself (cabinet.dll), so neither side needs another library."""
+Packing uses LZMA, unpacked by desktop/lzma.h."""
 import base64
-import ctypes
 import hashlib
+import lzma
 import os
+import re
 import struct
 import sys
-from ctypes import wintypes
+from concurrent.futures import ThreadPoolExecutor
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 PIECE = 32 << 20
-LZMS = 5
+STORED, PACKED, PROGRAMS = range(3)  # Kinds of pieces.
 
 
 def read(*path):
@@ -42,47 +43,58 @@ def page(target):
         f.write(html.encode())
 
 
-class Packer:
-    def __init__(self):
-        self.dll = ctypes.WinDLL('cabinet', use_last_error=True)
-        self.handle = wintypes.HANDLE()
-        if not self.dll.CreateCompressor(LZMS, None, ctypes.byref(self.handle)):
-            raise ctypes.WinError(ctypes.get_last_error())
+def absolute_calls(data):
+    """Counts the targets of calls and jumps from the start of the piece; RestoreCalls in lzma.h turns it back."""
+    d, size, i = bytearray(data), len(data), 0
+    call = re.compile(b'[\xe8\xe9]')
+    while (found := call.search(d, i)) and found.start() + 5 <= size:
+        i = found.start()
+        v = struct.unpack_from('<i', d, i + 1)[0]
+        if -i <= v < size - i:
+            struct.pack_into('<i', d, i + 1, v + i)
+        elif size - i <= v < size:
+            struct.pack_into('<i', d, i + 1, v - size)
+        i += 5
+    return bytes(d)
 
-    def __call__(self, data):
-        size = ctypes.c_size_t()
-        out = ctypes.create_string_buffer(len(data) + (1 << 20))
-        args = (self.handle, data, ctypes.c_size_t(len(data)), out, ctypes.c_size_t(len(out)), ctypes.byref(size))
-        if not self.dll.Compress(*args):
-            raise ctypes.WinError(ctypes.get_last_error())
-        return struct.pack('<II', size.value, len(data)) + out.raw[:size.value]
+
+def pack(data, programs=False):
+    """One piece: packed size, size, kind, contents."""
+    packed = lzma.compress(absolute_calls(data) if programs else data, format=lzma.FORMAT_RAW, filters=[
+        {'id': lzma.FILTER_LZMA1, 'preset': 9 | lzma.PRESET_EXTREME, 'dict_size': max(4096, len(data)),
+         'lc': 3, 'lp': 0, 'pb': 2}])
+    kind = PROGRAMS if programs else PACKED
+    if len(packed) > len(data) * .98:
+        packed, kind = data, STORED
+    return struct.pack('<IIB', len(packed), len(data), kind) + packed
+
+
+def group(name):
+    """Programs, everything else, and what is packed already never share a piece."""
+    kind = os.path.splitext(name)[1]
+    return 0 if kind == '.exe' else 2 if kind in ('.webp', '.woff2', '.ogg') else 1
 
 
 def join(program, folder, target):
-    names = sorted(os.path.relpath(os.path.join(d, f), folder).replace('\\', '/')
-                   for d, _, files in os.walk(folder) for f in files)
+    names = [os.path.relpath(os.path.join(d, f), folder).replace('\\', '/')
+             for d, _, files in os.walk(folder) for f in files]
     # Similar files next to each other pack better.
-    names.sort(key=lambda n: (os.path.splitext(n)[1], n))
-    index, total = [struct.pack('<I', len(names))], 0
+    names.sort(key=lambda n: (group(n), os.path.splitext(n)[1], n))
+    index, total, contents = [struct.pack('<I', len(names))], 0, {}
     for n in names:
         data = read(folder, n)
         total += len(data)
         name = n.encode()
         index.append(struct.pack('<H', len(name)) + name + struct.pack('<Q', len(data)) + hashlib.sha256(data).digest())
-    pack = Packer()
+        contents.setdefault(group(n), bytearray()).extend(data)
+    pieces = [(bytes(b[i:i + PIECE]), g == 0) for g, b in contents.items() for i in range(0, len(b), PIECE)]
     head = read(program)
-    with open(target, 'wb') as out:
+    with open(target, 'wb') as out, ThreadPoolExecutor(4) as pool:
         out.write(head)
         out.write(pack(b''.join(index)))
-        piece = bytearray()
-        for n in names:
-            piece += read(folder, n)
-            while len(piece) >= PIECE:
-                out.write(pack(bytes(piece[:PIECE])))
-                del piece[:PIECE]
-        if piece:
-            out.write(pack(bytes(piece)))
-        out.write(b'TASETUP1' + struct.pack('<QQ', len(head), total))
+        for piece in pool.map(lambda p: pack(*p), pieces):
+            out.write(piece)
+        out.write(b'TASETUP2' + struct.pack('<QQ', len(head), total))
     print(f'{len(names)} files, {total / 1e6:.0f} MB, packed into {os.path.getsize(target) / 1e6:.0f} MB: {target}')
 
 

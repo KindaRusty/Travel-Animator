@@ -1,6 +1,5 @@
-// Soundtrack for the version without a server: the same music and effects as audio.py and sfx.py,
-// in JavaScript. Runs in a worker. Ambient loops are not made here: they come ready made from
-// assets/ambience (tools/build-www.mjs renders them with sfx.py).
+// Soundtrack and sound effects, all calculated: no samples. Runs in a worker, web/local/mix-worker.js in the browser and
+// server/mix-worker.js on Windows. Only the ambient loops come ready made, from assets/ambience (tools/ambience.py).
 // Mono waves are Float32Array; stereo is a pair [left, right].
 const SR = 48000;
 const { PI, sin, exp, min, max, abs, sqrt, floor, round, ceil } = Math;
@@ -38,7 +37,7 @@ const wave = (n, f) => {
 };
 const white = (r, n) => wave(n, () => r.normal());
 const diff = x => wave(x.length - 1, (_, i) => x[i + 1] - x[i]);
-/** Difference that keeps the length (numpy: prepend=0). */
+/** Difference that keeps the length. */
 const diff0 = x => wave(x.length, (_, i) => x[i] - (i ? x[i - 1] : 0));
 const peak = x => x.reduce((m, v) => max(m, abs(v)), 0);
 const scaled = x => {
@@ -342,7 +341,7 @@ export function mix(ev, { musicVol: MV, sfxVol: SV, builtin, tune, song }) {
       if (i % 2) clap(t, 0.085);
       hat(t + 0.25, 0.03);
     }
-  // The other tunes come as note tables (web/tunes.js); audio.py plays them in the same steps.
+  // The other tunes come as note tables (web/tunes.js).
   for (let b = 0; tune && b * tune.bar < DUR - 0.5; b++) {
     const t = b * tune.bar,
       [root, notes] = tune.chords[b % tune.chords.length],
@@ -482,15 +481,25 @@ export function preview(name, loop) {
   return out.map(c => c.map(v => Math.tanh(v * 1.25)));
 }
 
-if (typeof WorkerGlobalScope !== 'undefined')
-  self.onmessage = ({ data: { id, job, args } }) => {
-    try {
-      const pcm = job === 'mix' ? mix(...args) : preview(...args);
-      self.postMessage(
-        { id, pcm },
-        pcm.map(c => c.buffer),
-      );
-    } catch (e) {
-      self.postMessage({ id, error: String(e?.message || e) });
-    }
-  };
+/** 16 bit WAV file of some channels, with `tail` behind the sound. */
+export function wav(channels, tail = '') {
+  const head = new DataView(new ArrayBuffer(44)),
+    n = channels.length,
+    data = new Int16Array(channels[0].length * n),
+    word = (at, s) => [...s].forEach((c, i) => head.setUint8(at + i, c.charCodeAt(0)));
+  for (const [k, c] of channels.entries())
+    for (let i = 0; i < c.length; i++) data[i * n + k] = Math.max(-1, Math.min(1, c[i])) * 32767;
+  word(0, 'RIFF');
+  head.setUint32(4, 36 + data.byteLength, true);
+  word(8, 'WAVEfmt ');
+  head.setUint32(16, 16, true);
+  head.setUint16(20, 1, true);
+  head.setUint16(22, n, true);
+  head.setUint32(24, SR, true);
+  head.setUint32(28, SR * n * 2, true);
+  head.setUint16(32, n * 2, true);
+  head.setUint16(34, 16, true);
+  word(36, 'data');
+  head.setUint32(40, data.byteLength, true);
+  return new Blob([head, data, tail], { type: 'audio/wav' });
+}

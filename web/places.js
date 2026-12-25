@@ -104,7 +104,7 @@ export function townsIn(list, area) {
   return inside;
 }
 /**
- * Rows from the smaller form of the version without a server (tools/www_assets.py): the list in columns, coordinates in
+ * Rows from the smaller form of the version without a server (tools/build-www.mjs): the list in columns, coordinates in
  * thousandths of a degree. `others` holds the further names of each place.
  */
 export function unpackPlaces({ vi, en, areas, area, lat, lon, people }, others) {

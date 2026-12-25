@@ -84,17 +84,16 @@ The Windows installer has no paid certificate yet, so SmartScreen may show a war
 
 ## Run from the source
 
-Needs Windows, [Node.js](https://nodejs.org) 22 or later, Python 3 and Chrome.
+Needs Windows, [Node.js](https://nodejs.org) 22 or later, Chrome, and Python 3 to fetch FFmpeg and for the scripts in `tools/`.
 
 ```powershell
 git clone https://github.com/KindaRusty/travel-animator.git
 cd travel-animator
 npm install
-pip install -r requirements.txt
 pip install imageio-ffmpeg --target tools/pylib
 ```
 
-The map pictures and the list of places (about 55 MB) are too large for the repository. Install the Windows app once and copy its folder `_internal\app\assets` here as `assets`. Then:
+The map pictures, the ambient sounds and the list of places (about 45 MB) are too large for the repository. Install the Windows app once and copy its folder `_internal\app\assets` here as `assets`. (To build the website or the Android app, also save [earth4k.webp](https://kindarusty.github.io/app/assets/earth4k.webp) there.) Then:
 
 ```powershell
 npm start
@@ -110,7 +109,7 @@ npm start
 | `web/studio/` | tools of the page: dialogs, reading and choosing photos, project files, cover pictures |
 | `web/local/` | the same server inside the page, used by the website and the Android app |
 | `server/` | the web server on Windows, started by `server.js`: `http.js` answers the page, `render.js` makes the MP4, `video.js` reads clips |
-| `server/python/` | `audio.py` and `sfx.py`: music, mixing and sound effects |
+| `web/mix.js` | music, mixing and sound effects, for both servers |
 | `web/server-rules.js` | what both servers do in the same way |
 | `desktop/`, `android/` | the Windows and Android apps; `faces.cpp` asks Windows for the faces in a photo |
 | `tools/brand/` | drawings of the logo and the icons; `node tools/brand.mjs` makes all files from them |

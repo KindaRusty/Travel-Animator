@@ -203,7 +203,7 @@ public class MainActivity extends Activity {
             case "css": return "text/css";
             case "json": return "application/json";
             case "svg": return "image/svg+xml";
-            case "jpg": return "image/jpeg";
+            case "webp": return "image/webp";
             case "woff2": return "font/woff2";
             case "ogg": return "audio/ogg";
             default: return "application/octet-stream";

@@ -1,5 +1,5 @@
-// Generated background music besides the first tune, as plain data: audio.py (Windows) and web/local/mix.js (web and
-// Android) play the same notes. Written for this project from common chord progressions; no recording or sample.
+// Generated background music besides the first tune, as plain data for web/mix.js. Written for this project from common
+// chord progressions; no recording or sample.
 // Times are seconds within a bar, notes are MIDI numbers.
 //   bar     length of a bar
 //   chords  [bass note, [chord notes]], one per bar, repeated

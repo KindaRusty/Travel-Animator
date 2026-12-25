@@ -11,7 +11,7 @@
 | Page on this computer | `open-studio.cmd` or `npm start`, then http://127.0.0.1:5178 | `projects` in this folder |
 | Android app | install `dist\TravelAnimator.apk` | in the app's own storage on the phone |
 
-**The Windows app** contains everything it needs; other computers do not need Node or Python. Give others the single file `TravelAnimator-Setup.exe`. Exporting a video needs Chrome or Edge on the computer.
+**The Windows app** contains everything it needs; other computers do not need Node. Give others the single file `TravelAnimator-Setup.exe`. Exporting a video needs Chrome or Edge on the computer.
 
 - The installer asks for the app folder and the projects folder and needs no administrator rights. When it lies inside this folder it offers the projects already here.
 - To uninstall: Windows Settings > Apps > Travel Animator. Projects and videos stay.

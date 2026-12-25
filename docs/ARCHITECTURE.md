@@ -14,7 +14,7 @@ For people who change the code. The page is plain JavaScript modules: no framewo
            /api, /projects                      the same questions and answers everywhere
           /                \
    server/ (Windows)     web/local/ (website, Android)
-   Node, FFmpeg, Python  service worker, WebCodecs, browser storage
+   Node, FFmpeg          service worker, WebCodecs, browser storage
           \                /
      web/server-rules.js + web/rules/           what both must do in the same way
 ```
@@ -22,6 +22,7 @@ For people who change the code. The page is plain JavaScript modules: no framewo
 - **One drawing for everything.** `engine.renderAt(t)` draws the moment `t` and nothing else. The preview calls it with the clock, the export with frame numbers, the cover with one time. A picture depends only on the project and `t`; never on what was drawn before.
 - **One map scale for every format.** `web/engine/stage.js` says where texts, cards and the ending stand in each format; the tall one must keep its picture.
 - **Two servers, one behaviour.** The page asks `/api/...` and does not know who answers. `tests/parity.test.js` asks both the same questions and compares the answers.
+- **One mixer.** `web/mix.js` makes music, effects and the mix in a worker of the page or of Node. The preview gets music, effects and videos as separate layers, so that `web/editor/mixer.js` can change their volumes while it plays.
 - **Two ways to export.** The website and Android encode with WebCodecs (`web/local/export.js`, `web/encoder.js`). Windows does the same inside the app's own window (`web/export-page.js`), or in a hidden Chrome when the window cannot, and joins picture and sound with FFmpeg (`server/render.js`).
 
 ## Which folder may use which
@@ -77,6 +78,6 @@ All are small calculations on the device. Nothing is sent, and there is no train
 
 ## Tests
 
-`npm test` runs everything and needs the map data, Python and Chrome, and the sample project of the owner for the picture comparison; without that sample, the comparison is skipped. `npm run test:quick` needs only `npm install` and Python with numpy. `tests/parity.test.js` also needs `node tools/build-www.mjs build/www`.
+`npm test` runs everything and needs the map data and Chrome, and the sample project of the owner for the picture comparison; without that sample, the comparison is skipped. `npm run test:quick` needs only `npm install`. `tests/parity.test.js` also needs `node tools/build-www.mjs build/www`.
 
 Speed matters most on phones. Before adding something that is drawn in every frame, measure the preview on one.

@@ -15,8 +15,17 @@ const copy = (from, to = from, filter) =>
 
 for (const f of ['server.js', 'server', 'package.json', 'web'])
   copy(f, f, from => !from.includes('__pycache__'));
-for (const f of ['earth16k.jpg', 'region.jpg', 'japan.jpg', 'half', 'places.json', 'cjk.json', 'lights.bin'])
+for (const f of [
+  'earth16k.webp',
+  'region.webp',
+  'japan.webp',
+  'ambience',
+  'places.json',
+  'cjk.json',
+  'lights.bin',
+])
   copy(`assets/${f}`);
+for (const f of ['earth16k', 'region', 'japan']) copy(`assets/half/${f}.webp`);
 webModules(root, target);
 
 // puppeteer-core and everything it depends on, without what Node cannot run: sources and types in TypeScript, source
@@ -36,4 +45,15 @@ add('puppeteer-core');
 
 const bin = 'tools/pylib/imageio_ffmpeg/binaries';
 for (const f of fs.readdirSync(path.join(root, bin))) if (f.endsWith('.exe')) copy(`${bin}/${f}`);
+
+// The licence texts beside the app.
+const texts = path.join(target, '../licenses');
+fs.rmSync(texts, { recursive: true, force: true });
+for (const [from, to] of [
+  ['LICENSE', 'Travel Animator and FFmpeg - GPL-3.0.txt'],
+  ['THIRD-PARTY-NOTICES.md', 'THIRD-PARTY-NOTICES.md'],
+  ['desktop/webview2/LICENSE.txt', 'WebView2.txt'],
+  ...fs.readdirSync(path.join(root, 'licenses')).map(f => ['licenses/' + f, f]),
+])
+  copy(from, '../licenses/' + to);
 console.log('packed', target);

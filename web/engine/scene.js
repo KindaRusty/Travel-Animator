@@ -101,11 +101,11 @@ export async function createScene(film, quality, rough = false) {
     sun = { value: new THREE.Vector3() };
   const globePicture =
     lite || rough
-      ? mapPicture('/assets/earth4k.jpg', Math.min(chip, 4096))
-      : mapPicture(folder + 'earth16k.jpg', chip);
+      ? mapPicture('/assets/earth4k.webp', Math.min(chip, 4096))
+      : mapPicture(folder + 'earth16k.webp', chip);
   /** One sharp part of the map, lying on the globe. */
   const sharpPart = async (name, box) => {
-    const map = sent(new THREE.Texture(await mapPicture(`${folder}${name}.jpg`, chip))),
+    const map = sent(new THREE.Texture(await mapPicture(`${folder}${name}.webp`, chip))),
       mesh = new THREE.Mesh(
         patchGeometry(...box, 1.0003, 128),
         new THREE.ShaderMaterial({
@@ -170,7 +170,7 @@ export async function createScene(film, quality, rough = false) {
   let sharp = !rough;
   async function sharpenGlobe() {
     if (sharp) return;
-    const map = sent(new THREE.Texture(await mapPicture(folder + 'earth16k.jpg', chip))),
+    const map = sent(new THREE.Texture(await mapPicture(folder + 'earth16k.webp', chip))),
       { map: shown } = earth.material.uniforms; // One object for all looks.
     map.wrapS = THREE.RepeatWrapping;
     gl.initTexture(map);

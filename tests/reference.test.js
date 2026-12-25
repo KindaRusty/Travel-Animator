@@ -6,7 +6,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { openChrome, closeChrome } from '../server/chrome.js';
 import { FFMPEG } from '../server/process.js';
-import { script } from '../server/paths.js';
+import { mix } from '../web/mix.js';
 import { startServer, tempDir, ROOT } from './helpers.js';
 
 const REFERENCE = path.join(ROOT, '.test/reference'),
@@ -94,24 +94,25 @@ for (const lang of ['vi', 'en'])
 
 const [events, wav] = ['events.json', 'music.wav'].map(f => path.join(REFERENCE, f));
 test(
-  'music matches the reference byte for byte',
+  'music sounds like the reference',
   {
     skip:
       fs.existsSync(events) && fs.existsSync(wav)
         ? false
         : 'No reference music: missing .test/reference/events.json or music.wav',
-    timeout: 300000,
   },
-  () => {
-    const dir = tempDir(),
-      out = path.join(dir, 'm.wav');
-    try {
-      execFileSync('python', ['-X', 'utf8', script('audio.py'), events, out, '1', '1', 'builtin'], {
-        stdio: 'pipe',
-      });
-      assert.ok(fs.readFileSync(out).equals(fs.readFileSync(wav)), 'the WAV file differs from the reference');
-    } finally {
-      fs.rmSync(dir, { recursive: true, force: true });
-    }
+  t => {
+    const all = { pop: 'camera', arrive: 'bell', vehicles: true, outro: true },
+      timeline = { ...JSON.parse(fs.readFileSync(events)), clips: [], clipVol: 1, pick: all },
+      [made] = mix(timeline, { musicVol: 1, sfxVol: 1, builtin: true, tune: null, song: null }),
+      b = fs.readFileSync(wav),
+      known = Float32Array.from({ length: (b.length - 44) / 4 }, (_, i) => b.readInt16LE(44 + i * 4) / 32767);
+    assert.equal(made.length, known.length);
+    const product = (x, y) => x.reduce((sum, v, i) => sum + v * y[i], 0),
+      alike = product(made, known) / Math.sqrt(product(made, made) * product(known, known));
+    t.diagnostic(`alike: ${alike.toFixed(3)}`);
+    // The noise in drums and vehicles comes from other random numbers; the notes and their times do not.
+    assert.ok(alike > 0.93);
+    assert.ok(Math.abs(Math.sqrt(product(made, made) / product(known, known)) - 1) < 0.02);
   },
 );

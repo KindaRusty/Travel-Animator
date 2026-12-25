@@ -37,6 +37,7 @@ import {
 } from '/web/server-rules.js';
 import { readTrip } from '/web/trip-text.js';
 import { tuneOf } from '/web/tunes.js';
+import { wav } from '/web/mix.js';
 import { upgradeProject } from '/web/upgrade.js';
 import { addCjk, search, nearestPlace, townsIn, unpackPlaces, withSights } from '/web/places.js';
 import { read, write, remove, list } from './store.js';
@@ -297,10 +298,10 @@ window.clipFrame = async address => {
 // ───────── sound ─────────
 let worker;
 const asked = new Map();
-/** Runs one job of mix.js in its worker; resolves with [left, right]. */
+/** Runs one job of web/mix.js in its worker; resolves with [left, right]. */
 function sound(job, args) {
   if (!worker) {
-    worker = new Worker('/web/local/mix.js', { type: 'module' });
+    worker = new Worker('/web/local/mix-worker.js', { type: 'module' });
     worker.onmessage = ({ data: { id, pcm, error } }) => {
       const { ok, no } = asked.get(id);
       asked.delete(id);
@@ -378,7 +379,7 @@ const samples = new Map();
 async function sample(name) {
   if (!samples.has(name)) {
     const loop = Object.hasOwn(AMBIENCE, name) ? await ambience(name) : null;
-    samples.set(name, media.wav(await sound('preview', [name, loop])));
+    samples.set(name, wav(await sound('preview', [name, loop])));
   }
   return samples.get(name);
 }
@@ -523,9 +524,9 @@ async function projects([, , id, action, file], query, method, body, signal) {
       project = { ...(await load(id)), audio },
       wrong = audioProblem(project, events);
     if (wrong) throw invalid(wrong);
-    if (!layers) return send(media.wav(await mixAudio(project, events)), 'audio/wav');
+    if (!layers) return send(wav(await mixAudio(project, events)), 'audio/wav');
     const pcm = await mixAudio(project, events, true);
-    return send(media.wav(pcm.slice(0, 6), pcm[6]), 'audio/wav');
+    return send(wav(pcm.slice(0, 6), pcm[6]), 'audio/wav');
   }
   if (action === 'export') {
     if (method === 'DELETE') {

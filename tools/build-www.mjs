@@ -1,12 +1,9 @@
 // Builds the version of the studio that needs no server (used by the Android app and the website):
 //   node tools/build-www.mjs <target folder>
-// Files are written over the previous build; web/ and node_modules/, and assets/ when it is made again, are emptied
-// first.
-// Needs Python with Pillow and numpy, for the smaller map pictures and the ambient sounds.
+// Files are written over the previous build; web/, node_modules/ and assets/ are emptied first.
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
-import { FFMPEG } from '../server/process.js';
+import { strip } from '../web/shared.js';
 import { webModules } from './web-files.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -28,45 +25,36 @@ const started = page.replace('src="/web/app.js"', 'src="/web/local/boot.js"');
 if (started === page) throw new Error('index.html: app.js not found');
 fs.writeFileSync(out('index.html'), started);
 
-// Slow and rarely different: made once per target folder, and again when their recipe changes.
-const recipe = [
-  'tools/build-www.mjs',
-  'tools/www_assets.py',
-  'tools/map_pictures.py',
-  'server/python/sfx.py',
-  'assets/places.json',
-]
-  .map(f => fs.statSync(from(f)).mtimeMs)
-  .join();
-const made = target + '-assets.txt';
-if (!fs.existsSync(out('assets')) || !fs.existsSync(made) || fs.readFileSync(made, 'utf8') !== recipe) {
-  const waves = target + '-sounds';
-  fs.rmSync(out('assets'), { recursive: true, force: true });
-  fs.mkdirSync(out('assets/ambience'), { recursive: true });
-  fs.mkdirSync(waves, { recursive: true });
-  execFileSync('python', ['-X', 'utf8', from('tools/www_assets.py'), out('assets'), waves], {
-    cwd: root,
-    stdio: 'inherit',
-  });
-  for (const f of fs.readdirSync(waves)) {
-    const ogg = out('assets/ambience', f.replace('.wav', '.ogg'));
-    execFileSync(FFMPEG, [
-      '-v',
-      'error',
-      '-y',
-      '-i',
-      path.join(waves, f),
-      '-c:a',
-      'libvorbis',
-      '-q:a',
-      '5',
-      '-fflags',
-      '+bitexact', // The same bytes every time: a visitor does not download them again.
-      ogg,
-    ]);
-  }
-  fs.writeFileSync(made, recipe);
-}
-// Taken as they are.
-for (const f of ['cjk.json', 'lights.bin']) fs.copyFileSync(from('assets', f), out('assets', f));
+fs.rmSync(out('assets'), { recursive: true, force: true });
+for (const f of ['half', 'ambience', 'earth4k.webp', 'cjk.json', 'lights.bin'])
+  fs.cpSync(from('assets', f), out('assets', f), { recursive: true, filter: f => !f.endsWith('.jpg') });
+
+// The place list in columns: a third less to download. web/places.js puts the rows together again.
+const rows = JSON.parse(fs.readFileSync(from('assets/places.json'), 'utf8')),
+  areas = [],
+  numbers = new Map(); // "country|area" -> its place in `areas`
+const places = {
+  vi: rows.map(r => r[0]).join('\n'),
+  en: rows.map(r => (r[1] === r[0] ? '' : r[1])).join('\n'),
+  areas,
+  area: rows.map(([, , country, area]) => {
+    const key = `${country}|${area}`;
+    if (!numbers.has(key)) numbers.set(key, areas.push([country, area]) - 1);
+    return numbers.get(key);
+  }),
+  lat: rows.map(r => Math.round(r[4] * 1000)),
+  lon: rows.map(r => Math.round(r[5] * 1000)),
+  people: rows.map(r => r[6]),
+};
+const names = rows
+  .map(r => {
+    const known = [strip(r[0]), strip(r[1])];
+    return r[7]
+      .split('|')
+      .filter(name => !known.includes(name))
+      .join('|');
+  })
+  .join('\n');
+for (const [name, data] of Object.entries({ places, names }))
+  fs.writeFileSync(out(`assets/${name}.json`), JSON.stringify(data));
 console.log('built', target);

@@ -5,17 +5,19 @@
 // It installs for the current user, so it never needs administrator rights. Every file is checked against
 // its SHA-256 in a separate folder before the old version is replaced; projects are never touched.
 #include "common.h"
+#include "lzma.h"
 #include "version.h"
-#include <compressapi.h>
 #include <dwmapi.h>
 #include <propkey.h>
 #include <propvarutil.h>
 #include <shobjidl.h>
 #include <windowsx.h>
+#include <winioctl.h>
 #include <wrl.h>
 #include <algorithm>
 #include <atomic>
 #include <functional>
+#include <future>
 #include <thread>
 #include "WebView2.h"
 #include "WebView2EnvironmentOptions.h"
@@ -39,20 +41,21 @@ static std::atomic<bool> g_busy = false;
 static void Tell(const std::wstring& json) { PostMessageW(g_window, WM_TELL, 0, (LPARAM) new std::wstring(json)); }
 
 // ───────── the files inside this program ─────────
-// [program][pieces: u32 packed size, u32 size, LZMS data]...[footer: "TASETUP1", u64 start, u64 total size].
+// [program][pieces: u32 packed size, u32 size, u8 kind, data]...[footer: "TASETUP2", u64 start, u64 total size].
 // The first piece lists the files: u32 count, then u16 name length, name, u64 size, 32 byte SHA-256 each.
 // The remaining pieces are the contents of all files, one after another. Written by desktop/setup_pack.py.
 #pragma pack(push, 1)
 struct Footer { char magic[8]; uint64_t start, total; };
 #pragma pack(pop)
+enum class Kind : unsigned char { Stored, Packed, Programs };
 struct Entry { std::wstring name; uint64_t size; std::string sha256; };
 
 class Payload {
     File file, map;
     const unsigned char *base = nullptr, *at = nullptr, *end = nullptr;
-    DECOMPRESSOR_HANDLE unpacker = nullptr;
 public:
     uint64_t total = 0;
+    bool stored = false;  // The latest piece holds what cannot be packed any further.
     Payload() {
         file = File(CreateFileW(SelfPath().c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr));
         LARGE_INTEGER n{};
@@ -64,30 +67,34 @@ public:
         Footer f;
         end = base + n.QuadPart - sizeof f;
         memcpy(&f, end, sizeof f);
-        if (memcmp(f.magic, "TASETUP1", 8) || f.start >= (uint64_t)(end - base)) return;
+        if (memcmp(f.magic, "TASETUP2", 8) || f.start >= (uint64_t)(end - base)) return;
         at = base + f.start;
         total = f.total;
-        CreateDecompressor(COMPRESS_ALGORITHM_LZMS, nullptr, &unpacker);
     }
     Payload(const Payload&) = delete;
     Payload& operator=(const Payload&) = delete;
     ~Payload() {
-        if (unpacker) CloseDecompressor(unpacker);
         if (base) UnmapViewOfFile(base);
     }
-    explicit operator bool() const { return at && unpacker; }
+    explicit operator bool() const { return at != nullptr; }
     bool Next(std::vector<unsigned char>& out) {
         uint32_t packed, size;
-        if (end - at < 8) return false;
+        if (end - at < 9) return false;
         memcpy(&packed, at, 4);
         memcpy(&size, at + 4, 4);
-        at += 8;
-        if (packed > (uint64_t)(end - at) || size > (64u << 20)) return false;
+        const Kind kind = (Kind)at[8];
+        const unsigned char* data = at + 9;
+        if (packed > (uint64_t)(end - data) || size > (64u << 20)) return false;
+        at = data + packed;
+        stored = kind == Kind::Stored;
+        if (stored) {
+            out.assign(data, at);
+            return packed == size;
+        }
         out.resize(size);
-        SIZE_T got = 0;
-        const bool ok = Decompress(unpacker, at, packed, out.data(), size, &got) && got == size;
-        at += packed;
-        return ok;
+        if (!Lzma(data, packed).Unpack(out)) return false;
+        if (kind == Kind::Programs) RestoreCalls(out);
+        return true;
     }
     bool List(std::vector<Entry>& files) {
         std::vector<unsigned char> d;
@@ -157,9 +164,33 @@ static bool CloseApp(const fs::path& dir) {
     return Retry([&] { return !RunningApp(dir); }, 60);
 }
 
+// Windows keeps the file packed on the disk and unpacks it while reading. Where the disk cannot do that, it stays as it is.
+static void Shrink(const fs::path& path) {
+    struct { WOF_EXTERNAL_INFO by; FILE_PROVIDER_EXTERNAL_INFO_V1 how; } ask{
+        { WOF_CURRENT_VERSION, WOF_PROVIDER_FILE }, { FILE_PROVIDER_CURRENT_VERSION, FILE_PROVIDER_COMPRESSION_LZX, 0 } };
+    File f;
+    DWORD n = 0;
+    if (Retry([&] {  // A virus scanner may be reading the new file.
+            f = File(CreateFileW(path.c_str(), GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ, nullptr, OPEN_EXISTING, 0, nullptr));
+            return (bool)f;
+        }, 3))
+        DeviceIoControl(f.h, FSCTL_SET_EXTERNAL_BACKING, &ask, sizeof ask, nullptr, 0, &n, nullptr);
+}
+static uint64_t SizeOnDisk(const fs::path& dir) {
+    std::error_code e;
+    uint64_t sum = 0;
+    for (const auto& f : fs::recursive_directory_iterator(dir, e)) {
+        DWORD high = 0;
+        const DWORD low = f.is_regular_file(e) ? GetCompressedFileSizeW(f.path().c_str(), &high) : 0;
+        if (low != INVALID_FILE_SIZE) sum += (uint64_t)high << 32 | low;
+    }
+    return sum;
+}
+
 static bool Unpack(const fs::path& dir) {
     Payload payload;
     std::vector<Entry> files;
+    std::vector<std::future<void>> shrinking;  // Beside the unpacking; leaving this function waits for all.
     if (!payload || !payload.List(files)) return Problem(L"corrupt");
     std::vector<unsigned char> piece;
     size_t at = 0;
@@ -191,6 +222,8 @@ static bool Unpack(const fs::path& dir) {
             if (percent != shown) Tell(L"{\"type\":\"progress\",\"p\":" + std::to_wstring(shown = percent) + L"}");
         }
         if (hash.Finish() != f.sha256) return Problem(L"corrupt");
+        out = File();
+        if (f.size > (64u << 10) && !payload.stored) shrinking.push_back(std::async(std::launch::async, Shrink, to));
     }
     return true;
 }
@@ -301,9 +334,9 @@ static bool Install(const fs::path& chosen, const fs::path& projects, bool deskt
     if (shortcuts) {
         Shortcut(StartMenu(), dir / kExe);
         if (desktop) Shortcut(Desktop(), dir / kExe);
-        Record(dir, total);
+        Record(dir, SizeOnDisk(dir));
     } else if (fs::path(Recorded(L"InstallLocation")) == dir) {
-        Record(dir, total);
+        Record(dir, SizeOnDisk(dir));
     }
     return true;
 }

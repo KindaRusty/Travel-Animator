@@ -3,6 +3,30 @@
 // of the editor, a page, or the name of a way to begin. A new release puts its entry on top (docs/RELEASING.md).
 export const NEWS = [
   {
+    version: '1.4.4',
+    date: '2026-12-25',
+    items: [
+      {
+        en: 'Windows: a much smaller installer, 95 MB instead of 156, and about a third of the space once installed',
+        vi: 'Windows: bộ cài nhẹ hơn nhiều, 95 MB thay vì 156, cài xong chỉ chiếm khoảng một phần ba so với trước',
+        ja: 'Windows：インストーラーが156 MBから95 MBに小さくなり、インストール後の容量も約3分の1になりました',
+        zh: 'Windows：安装包从 156 MB 缩小到 95 MB，安装后占用空间约为原来的三分之一',
+      },
+      {
+        en: 'Android: the app is a quarter smaller',
+        vi: 'Android: ứng dụng nhẹ hơn khoảng một phần tư',
+        ja: 'Android：アプリの容量が約4分の1小さくなりました',
+        zh: 'Android：应用体积缩小约四分之一',
+      },
+      {
+        en: 'Windows: the soundtrack of a video is ready sooner',
+        vi: 'Windows: nhạc và âm thanh của video được tạo nhanh hơn',
+        ja: 'Windows：動画の音楽と効果音がより早くできあがります',
+        zh: 'Windows：视频的音乐和音效生成得更快',
+      },
+    ],
+  },
+  {
     version: '1.4.3',
     date: '2026-12-25',
     items: [

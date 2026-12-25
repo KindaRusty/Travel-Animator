@@ -1,5 +1,5 @@
 // Plays the soundtrack under the preview. Its music, effects and videos are three layers of one file, so each volume can
-// change while it plays. The sums are those of the export (server/python/audio.py, web/local/mix.js).
+// change while it plays. The sums are those of the export (web/mix.js).
 export const snd = new Audio();
 
 const LAYERS = ['musicVol', 'sfxVol', 'clipVol'], // In the order of the channels: two for each.

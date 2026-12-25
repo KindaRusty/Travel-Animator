@@ -1,6 +1,6 @@
 // Names of the sounds.
 
-// Sound effects (synthesized in sfx.py). The first entry is the default.
+// Sound effects (made in web/mix.js). The first entry is the default.
 export const POP_SOUNDS = {
   camera: 'Camera',
   soft: 'Soft pop',

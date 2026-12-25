@@ -3,7 +3,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
-import { execFileSync } from 'node:child_process';
 import { bestCrop } from '../web/studio/photos/focus.js';
 import { bendsFromTrack, thin } from '../web/studio/trip/track.js';
 import { captionsFor, partOfDay } from '../web/studio/photos/captions.js';
@@ -12,9 +11,8 @@ import { TUNES, tuneOf } from '../web/tunes.js';
 import { unpackPlaces, search } from '../web/places.js';
 import { VIDEO_LANGS, newProject, problemInfo } from '../web/shared.js';
 import { VIDEO_TEXT } from '../web/lang/video.js';
-import { mix, preview } from '../web/local/mix.js';
-import { script } from '../server/paths.js';
-import { ROOT, tempDir } from './helpers.js';
+import { mix } from '../web/mix.js';
+import { ROOT } from './helpers.js';
 
 const at = (h, m = 0) => Date.UTC(2026, 9, 7, h, m);
 
@@ -79,98 +77,52 @@ test('only a real clock time counts for captions', async () => {
   assert.ok(!(await info('VID_20261007_081500.mp4', 'video/mp4')).exact);
 });
 
-test('every tune sounds the same way in both versions', { timeout: 120000 }, () => {
-  const dir = tempDir(),
-    events = { duration: 12, intro: 1, end: 9, legs: [], clips: [], outro: false };
-  const pick = { pop: 'none', arrive: 'none', vehicles: false, outro: false };
-  /** Loudness in steps of a quarter second. */
-  const loud = (n, value) =>
-    Array.from({ length: Math.floor(n / 12000) }, (_, k) => {
-      let s = 0;
-      for (let i = k * 12000; i < (k + 1) * 12000; i++) s += value(i) ** 2;
-      return Math.sqrt(s / 12000);
-    });
+const silent = { pop: 'none', arrive: 'none', vehicles: false, outro: false },
+  loud = x => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length);
+
+test('every tune plays, stays below the limit and is quiet at the end', () => {
+  const events = {
+    duration: 12,
+    intro: 1,
+    end: 9,
+    legs: [],
+    clips: [],
+    outro: false,
+    pick: silent,
+    clipVol: 1,
+  };
   for (const name of Object.keys(TUNES)) {
-    const tune = tuneOf(name),
-      json = path.join(dir, name + '.json'),
-      wav = path.join(dir, name + '.wav');
-    fs.writeFileSync(json, JSON.stringify({ ...events, pick, tune }));
-    execFileSync('python', ['-X', 'utf8', script('audio.py'), json, wav, '1', '1', 'none']);
-    const b = fs.readFileSync(wav),
-      py = loud((b.length - 44) / 4, i => b.readInt16LE(44 + i * 4) / 32767);
-    const [left] = mix(
-        { ...events, pick, clipVol: 1 },
-        { musicVol: 1, sfxVol: 1, builtin: false, tune, song: null },
-      ),
-      js = loud(left.length, i => left[i]);
-    assert.equal(js.length, py.length);
-    assert.ok(Math.max(...py) > 0.05, name);
-    const off = py.map((v, i) => Math.abs(v - js[i]));
-    // The noise of the drums differs, the notes do not.
-    assert.ok(Math.max(...off) < 0.05, `${name} ${Math.max(...off).toFixed(3)}`);
+    const how = { musicVol: 1, sfxVol: 1, builtin: false, tune: tuneOf(name), song: null },
+      [left] = mix(events, how);
+    assert.equal(left.length, 12 * 48000);
+    assert.ok(loud(left.subarray(96000, 384000)) > 0.05, name);
+    assert.ok(
+      left.every(v => Math.abs(v) <= 0.9),
+      name,
+    );
+    assert.ok(loud(left.subarray(-480)) < 0.001, name);
+    assert.deepEqual(mix(events, how)[0], left, `${name}: not the same twice`);
   }
   assert.equal(tuneOf('builtin'), null);
   assert.equal(tuneOf('constructor'), null);
 });
 
-test(
-  'a lower volume is heard as one, and the layers of the preview add up to the export',
-  { timeout: 60000 },
-  () => {
-    const dir = tempDir(),
-      json = path.join(dir, 'mix.json'),
-      wav = path.join(dir, 'mix.wav'),
-      pick = { pop: 'camera', arrive: 'bell', vehicles: true, outro: true },
-      leg = { t0: 1.5, t1: 3, t2: 6, by: 'car', pops: [3.2] },
-      events = { duration: 9, intro: 1.5, end: 6, outro: 6, clips: [], clipVol: 1, pick, legs: [leg] },
-      loud = x => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length),
-      /** The channels of a mix by the program of the server. */
-      python = (music, effects, layers) => {
-        fs.writeFileSync(json, JSON.stringify({ ...events, layers }));
-        execFileSync('python', [
-          '-X',
-          'utf8',
-          script('audio.py'),
-          json,
-          wav,
-          `${music}`,
-          `${effects}`,
-          'builtin',
-        ]);
-        const b = fs.readFileSync(wav),
-          n = b.readUInt16LE(22),
-          length = b.readUInt32LE(40) / 2 / n,
-          channels = Array.from({ length: n }, (_, c) =>
-            Float32Array.from({ length }, (_, i) => b.readInt16LE(44 + (i * n + c) * 2) / 32767),
-          );
-        return layers ? [...channels, [b.readFloatLE(b.length - 4)]] : channels;
-      },
-      page = (musicVol, sfxVol, layers) =>
-        mix({ ...events, layers }, { musicVol, sfxVol, builtin: true, tune: null, song: null });
-    for (const make of [python, page]) {
-      const full = loud(make(1, 1)[0]),
-        quiet = make(0.2, 0.2)[0];
-      assert.ok(loud(quiet) < full * 0.4, `${make.name}: ${loud(quiet)} of ${full}`);
-      assert.ok(loud(make(0.2, 1)[0]) < full * 0.75, make.name);
-      // As in web/editor/mixer.js; the start and the end fade a little differently.
-      const [music, , effects, , , , [level]] = make(1, 1, true);
-      for (let i = 48000; i < 48000 * 7; i += 97) {
-        const sum = Math.tanh((music[i] * 0.2 + effects[i] * 0.2) * 4 * 1.25) * level;
-        assert.ok(Math.abs(sum - quiet[i]) < 0.002, `${make.name} ${i}`);
-      }
-    }
-  },
-);
-
-test('the stamp comes down with the same sound in both versions', { timeout: 60000 }, () => {
-  const wav = path.join(tempDir(), 'stamp.wav');
-  execFileSync('python', ['-X', 'utf8', script('sfx.py'), 'stamp', wav]);
-  const b = fs.readFileSync(wav),
-    python = Array.from({ length: (b.length - 44) / 4 }, (_, i) => b.readInt16LE(44 + i * 4) / 32767),
-    [js] = preview('stamp'),
-    loud = x => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length);
-  assert.equal(js.length, python.length);
-  assert.ok(Math.abs(loud(js) - loud(python)) < 0.01);
+test('a lower volume is heard as one, and the layers of the preview add up to the export', () => {
+  const pick = { pop: 'camera', arrive: 'bell', vehicles: true, outro: true },
+    leg = { t0: 1.5, t1: 3, t2: 6, by: 'car', pops: [3.2] },
+    events = { duration: 9, intro: 1.5, end: 6, outro: 6, clips: [], clipVol: 1, pick, legs: [leg] },
+    make = (musicVol, sfxVol, layers) =>
+      mix({ ...events, layers }, { musicVol, sfxVol, builtin: true, tune: null, song: null });
+  const full = loud(make(1, 1)[0]),
+    quiet = make(0.2, 0.2)[0];
+  assert.ok(loud(quiet) < full * 0.4, `${loud(quiet)} of ${full}`);
+  assert.ok(loud(make(0.2, 1)[0]) < full * 0.75);
+  // As in web/editor/mixer.js; the start and the end fade a little differently.
+  const [music, , effects, , , , [level]] = make(1, 1, true);
+  for (let i = 48000; i < 48000 * 7; i += 97) {
+    const sum = Math.tanh((music[i] * 0.2 + effects[i] * 0.2) * 4 * 1.25) * level;
+    assert.ok(Math.abs(sum - quiet[i]) < 0.002, `${i}`);
+  }
 });
 
 test('the sharp parts of the map are cut where the engine puts them', () => {
