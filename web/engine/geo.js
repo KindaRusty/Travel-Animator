@@ -38,7 +38,7 @@ export const unwrap = (lon, ref) => {
 const paracel = p => p[0].every(([x, y]) => y > 15 && y < 17.6 && x > 110.8 && x < 113.2);
 
 /** Ground route through the bend points: shared by the video and the bend dialog, so both look identical. */
-export function groundCurve(a, b, via) {
+function groundCurve(a, b, via) {
   const curve = new THREE.CatmullRomCurve3(
     [a, ...(via || []).map(q => toVec(...q)), b],
     false,

@@ -18,6 +18,16 @@ inline const wchar_t* const kClass = L"TravelAnimatorWindow";
 inline const wchar_t* const kAppId = L"TravelAnimator.App";
 inline const wchar_t* const kExe = L"TravelAnimator.exe";
 
+// Messages shown before the page exists come in the language of Windows, as far as the app speaks it.
+inline const wchar_t* InWindowsLanguage(const wchar_t* en, const wchar_t* vi, const wchar_t* ja, const wchar_t* zh) {
+    switch (PRIMARYLANGID(GetUserDefaultUILanguage())) {
+    case LANG_VIETNAMESE: return vi;
+    case LANG_JAPANESE: return ja;
+    case LANG_CHINESE: return zh;
+    }
+    return en;
+}
+
 // Libraries come from System32 only: a planted DLL next to a downloaded installer is never loaded.
 // The linker option /DEPENDENTLOADFLAG:0x800 does the same for those loaded before this runs.
 inline void SafeLibraries() {

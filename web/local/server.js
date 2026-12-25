@@ -2,7 +2,6 @@
 // Requests arrive from web/local/sw.js; files live in the browser's private storage.
 import {
   problemInfo,
-  eventsProblem,
   fault,
   note,
   clipOK,
@@ -15,6 +14,8 @@ import {
   retry,
 } from '/web/shared.js';
 import {
+  audioProblem,
+  cancelJob,
   chosenSounds,
   cleanName,
   copyName,
@@ -22,7 +23,9 @@ import {
   isActive,
   isClip,
   isExport,
+  isExporting,
   jobView,
+  latestJob,
   lookFiles,
   newJob,
   oldCopies,
@@ -72,10 +75,15 @@ const send = (body, mime) => ({ type: 'file', body, mime });
 // Folders cannot be moved here, so a project in the trash stays where it is, with the time in this file beside it.
 const TRASH_MARK = 'trashed';
 const trashedAt = async id => +(await (await read(at(id, TRASH_MARK)))?.text()) || 0;
-async function load(id, trashed = false) {
+async function readProject(id) {
   const file = await read(at(id, 'project.json'));
-  if (!file || !!(await trashedAt(id)) !== trashed) throw bad('e.noProject', 404);
+  if (!file) throw bad('e.noProject', 404);
   return upgradeProject(JSON.parse(await file.text()));
+}
+async function load(id, trashed = false) {
+  const project = await readProject(id);
+  if (!!(await trashedAt(id)) !== trashed) throw bad('e.noProject', 404);
+  return project;
 }
 const store = (id, project) => write(at(id, 'project.json'), JSON.stringify(project));
 async function newId(name) {
@@ -108,15 +116,18 @@ async function saveNow(id, project) {
 const history = async id => (await list(at(id, 'history'))).map(f => parseInt(f.name));
 const folders = async () => (await list('projects')).filter(f => f.isFolder).map(f => f.name);
 async function listProjects() {
-  const found = [];
-  for (const id of await folders())
-    if (!(await trashedAt(id)))
+  // All at once: one after the other, a hundred projects take half a second.
+  const found = await Promise.all(
+    (await folders()).map(async id => {
+      if (await trashedAt(id)) return;
       try {
-        found.push(summary(id, await load(id)));
+        return summary(id, await readProject(id));
       } catch (e) {
         console.warn('Skipped project', id, e.message);
       }
-  return found.sort((a, b) => b.updated - a.updated);
+    }),
+  );
+  return found.filter(Boolean).sort((a, b) => b.updated - a.updated);
 }
 async function sizeOf(path) {
   let sum = 0;
@@ -417,10 +428,12 @@ async function startJob(id, { langs, quality }) {
 }
 /** The finished videos of all projects, the newest first. */
 async function allExports() {
-  const found = [];
-  for (const { id, name, covers } of await listProjects())
-    for (const f of await listExports(id)) found.push({ ...f, id, name, cover: covers[0] || '' });
-  return found.sort((a, b) => b.time - a.time);
+  const found = await Promise.all(
+    (await listProjects()).map(async ({ id, name, covers }) =>
+      (await listExports(id)).map(f => ({ ...f, id, name, cover: covers[0] || '' })),
+    ),
+  );
+  return found.flat().sort((a, b) => b.time - a.time);
 }
 async function listExports(id) {
   const files = [];
@@ -488,7 +501,7 @@ async function projects([, , id, action, file], query, method, body, signal) {
     if (method === 'PUT') return json(await save(id, await data()));
     if (method === 'DELETE') {
       await load(id);
-      if ([...jobs.values()].some(j => j.project.id === id && isActive(j))) throw bad('e.busyDelete', 409);
+      if (isExporting(jobs.values(), id)) throw bad('e.busyDelete', 409);
       if (query.has('forever')) await remove(at(id));
       else await write(at(id, TRASH_MARK), String(Date.now()));
       return json({ ok: true });
@@ -502,7 +515,7 @@ async function projects([, , id, action, file], query, method, body, signal) {
   if (action === 'audio' && method === 'POST') {
     const { audio, events } = await data(),
       project = { ...(await load(id)), audio },
-      wrong = problemInfo(project) || (eventsProblem(events) && note('p.events'));
+      wrong = audioProblem(project, events);
     if (wrong) throw invalid(wrong);
     return send(media.wav(await mixAudio(project, events)), 'audio/wav');
   }
@@ -513,8 +526,7 @@ async function projects([, , id, action, file], query, method, body, signal) {
       return json({ ok: true });
     }
     if (!get) return json(jobView(await startJob(id, await data())));
-    const mine = [...jobs.values()].filter(j => j.project.id === id);
-    return json({ files: await listExports(id), job: mine.map(jobView).at(-1) || null });
+    return json({ files: await listExports(id), job: latestJob(jobs.values(), id) });
   }
   if (action === 'folder' && method === 'POST') {
     window.TA?.openVideos();
@@ -570,10 +582,7 @@ async function handle(address, method, body, signal) {
     const job = jobs.get(segments[2]);
     if (!job) throw bad('e.notFound', 404);
     if (segments[3] === 'project') return json(job.project);
-    if (method === 'DELETE') {
-      job.stop.abort();
-      if (job.status === 'queued') job.status = 'cancelled';
-    }
+    if (method === 'DELETE') cancelJob(job);
     return json(jobView(job));
   }
   if (area === 'sfx') {

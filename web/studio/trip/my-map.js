@@ -5,7 +5,7 @@ import { useFont } from '/web/engine/files.js';
 import { ISLAND_DOTS, legBetween, loadWorld, toVec } from '/web/engine/geo.js';
 import { drawPoster } from '/web/engine/poster.js';
 import { THEMES } from '/web/engine/themes.js';
-import { locale, mark, t as T, uiLang } from '/web/i18n.js';
+import { locale, t as T, uiLang } from '/web/i18n.js';
 import { LOOKS, textIn } from '/web/shared.js';
 import { ART } from '../art.js';
 import { api, esc, guard, say } from '../base.js';

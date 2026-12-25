@@ -19,13 +19,16 @@ for (const f of ['earth16k.jpg', 'region.jpg', 'japan.jpg', 'half', 'places.json
   copy(`assets/${f}`);
 webModules(root, target);
 
-// puppeteer-core and everything it depends on.
+// puppeteer-core and everything it depends on, without what Node cannot run: sources and types in TypeScript, source
+// maps, read-me files, and the builds for a browser page.
+const UNUSED =
+  /\.(map|ts|mts|cts|tsx|tsbuildinfo|pdl)$|[\\/](readme|changelog|history)\.md$|[\\/]es5-iife([\\/]|$)|[\\/]zod[\\/]src([\\/]|$)|[\\/]puppeteer-core[\\/]src([\\/]|$)/i;
 const seen = new Set();
 const add = name => {
   if (seen.has(name)) return;
   seen.add(name);
   const info = JSON.parse(fs.readFileSync(path.join(root, 'node_modules', name, 'package.json'), 'utf8'));
-  copy(`node_modules/${name}`, undefined, f => !/\.(map|d\.ts|d\.mts|d\.cts|tsbuildinfo)$/.test(f));
+  copy(`node_modules/${name}`, undefined, f => !UNUSED.test(f));
   for (const dep of Object.keys(info.dependencies || {}))
     if (fs.existsSync(path.join(root, 'node_modules', dep))) add(dep);
 };

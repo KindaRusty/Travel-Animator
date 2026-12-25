@@ -34,8 +34,8 @@ export const NEWS = [
         go: 'newtext',
         en: 'Write your plan understands “Day 1”, “tomorrow” and “next Friday”, and asks about names it does not know',
         vi: 'Viết lịch trình hiểu “Ngày 1”, “mai”, “thứ sáu tuần sau”, và hỏi lại tên chưa nhận ra',
-        ja: '文章からの旅程作成が「1日目」「明日」「来週の金曜日」に対応。知らない名前はたずねます',
-        zh: '“用文字写行程”能看懂“第一天”“明天”“下周五”，不认识的名字会问你',
+        ja: '「予定を入力」が「1日目」「明日」「来週の金曜日」に対応。知らない名前はたずねます',
+        zh: '“输入行程”能看懂“第一天”“明天”“下周五”，不认识的名字会问你',
       },
       {
         demo: 'find',

@@ -35,7 +35,7 @@ useStyle();
 
 /** The area social apps cover, drawn over the preview only; the choice stays for the next visit. */
 const SAFE = 'studio.safe';
-export function showSafeArea(on) {
+function showSafeArea(on) {
   localStorage.setItem(SAFE, on ? '1' : '');
   document.getElementById('safearea').hidden = !on;
   document.getElementById('safe').setAttribute('aria-pressed', on);

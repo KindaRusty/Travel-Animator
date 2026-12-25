@@ -57,15 +57,9 @@ try {
   if (onWeb) afterStart();
 } catch (e) {
   console.error(e);
-  if (onWeb) {
-    const { t } = await import('/web/i18n.js');
-    document.body.className = 'sorry';
-    const said = document.createElement('p');
-    said.textContent = t('web.old', { error: e.message });
-    document.body.replaceChildren(said);
-  } else
-    document.body.textContent =
-      'Please update "Android System WebView" in the Play Store, then open the app again. (' +
-      e.message +
-      ')';
+  const { t } = await import('/web/i18n.js'),
+    said = document.createElement('p');
+  document.body.className = 'sorry';
+  said.textContent = t(onWeb ? 'web.old' : 'web.oldPhone', { error: e.message });
+  document.body.replaceChildren(said);
 }

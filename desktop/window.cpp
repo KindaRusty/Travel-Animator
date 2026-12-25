@@ -240,8 +240,11 @@ static void SetUp(HWND h) {
 }
 
 static void StartWeb(HWND h) {
-    static const wchar_t* const kNoWebView =
-        L"The window could not open: the Microsoft Edge WebView2 Runtime is missing.";
+    static const wchar_t* const kNoWebView = InWindowsLanguage(
+        L"The window could not open: the Microsoft Edge WebView2 Runtime is missing.",
+        L"Kh\u00f4ng m\u1edf \u0111\u01b0\u1ee3c c\u1eeda s\u1ed5: m\u00e1y thi\u1ebfu Microsoft Edge WebView2 Runtime.",
+        L"ウィンドウを開けません。Microsoft Edge WebView2 Runtime がありません。",
+        L"无法打开窗口：缺少 Microsoft Edge WebView2 Runtime。");
     auto opt = Microsoft::WRL::Make<CoreWebView2EnvironmentOptions>();
     std::wstring args = L"--force_high_performance_gpu --autoplay-policy=no-user-gesture-required --disable-features=Translate"
         // An export goes on at full speed while the window is minimised or covered.
@@ -290,8 +293,12 @@ static LRESULT CALLBACK Proc(HWND h, UINT m, WPARAM w, LPARAM l) {
     }
     case WM_READY:
         if (w) { g_ready = true; Go(); }
-        else Fail(h, L"The studio server did not start. See the log:\n\n" +
-                         (g_home / L"log.txt").wstring());
+        else Fail(h, std::wstring(InWindowsLanguage(
+            L"The studio server did not start. See the log:",
+            L"Ch\u01b0a kh\u1edfi \u0111\u1ed9ng \u0111\u01b0\u1ee3c app. Xem file nh\u1eadt k\u00fd:",
+            L"アプリを起動できませんでした。ログを確認してください：",
+            L"应用未能启动。请查看日志：")) +
+                         L"\n\n" + (g_home / L"log.txt").wstring());
         return 0;
     case WM_CLOSE:
         // The page saves first and asks when a video is being exported. A page that does not answer

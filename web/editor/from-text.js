@@ -1,7 +1,7 @@
 // Legs made from a plan in words (web/studio/trip/trip-from-text.js): in the open project, or as a new one.
 import { openMade } from '/web/editor/photos.js';
-import { pairNow, placeOf, state, update } from '/web/editor/state.js';
-import { addLegs, askPlace } from '/web/editor/stops.js';
+import { pairNow, placeOf, state } from '/web/editor/state.js';
+import { addLegs, askPlace, showLegs } from '/web/editor/stops.js';
 import { reveal } from '/web/editor/timeline.js';
 import { api, say, uid } from '/web/studio/base.js';
 import { describeTrip } from '/web/studio/trip/trip-from-text.js';
@@ -17,13 +17,7 @@ export async function legsFromText() {
     trip = await describeTrip({ hasLegs: count > 0, start: placeOf(count - 1), askPlace });
   if (!trip || state.project?.id !== pid) return;
   const legs = asLegs(trip);
-  update(p => {
-    const first = trip.replace ? 0 : p.stops.length;
-    addLegs(p, legs, trip.replace);
-    state.sel = Math.min(first, p.stops.length - 1);
-    state.pic = 0;
-    state.tab = 'trip';
-  });
+  showLegs(legs, trip.replace);
   say('auto.done', { n: legs.length, more: '' }, 4000);
   reveal();
 }

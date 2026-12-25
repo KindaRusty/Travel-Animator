@@ -1,6 +1,7 @@
 // Builds the version of the studio that needs no server (used by the Android app and the website):
 //   node tools/build-www.mjs <target folder>
-// Files are written over the previous build; only web/, and assets/ when it is made again, are emptied first.
+// Files are written over the previous build; web/ and node_modules/, and assets/ when it is made again, are emptied
+// first.
 // Needs Python with Pillow and numpy, for the smaller map pictures and the ambient sounds.
 import fs from 'node:fs';
 import path from 'node:path';
@@ -28,7 +29,13 @@ if (started === page) throw new Error('index.html: app.js not found');
 fs.writeFileSync(out('index.html'), started);
 
 // Slow and rarely different: made once per target folder, and again when their recipe changes.
-const recipe = ['tools/www_assets.py', 'tools/map_pictures.py', 'server/python/sfx.py', 'assets/places.json']
+const recipe = [
+  'tools/build-www.mjs',
+  'tools/www_assets.py',
+  'tools/map_pictures.py',
+  'server/python/sfx.py',
+  'assets/places.json',
+]
   .map(f => fs.statSync(from(f)).mtimeMs)
   .join();
 const made = target + '-assets.txt';
@@ -53,6 +60,8 @@ if (!fs.existsSync(out('assets')) || !fs.existsSync(made) || fs.readFileSync(mad
       'libvorbis',
       '-q:a',
       '5',
+      '-fflags',
+      '+bitexact', // The same bytes every time: a visitor does not download them again.
       ogg,
     ]);
   }

@@ -109,7 +109,7 @@ export const GUIDE = [
         ],
         zh: [
           '从 Google 地图找回旧行程',
-          '{type.btn}窗口里有{past.btn}按钮。先在手机上导出时间线，再打开该文件。应用会找出离家超过 60 公里的每趟旅行供你选择。',
+          '{type.btn}窗口里有{past.btn}按钮。先在手机上导出时间轴，再打开该文件。应用会找出离家超过 60 公里的每趟旅行供你选择。',
         ],
       },
     ],
@@ -157,7 +157,7 @@ export const GUIDE = [
         ],
         ja: [
           '乗り物と日付を選ぶ',
-          '{trip.by}で飛行機、列車、車、バス、バイク、船、徒歩から選びます。それぞれ線と音が違います。日付はそのすぐ上です。',
+          '{trip.by}で飛行機、電車、車、バス、バイク、船、徒歩から選びます。それぞれ線と音が違います。日付はそのすぐ上です。',
         ],
         zh: [
           '选择交通工具和日期',
@@ -312,11 +312,11 @@ export const GUIDE = [
         ],
         ja: [
           '場所に音をつける',
-          '{sound.here}には波、雨、鳥の声、風、夜の虫、にぎやかな通り、たき火の音があります。自分のファイルも使えます。',
+          '{sound.here}には波の音、雨、鳥のさえずり、風、夜の虫の声、街の雑踏、焚き火があります。自分のファイルも使えます。',
         ],
         zh: [
           '给地方配上声音',
-          '{sound.here}里有海浪、雨声、鸟鸣、风声、夜晚虫鸣、热闹街道和篝火。也可以添加自己的文件。',
+          '{sound.here}里有海浪、雨声、鸟鸣、风声、夜间虫鸣、闹市和篝火。也可以添加自己的文件。',
         ],
       },
     ],
@@ -527,7 +527,7 @@ export const GUIDE = [
           'Markers on the map',
           'Open {style.pin} and choose a dot, a pin, the flag of the country or a heart.',
         ],
-        ja: ['地図の目印', '{style.pin}を開き、丸、ピン、国旗、ハートから選びます。'],
+        ja: ['地図のマーク', '{style.pin}を開き、点、ピン、国旗、ハートから選びます。'],
         zh: ['地图标记', '打开{style.pin}，选择圆点、图钉、国旗或爱心。'],
       },
       {
@@ -549,7 +549,7 @@ export const GUIDE = [
         ],
         zh: [
           '到达时盖上护照印章',
-          '打开{style.stamp}，选择形状和墨水颜色。印章上有国家、地点和这一段的日期。',
+          '打开{style.stamp}，选择形状和印泥颜色。印章上有国家、地点和这一段的日期。',
         ],
       },
       {
@@ -616,7 +616,7 @@ export const GUIDE = [
         press: '#panel [data-act=show]',
         vi: [
           'Bật, tắt những gì hiện trên video',
-          'Mục {st.show} ở cuối thẻ {tab.style} bật tắt màn hình mở đầu, ngày tháng, bộ đếm, quốc kỳ, tên thành phố và màn hình tổng kết.',
+          'Mục {st.show} ở cuối thẻ {tab.style} bật tắt màn hình mở đầu, ngày tháng, bộ đếm, quốc kỳ, tên thành phố và màn hình kết.',
         ],
         en: [
           'Switch parts of the video on or off',
@@ -694,7 +694,7 @@ export const GUIDE = [
           'Press {cap.btn} to have them written from the hour of each photo. To write your own, select a photo on the tab {tab.trip} and use the field {trip.caption}. Yours are never changed.',
         ],
         ja: [
-          '写真に説明をつける',
+          '写真にキャプションをつける',
           '{cap.btn}を押すと撮影時刻から書いてくれます。自分で書くには{tab.trip}タブで写真を選び、{trip.caption}に入力します。自分で書いたものは変更されません。',
         ],
         zh: [

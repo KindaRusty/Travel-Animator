@@ -1,6 +1,6 @@
 // What both servers do in the same way: server/ on Windows, web/local/server.js inside the page. Nothing here
 // touches a file; each server reads and writes in its own manner.
-import { VIDEO_LANGS, newProject, problemInfo, strip } from './shared.js';
+import { VIDEO_LANGS, eventsProblem, newProject, note, problemInfo, strip } from './shared.js';
 
 // ───────── projects ─────────
 /** The start of a new project's id; the server adds a number when it is taken. */
@@ -55,7 +55,7 @@ export function oldCopies(times, now = Date.now()) {
 
 // ───────── uploads ─────────
 // The kind of a file is decided by its first 16 bytes, given as a string with one character for each byte.
-export const UPLOAD_KINDS = {
+const UPLOAD_KINDS = {
   image: {
     max: 60,
     exts: {
@@ -103,8 +103,19 @@ export const chosenSounds = audio => ({
   outro: audio.outroSfx !== false,
 });
 
+/** What is wrong with a project and the timeline its soundtrack is asked for, or nothing. */
+export const audioProblem = (project, events) =>
+  problemInfo(project) || (eventsProblem(events) && note('p.events'));
+
 // ───────── export jobs ─────────
 export const isActive = job => ['queued', 'running'].includes(job.status);
+/** True while a video of this project is waiting or being made. */
+export const isExporting = (jobs, id) => [...jobs].some(j => j.project.id === id && isActive(j));
+/** Stops a job; one that is still waiting will not start. */
+export function cancelJob(job) {
+  job.stop.abort();
+  if (job.status === 'queued') job.status = 'cancelled';
+}
 /** Adds a job and forgets the oldest finished ones. */
 export function addJob(jobs, job) {
   jobs.set(job.id, job);
@@ -119,12 +130,17 @@ export const jobView = j => ({
   // `draw`: the page should draw this one (web/editor/export-frame.js).
   items: j.items.map(({ drawing, ...item }) => ({ ...item, ...(drawing?.open && { draw: true }) })),
 });
+/** The newest job of a project, or null. */
+export const latestJob = (jobs, id) => {
+  const job = [...jobs].findLast(j => j.project.id === id);
+  return job ? jobView(job) : null;
+};
 /** A job for one project, one video for each language: { job }, or { refused } with the key of a message. */
 export function newJob(project, asked, jobs) {
   if (!project.stops.length) return { refused: 'e.needStop' };
   const langs = VIDEO_LANGS.filter(l => asked?.includes(l));
   if (!langs.length) return { refused: 'e.needLang' };
-  if ([...jobs].some(j => j.project.id === project.id && isActive(j))) return { refused: 'e.exporting' };
+  if (isExporting(jobs, project.id)) return { refused: 'e.exporting' };
   const two = n => String(n).padStart(2, '0'),
     d = new Date(),
     day = `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}`,

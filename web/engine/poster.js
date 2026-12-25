@@ -8,7 +8,7 @@ import { textIn } from '/web/shared.js';
 import { clamp, mix } from '/web/engine/math.js';
 
 /** Sizes in pixels: A4 at 300 dots per inch, and the whole screen of a phone. */
-export const POSTERS = { a4: [2480, 3508], phone: [2160, 3840] };
+const POSTERS = { a4: [2480, 3508], phone: [2160, 3840] };
 
 /** Lines of at most `width` pixels out of pieces that stay whole. */
 function wrap(c, pieces, joint, width) {

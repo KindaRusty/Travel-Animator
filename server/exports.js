@@ -1,7 +1,7 @@
 // The export queue: one video is made at a time.
 import fs from 'node:fs';
 import path from 'node:path';
-import { addJob, isActive, isExport, newJob } from '../web/server-rules.js';
+import { addJob, isExport, isExporting, newJob } from '../web/server-rules.js';
 import { coverSide, formatOf, frameOf, isVideo } from '../web/shared.js';
 import { Bad, reply } from './errors.js';
 import { BASE, projectPath } from './paths.js';
@@ -15,7 +15,7 @@ import * as video from './video.js';
 export const jobs = new Map();
 let chain = Promise.resolve();
 /** True while a video of this project is waiting or being made. */
-export const exporting = id => [...jobs.values()].some(j => j.project.id === id && isActive(j));
+export const exporting = id => isExporting(jobs.values(), id);
 /** Queues an export; jobs run one at a time. */
 export function startJob(id, { langs, quality, here }) {
   const project = loadProject(id);

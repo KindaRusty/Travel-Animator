@@ -58,7 +58,7 @@ The server refuses a save made from an older copy (`rev`), so two open windows d
 | news of a version | `web/lang/news.js`; a moving picture is a drawing in `web/home/demos/` with its movement in `demos.css` |
 | a key | a line in `KEYS` of `web/editor/shortcuts.js`; the list on screen is made from it |
 | an icon | `tools/brand/icons.js`, then `node tools/brand.mjs` |
-| map data or a library | its licence in `THIRD-PARTY-NOTICES.md`; the lists in `desktop/pack.mjs` and `tools/build-www.mjs` |
+| map data or a library | its licence in `THIRD-PARTY-NOTICES.md`; the lists in `desktop/pack.mjs` and `tools/web-files.mjs` |
 
 ## Tools that propose
 

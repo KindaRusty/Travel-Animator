@@ -30,7 +30,7 @@ The build needs `assets/` (map data, not in git), so it runs on the owner's comp
 | `web/local/web.js` | checks the browser, new versions, sharing, installing |
 | `web/studio/web-page.js` | what the page shows only on the website |
 
-- **Size.** About 0.8 MB to open the first page, 9 to 10 MB until the first project is on screen, 28 MB with everything. Files are downloaded when first needed. **Settings, On this device** downloads the rest for use without a network.
+- **Size.** About 0.9 MB to open the first page, 8 MB until the first project is on screen, 16 MB with everything (as sent, compressed). Files are downloaded when first needed. **Settings, On this device** downloads the rest for use without a network.
 - **New versions.** The page keeps running the version it started with. When a new one is ready it shows a card; the change happens when the person agrees or has closed all tabs. Only changed files are downloaded, and a file that does not match its hash is not kept.
 - **Nothing is sent.** The content security policy forbids connections to other sites.
 - **Testing on this computer.** Any static server works, if it serves `dist/web` under `/app/`. A service worker needs `https` or `localhost`.

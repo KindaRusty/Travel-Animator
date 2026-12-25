@@ -65,3 +65,13 @@ export function addLegs(p, legs, replace) {
     p.stops.push({ ...leg, to: same ? same.id : keep(p, place) });
   }
 }
+/** New legs in the open project: the first of them is selected. */
+export function showLegs(legs, replace) {
+  update(p => {
+    const first = replace ? 0 : p.stops.length;
+    addLegs(p, legs, replace);
+    state.sel = Math.min(first, p.stops.length - 1);
+    state.pic = 0;
+    state.tab = 'trip';
+  });
+}

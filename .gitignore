@@ -1,6 +1,6 @@
 # Private data: photos, projects, videos, itineraries
 projects/
-photos/
+/photos/
 output/
 trip*.json
 # Downloaded, or can be made again

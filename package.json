@@ -1,7 +1,7 @@
 {
   "name": "travel-animator",
   "version": "1.4.0",
-  "description": "Turns a trip into a vertical map video",
+  "description": "Turns a trip into a map video",
   "license": "GPL-3.0-only",
   "private": true,
   "repository": "github:KindaRusty/travel-animator",

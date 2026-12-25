@@ -72,7 +72,8 @@ const follow = file => {
   for (const [, from] of files
     .get(file)
     .toString('utf8')
-    .matchAll(/^(?:import|export)\b[^'"`;]*?['"]([^'"]+)['"]/gm))
+    // Only imports: an exported function that names a file is not one.
+    .matchAll(/^(?:import\s+(?:[^'"`;]*?\bfrom\s+)?|export\s+[^'"`;=(]*?\bfrom\s+)['"]([^'"]+)['"]/gm))
     if (from === 'three') follow('node_modules/three/build/three.module.js');
     else
       follow(
@@ -107,7 +108,7 @@ files.set(
       id: base,
       name: 'Travel Animator',
       short_name: 'Travel Animator',
-      description: 'Turns a trip into a vertical map video, on your own device',
+      description: 'Turns a trip into a map video, on your own device',
       start_url: base,
       scope: base,
       display: 'standalone',

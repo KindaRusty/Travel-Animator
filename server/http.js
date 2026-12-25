@@ -4,8 +4,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
 import { pipeline } from 'node:stream/promises';
-import { isClip, jobView } from '../web/server-rules.js';
-import { SFX_NAMES, eventsProblem, note, problemInfo } from '../web/shared.js';
+import { audioProblem, cancelJob, isClip, jobView, latestJob } from '../web/server-rules.js';
+import { SFX_NAMES, note } from '../web/shared.js';
 import { addCjk, nearestPlace, search, townsIn, withSights } from '../web/places.js';
 import { readTrip } from '../web/trip-text.js';
 import { upgradeProject } from '../web/upgrade.js';
@@ -136,7 +136,7 @@ async function serveProjects(req, res, [, , id, action, file], query) {
   if (action === 'audio' && method === 'POST') {
     const asked = await readBody(req);
     const project = { ...loadProject(id), audio: asked.audio };
-    const bad = problemInfo(project) || (eventsProblem(asked.events) && note('p.events'));
+    const bad = audioProblem(project, asked.events);
     const stop = new AbortController();
     if (bad) throw invalid(bad);
     res.on('close', () => stop.abort());
@@ -148,8 +148,7 @@ async function serveProjects(req, res, [, , id, action, file], query) {
       return json({ ok: true });
     }
     if (!get) return json(jobView(startJob(id, await readBody(req))));
-    const mine = [...jobs.values()].filter(j => j.project.id === id);
-    return json({ files: listExports(id), job: mine.map(jobView).at(-1) || null });
+    return json({ files: listExports(id), job: latestJob(jobs.values(), id) });
   }
   if (action === 'folder' && method === 'POST') {
     const dir = projectPath(id, 'exports');
@@ -223,10 +222,7 @@ async function handle(req, res) {
     if (segments[3] === 'project') return json(job.project);
     if (segments[3] === 'draw')
       return json(await takeDrawing(req, job.items[segments[4]]?.drawing, segments[5], query));
-    if (method === 'DELETE') {
-      job.stop.abort();
-      if (job.status === 'queued') job.status = 'cancelled';
-    }
+    if (method === 'DELETE') cancelJob(job);
     return json(jobView(job));
   }
   if (area === 'sfx' && get) {

@@ -1,7 +1,7 @@
 // Styles the user keeps for later projects, in the settings of this device.
 
 const KEY = 'studio.styles';
-export const MAX_STYLES = 12;
+const MAX_STYLES = 12;
 /** The kept styles: [{ name, style, stamp }]. */
 export function myStyles() {
   try {

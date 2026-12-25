@@ -444,9 +444,11 @@ static std::wstring Page() {
 static fs::path Profile() { return fs::temp_directory_path() / L"TravelAnimator-setup"; }
 
 static void StartWeb() {
-    static const wchar_t* const kMissing =
-        L"Travel Animator needs the Microsoft Edge WebView2 Runtime, which is missing on this computer.\n\n"
-        L"Install it from Microsoft's website, then start this program again.";
+    static const wchar_t* const kMissing = InWindowsLanguage(
+        L"Travel Animator needs the Microsoft Edge WebView2 Runtime, which is missing on this computer.\n\nInstall it from Microsoft's website, then start this program again.",
+        L"Travel Animator c\u1ea7n Microsoft Edge WebView2 Runtime, nh\u01b0ng m\u00e1y n\u00e0y ch\u01b0a c\u00f3.\n\nH\u00e3y c\u00e0i t\u1eeb trang web c\u1ee7a Microsoft r\u1ed3i ch\u1ea1y l\u1ea1i ch\u01b0\u01a1ng tr\u00ecnh n\u00e0y.",
+        L"Travel Animator には Microsoft Edge WebView2 Runtime が必要ですが、このパソコンにはありません。\n\nMicrosoft の公式サイトからインストールして、このプログラムをもう一度実行してください。",
+        L"Travel Animator 需要 Microsoft Edge WebView2 Runtime，但这台电脑上没有。\n\n请从 Microsoft 官网安装，然后重新运行本程序。");
     auto opt = Microsoft::WRL::Make<CoreWebView2EnvironmentOptions>();
 #ifdef UPDATE_TEST
     wchar_t debug[16];

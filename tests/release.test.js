@@ -39,3 +39,11 @@ test('private keys are ignored by git', () => {
   for (const f of ['desktop/key/update-key.pem', 'android/key/release.keystore', 'android/key/password.txt'])
     assert.equal(execFileSync('git', ['check-ignore', f], { cwd: ROOT }).toString().trim(), f);
 });
+
+test('git leaves out no source file', () => {
+  // A rule for private photos once hid the folder web/studio/photos.
+  const hidden = execFileSync('git', ['ls-files', '-oi', '--exclude-standard', 'web', 'server', 'tests'], {
+    cwd: ROOT,
+  });
+  assert.equal(String(hidden), '');
+});

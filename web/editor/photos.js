@@ -1,7 +1,7 @@
 // Photos: added to a stop, or turned into a whole trip.
 import { hasFiles } from '/web/editor/scrub.js';
 import { pairNow, placeOf, state, update } from '/web/editor/state.js';
-import { addLegs, askPlace } from '/web/editor/stops.js';
+import { addLegs, askPlace, showLegs } from '/web/editor/stops.js';
 import { reveal } from '/web/editor/timeline.js';
 import { home } from '/web/home/home.js';
 import { errorText, t as T } from '/web/i18n.js';
@@ -126,13 +126,7 @@ export async function legsFromPhotos() {
   const legs = await uploadTrip(trip, pid);
   if (!legs) return;
   if (state.project?.id !== pid) return say('up.unfinished');
-  update(p => {
-    const first = trip.replace ? 0 : p.stops.length;
-    addLegs(p, legs, trip.replace);
-    state.sel = Math.min(first, p.stops.length - 1);
-    state.pic = 0;
-    state.tab = 'trip';
-  });
+  showLegs(legs, trip.replace);
   sayAdded(legs);
   reveal();
 }

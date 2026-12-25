@@ -9,4 +9,3 @@ import trip from './trip.js';
 
 const DEMOS = { ...app, ...start, ...trip, ...look, ...film };
 export const demo = name => DEMOS[name]();
-export const DEMO_NAMES = Object.keys(DEMOS);
