@@ -7,6 +7,7 @@ import vi from '../web/lang/vi.js';
 import en from '../web/lang/en.js';
 import ja from '../web/lang/ja.js';
 import zh from '../web/lang/zh.js';
+import { NEWS, newsAfter } from '../web/lang/news.js';
 import {
   WAYS,
   LOOKS,
@@ -73,6 +74,7 @@ test('English labels match shared.js; every used key is in the dictionary', () =
       'web/studio/trip',
       'web/studio/files',
       'web/editor',
+      'web/home',
       'web/editor/actions',
       'web/engine',
     ].flatMap(d =>
@@ -95,6 +97,32 @@ test('English labels match shared.js; every used key is in the dictionary', () =
   assert.deepEqual(
     used.filter(k => !Object.hasOwn(vi, k)),
     [],
+  );
+});
+
+test('the news: four languages, pictures that exist, this version among them', () => {
+  const pictures = [...read('web/home/demos.js').matchAll(/^  (\w+): \(\) =>/gm)].map(m => m[1]),
+    { version } = JSON.parse(read('package.json'));
+  for (const n of NEWS) {
+    assert.ok(!Number.isNaN(Date.parse(n.date)) && n.items.length, n.version);
+    for (const i of n.items) {
+      for (const l of ['en', 'vi', 'ja', 'zh']) assert.ok(i[l], `${n.version} ${l}`);
+      if (i.demo) assert.ok(pictures.includes(i.demo), i.demo);
+      if (i.go) assert.ok(en['tab.' + i.go] || ['new', 'newtext', 'newphotos', 'map'].includes(i.go), i.go);
+    }
+  }
+  assert.ok(
+    NEWS.some(n => n.version === version),
+    `Put version ${version} on top of web/lang/news.js`,
+  );
+  const list = ['3', '2', '1'].map(v => ({ version: v }));
+  assert.deepEqual(
+    ['3', '1', null].map(seen =>
+      newsAfter(seen, list)
+        .map(n => n.version)
+        .join(),
+    ),
+    ['', '3,2', '3'],
   );
 });
 

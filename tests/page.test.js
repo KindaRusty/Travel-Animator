@@ -314,6 +314,26 @@ test('settings: one or two video languages', { timeout: 120000 }, async () => {
   assert.equal(await toggle(), 0);
 });
 
+test('the pages of the menu, and a new thing opened from the news', { timeout: 120000 }, async () => {
+  await page.goto(S.base);
+  await page.reload();
+  await page.waitForFunction(() => document.querySelectorAll('.sums dd').length === 4, { timeout: 60000 });
+  for (const [name, sel] of [
+    ['projects', '#openfile'],
+    ['map', '#mapshown canvas'],
+    ['news', '.version'],
+  ]) {
+    await click(`#rail [data-page=${name}]`);
+    await page.waitForSelector('#page ' + sel, { timeout: 60000 });
+    assert.equal(await page.$eval('#rail [aria-current=page]', a => a.dataset.page), name);
+  }
+  await click('#page [data-go=music]');
+  await page.waitForSelector('#editor:not([hidden]) [data-tab=music][aria-selected=true]', {
+    timeout: 60000,
+  });
+  assert.match(await page.evaluate(() => location.hash), /^#\/[^/]+$/);
+});
+
 test('a project from photos, then through a file into a second one', { timeout: 300000 }, async () => {
   await page.goto(S.base);
   await page.reload();

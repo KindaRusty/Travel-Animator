@@ -28,7 +28,7 @@
 
 ## Page language
 
-The menu in the top right corner (on the first page and in the editor) switches the page between Vietnamese, English, Japanese and Chinese. The first time, the page follows the browser language; after that it remembers your choice. You can switch at any moment, even while playing, uploading or exporting.
+The list of languages (in the menu, on phones at the top right, and at the top right of the editor) switches the page between Vietnamese, English, Japanese and Chinese. The first time, the page follows the browser language; after that it remembers your choice. You can switch at any moment, even while playing, uploading or exporting.
 
 The page language is separate from the text in the video. Places can be searched in any of the four languages, whatever the language of the page.
 
@@ -48,9 +48,18 @@ Choose a **Second language** to make the same video in two languages:
 
 Removing a language keeps the text already typed. The choice is saved with the project and becomes the default of new ones. The list of places has Vietnamese and English names for all, and Japanese and Chinese ones for most larger towns. Where one is missing, the English name is shown; type another in the place dialog.
 
+## The pages
+
+The menu is at the left, on phones at the bottom:
+
+- **Home**: go on with the project you edited last, begin a trip in one of three ways, and see how many countries, places and kilometres your trips add up to.
+- **Projects**: all projects, to open, duplicate, save as a file or delete.
+- **My map**: every trip on one map.
+- **What's new**: what came with each version. After an update the app shows the news once by itself. **Try it** opens the place where the new thing is.
+
 ## Make a video
 
-1. **Create a project**: name it and choose the starting place. Style, fonts and music can be copied from an older project.
+1. **New project**: name it and choose the starting place. Style, fonts and music can be copied from an older project.
 2. **Add a leg**: type the destination, with or without diacritics, or click a town name on the map. For a small place without a name, zoom in and click to drop a pin, or paste coordinates.
 3. **Drop photos and videos** onto the leg, at most 6 per place. Photos: JPG, PNG, WebP, HEIC. Videos: MP4, MOV, M4V, at most 500 MB and 10 minutes. For a video, **Trim clip** picks 1 to 8 seconds and turns its sound on or off. **Crop, blur** crops the frame or hides private areas; it works for photos and videos.
 4. Press **Play** to preview.
@@ -110,7 +119,7 @@ The app works out where you lived in each month. Every time you were more than 6
 
 ## My map
 
-**My map** on the first page joins all projects on this device into one map: the countries, places and trips, and the kilometres of all of them. Choose a theme and a year, leave out trips you do not want, and save the picture for A4 or for a screen. The year of a trip is that of its first date. **Share** opens the share menu of the device, where it has one; nothing is sent before you pick someone there.
+**My map** in the menu joins all projects on this device into one map: the countries, places and trips, and the kilometres of all of them. Choose a theme and a year, leave out trips you do not want, and save the picture for A4 or for a screen. The year of a trip is that of its first date. **Share** opens the share menu of the device, where it has one; nothing is sent before you pick someone there.
 
 ## Recorded routes and captions
 
@@ -164,7 +173,7 @@ Projects made before the names in the code became English (December 2026) still 
 
 ## Project files
 
-**Save as file**, on a project card on the first page, puts the project with its photos, clips and sounds into one `.trip.zip`. **Open a project file** adds it as a new project, on this device or another one: this is how a project moves between the phone and the computer. On Android the file is in Download/Travel Animator.
+**Save as file**, on a project card, puts the project with its photos, clips and sounds into one `.trip.zip`. **Open a project file** adds it as a new project, on this device or another one: this is how a project moves between the phone and the computer. On Android the file is in Download/Travel Animator.
 
 ## Current limits
 

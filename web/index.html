@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- The studio page: home screen, editor, dialog and toast. web/app.js fills and drives it. -->
+<!-- The studio page: menu and pages, editor, dialog and toast. web/app.js fills and drives it. -->
 <html lang="vi">
   <head>
     <meta charset="utf-8" />
@@ -12,49 +12,37 @@
     <link rel="stylesheet" href="/node_modules/@fontsource/be-vietnam-pro/800.css" />
     <link rel="stylesheet" href="/web/icons.css" />
     <link rel="stylesheet" href="/web/app.css" />
+    <link rel="stylesheet" href="/web/home/home.css" />
+    <link rel="stylesheet" href="/web/home/demos.css" />
     <script type="importmap">
       { "imports": { "three": "/node_modules/three/build/three.module.js" } }
     </script>
     <script src="/node_modules/topojson-client/dist/topojson-client.min.js"></script>
   </head>
   <body>
+    <!-- Everything outside the editor; web/home/ draws the page into <main>. -->
     <div id="home" hidden>
-      <nav>
-        <span data-i18n="app.title"></span
-        ><span class="navset"
-          ><button
+      <nav id="rail" data-i18n-label="nav.menu">
+        <a class="logo" href="#"
+          ><img src="/web/icon.svg" alt="" width="32" height="32" /><span data-i18n="app.title"></span
+        ></a>
+        <div class="links">
+          <a href="#" data-page="home" data-icon="home" data-i18n="page.home"></a>
+          <a href="#projects" data-page="projects" data-icon="folder" data-i18n="page.projects"></a>
+          <a href="#map" data-page="map" data-icon="mymap" data-i18n="mymap.title"></a>
+          <a href="#news" data-page="news" data-icon="news" data-i18n="page.news"></a>
+        </div>
+        <div class="navset">
+          <button
             class="btn gear"
             data-i18n-label="set.title"
             data-i18n-title="set.title"
             data-icon="settings"
           ></button
-          ><select class="uilang" data-i18n-label="ui.lang"></select
-        ></span>
+          ><select class="uilang" data-i18n-label="ui.lang"></select>
+        </div>
       </nav>
-      <section class="hero">
-        <div>
-          <h1 data-i18n="home.h1"></h1>
-          <p data-i18n="home.intro"></p>
-          <div class="start">
-            <button class="btn main" id="new" data-icon="newproject" data-i18n="home.create"></button>
-            <button class="btn" id="newphotos" data-icon="fromphotos" data-i18n="auto.btn"></button>
-            <button class="btn" id="newtext" data-icon="typeplan" data-i18n="type.btn"></button>
-          </div>
-        </div>
-        <div class="table" id="table"></div>
-      </section>
-      <section class="shelf">
-        <div class="shelfhead">
-          <h2 data-i18n="home.projects"></h2>
-          <div class="pairs">
-            <button class="btn" id="mymap" data-icon="mymap" data-i18n="mymap.title" hidden></button>
-            <button class="btn" id="openfile" data-icon="openfile" data-i18n="pack.open"></button>
-          </div>
-        </div>
-        <div class="cards" id="cards"></div>
-        <div class="note webnotes" id="webnotes" hidden></div>
-      </section>
-      <div class="foot-home"><button class="reset" id="sources" data-i18n="src.title"></button></div>
+      <main id="page"></main>
     </div>
 
     <div id="editor" hidden>

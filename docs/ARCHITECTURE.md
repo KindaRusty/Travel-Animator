@@ -7,7 +7,7 @@ For people who change the code. The page is plain JavaScript modules: no framewo
 ```text
             web/index.html + web/app.js        the page
                  |                 |
-          web/editor/          web/studio/     state, panels    dialogs and tools
+   web/home/ + web/editor/     web/studio/     pages, panels    dialogs and tools
                  |                 |
                  +---- web/engine.js + web/engine/     draws any moment of the video on a canvas
                  |
@@ -32,6 +32,7 @@ For people who change the code. The page is plain JavaScript modules: no framewo
 | `web/engine/` | `web/rules/` | know the editor |
 | `web/studio/` | `web/rules/`, `web/engine/` | know the editor; gets what it needs as arguments |
 | `web/editor/` | all of the above | |
+| `web/home/` | all of the above; the pages outside the editor: first page, projects, news. `home.js` holds the menu and the addresses | |
 | `web/local/`, `server/` | `web/rules/`, `web/server-rules.js`, `web/trip-text.js`, `web/places.js`; `web/local/` also small tools of `web/studio/` | know the editor |
 
 `web/studio/` has three groups: `photos/` (photos and videos: reading, choosing, cropping, sending), `trip/` (places, routes, plans, titles) and `files/` (saving and project files). What all of them use, such as `base.js`, is beside them.
@@ -52,6 +53,8 @@ The server refuses a save made from an older copy (`rev`), so two open windows d
 | a format of the video | size in `web/rules/style.js`, places in `web/engine/stage.js` |
 | a vehicle | `web/rules/ways.js`, its drawing in `web/engine/vehicles.js` |
 | a language | a file in `web/lang/`, its words in `web/lang/video.js`, the list in `web/i18n.js` |
+| a page of the menu | a line in `PAGES` of `web/home/home.js`, a link in `web/index.html`, its function in `web/home/` |
+| news of a version | `web/lang/news.js`; a moving picture is a drawing in `web/home/demos.js` with its movement in `demos.css` |
 | an icon | `tools/brand/icons.js`, then `node tools/brand.mjs` |
 | map data or a library | its licence in `THIRD-PARTY-NOTICES.md`; the lists in `desktop/pack.mjs` and `tools/build-www.mjs` |
 

@@ -2,15 +2,15 @@
 import '/web/editor/panel-input.js';
 import '/web/editor/scrub.js';
 import { pollJob } from '/web/editor/export-job.js';
-import { home } from '/web/editor/home.js';
 import { LOOK, useStyle } from '/web/editor/page-look.js';
-import { draw } from '/web/editor/panels.js';
+import { draw, TABS } from '/web/editor/panels.js';
 import { boot, rebuild, refresh, setPlay } from '/web/editor/preview.js';
 import { dirty, nothingToSave, save, status } from '/web/editor/save.js';
 import { langs } from '/web/editor/settings.js';
 import { split } from '/web/editor/split.js';
 import { openState, state, step, update } from '/web/editor/state.js';
 import { clearTimeline, reveal, track } from '/web/editor/timeline.js';
+import { home } from '/web/home/home.js';
 import { apply, LANGS, locale, mark, setLang, t as T, uiLang } from '/web/i18n.js';
 import { $, $$, api, dialog, guard, say, toastText } from '/web/studio/base.js';
 import { upText } from '/web/studio/photos/upload.js';
@@ -98,10 +98,11 @@ addEventListener('keydown', e => {
   }
 });
 
-/** Opens one project in the editor. */
-async function edit(id) {
+/** Opens one project in the editor, at a tab of the side panel when one is named. */
+async function edit(id, tab) {
   setPlay(false);
   openState(await api('/api/projects/' + id));
+  if (TABS.includes(tab)) state.tab = tab;
   clearTimeline();
   nothingToSave();
   $('#home').hidden = true;
@@ -155,10 +156,12 @@ addEventListener('storage', e => {
 apply();
 document.title = T(window.WEB ? 'web.tab' : 'app.title');
 const route = guard(async () => {
-  const id = location.hash.slice(2);
+  // "#/name" or "#/name/style"; without the slash it is a page of web/home/.
+  const [page, id, tab] = location.hash.slice(1).split('/');
+  if (tab) history.replaceState(null, '', '#/' + id);
   if (dirty && state.project) await save();
   try {
-    await (id ? edit(id) : home());
+    await (!page && id ? edit(id, tab) : home());
   } catch (e) {
     if (e.code === 404) {
       location.hash = '';

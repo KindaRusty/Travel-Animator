@@ -1,9 +1,9 @@
 // Photos: added to a stop, or turned into a whole trip.
-import { home } from '/web/editor/home.js';
 import { hasFiles } from '/web/editor/scrub.js';
 import { pairNow, placeOf, state, update } from '/web/editor/state.js';
 import { addLegs, askPlace } from '/web/editor/stops.js';
 import { reveal } from '/web/editor/timeline.js';
+import { home } from '/web/home/home.js';
 import { errorText, t as T } from '/web/i18n.js';
 import { isVideo, MAX_MEDIA, timing } from '/web/shared.js';
 import { $, api, guard, list, pickFile, say, toast, uid } from '/web/studio/base.js';

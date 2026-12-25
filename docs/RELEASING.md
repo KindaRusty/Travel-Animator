@@ -4,7 +4,7 @@ Both apps look for a new version each time they open. They read the newest relea
 
 ## Steps
 
-1. Raise `version` in `package.json`, for example to `1.1.0`. Installed apps accept only a higher number.
+1. Raise `version` in `package.json`, for example to `1.1.0`. Installed apps accept only a higher number. Put what is new on top of `web/lang/news.js`, with the same version and the day: the app shows it once after the update, and `npm test` fails without it.
 2. Build: `desktop\build.bat`, and `node android/build.mjs` for the phone.
 3. Sign: `node desktop/release.mjs sign`. This fills `dist/release` and stops if a private key is part of the repository, if the build is a test build, or if the version does not match.
 4. Publish with the tag `v` + version, all files of `dist/release` and the "latest" mark:

@@ -1,0 +1,275 @@
+/* The movement of web/home/demos.js. Six seconds each, over and over; --after shifts the parts of one picture. */
+.demo {
+  display: block;
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  border-radius: calc(12px * var(--round));
+  --turn: 6s;
+  --after: 0s;
+}
+.demo .pop,
+.demo .slam,
+.demo .tone {
+  transform-box: fill-box;
+  transform-origin: center;
+}
+.demo-map .pop,
+.demo-formats .pop {
+  transform-box: view-box;
+  transform-origin: 0 0;
+}
+.demo-formats .frame {
+  x: 82px;
+  y: 27px;
+  width: 224px;
+  height: 126px;
+}
+.demo .route {
+  stroke-dasharray: 1;
+}
+/* Written plan: a sheet of paper, and the legs it becomes. */
+.demo-plan {
+  background: var(--soft);
+  display: grid;
+  grid-template-columns: 2.1fr 1fr;
+  gap: 4%;
+  align-items: center;
+  padding: 0 5%;
+  container-type: inline-size;
+}
+.demo-plan > * {
+  font-size: 3.2cqi;
+}
+.demo-plan > div {
+  background: var(--paper);
+  border: 1px solid var(--line);
+  border-radius: calc(8px * var(--round));
+  padding: 1em;
+}
+.demo-plan p {
+  line-height: 2;
+  white-space: nowrap;
+  overflow: hidden;
+}
+.demo-plan ol {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.demo-plan li {
+  background: var(--mark);
+  color: #16161a;
+  border-radius: calc(8px * var(--round));
+  padding: 0.7em 0.8em;
+  font-weight: 600;
+}
+/* Only one of these shows when nothing moves. */
+.demo-home .second,
+.demo-mood .look:not(:last-of-type) {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .demo .pop {
+    animation: demo-pop var(--turn) var(--after) both infinite;
+  }
+  .demo-home .pop,
+  .demo-formats .pop,
+  .demo-mood .pop,
+  .demo-stamp .pop {
+    animation: none;
+  }
+  .demo .route {
+    animation: demo-route var(--turn) var(--after) both infinite;
+  }
+  .demo-plan p {
+    animation: demo-type var(--turn) var(--after) both infinite;
+  }
+  .demo-home .here {
+    animation: demo-here var(--turn) infinite;
+  }
+  .demo-home .first {
+    animation: demo-one var(--turn) infinite;
+  }
+  .demo-home .second {
+    animation: demo-one var(--turn) calc(var(--turn) / -2) infinite;
+  }
+  .demo-formats .frame {
+    animation: demo-frame var(--turn) ease-in-out infinite;
+  }
+  .demo-formats .name {
+    animation: demo-name var(--turn) var(--after) infinite both;
+  }
+  .demo-mood .look {
+    animation: demo-look var(--turn) calc(var(--after) - var(--turn)) infinite;
+  }
+  .demo .tone {
+    animation: demo-bar 0.96s var(--after) ease-in-out infinite;
+  }
+  .demo .shade {
+    animation: demo-shade var(--turn) ease-in-out infinite alternate;
+  }
+  .demo .town {
+    animation: demo-town var(--turn) ease-in-out infinite alternate;
+  }
+  .demo .slam {
+    animation: demo-slam 3s infinite both;
+  }
+}
+@keyframes demo-pop {
+  0% {
+    transform: scale(0);
+  }
+  5% {
+    transform: scale(1.12);
+  }
+  8%,
+  70% {
+    transform: scale(1);
+    opacity: 1;
+  }
+  76%,
+  100% {
+    transform: scale(1);
+    opacity: 0;
+  }
+}
+@keyframes demo-route {
+  0% {
+    stroke-dashoffset: 1;
+  }
+  14%,
+  70% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+  76%,
+  100% {
+    stroke-dashoffset: 0;
+    opacity: 0;
+  }
+}
+@keyframes demo-type {
+  0% {
+    clip-path: inset(0 100% 0 0);
+  }
+  14%,
+  70% {
+    clip-path: inset(0);
+    opacity: 1;
+  }
+  76%,
+  100% {
+    clip-path: inset(0);
+    opacity: 0;
+  }
+}
+@keyframes demo-here {
+  0%,
+  44%,
+  96%,
+  100% {
+    transform: none;
+  }
+  50%,
+  90% {
+    transform: translateY(22px);
+  }
+}
+@keyframes demo-one {
+  0%,
+  44%,
+  98%,
+  100% {
+    opacity: 1;
+  }
+  50%,
+  92% {
+    opacity: 0;
+  }
+}
+@keyframes demo-frame {
+  0%,
+  26%,
+  100% {
+    x: 151px;
+    y: 14px;
+    width: 86px;
+    height: 152px;
+  }
+  34%,
+  59% {
+    x: 133px;
+    y: 14px;
+    width: 122px;
+    height: 152px;
+  }
+  67%,
+  92% {
+    x: 82px;
+    y: 27px;
+    width: 224px;
+    height: 126px;
+  }
+}
+@keyframes demo-name {
+  0%,
+  28% {
+    opacity: 1;
+  }
+  34%,
+  94% {
+    opacity: 0.25;
+  }
+}
+@keyframes demo-look {
+  0% {
+    opacity: 0;
+  }
+  6%,
+  33% {
+    opacity: 1;
+  }
+  39%,
+  100% {
+    opacity: 0;
+  }
+}
+@keyframes demo-bar {
+  50% {
+    transform: scaleY(0.45);
+  }
+}
+@keyframes demo-shade {
+  from {
+    transform: translateX(80px);
+  }
+  to {
+    transform: translateX(-80px);
+  }
+}
+@keyframes demo-town {
+  0%,
+  30% {
+    opacity: 0;
+  }
+}
+@keyframes demo-slam {
+  0%,
+  20% {
+    opacity: 0;
+    transform: scale(2.4);
+  }
+  30% {
+    opacity: 1;
+    transform: scale(0.94);
+  }
+  34%,
+  100% {
+    opacity: 1;
+    transform: none;
+  }
+}

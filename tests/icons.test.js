@@ -13,11 +13,12 @@ test('Every icon in use is drawn', () => {
   const files = [
     'web/index.html',
     'web/app.js',
-    ...['studio', 'studio/photos', 'studio/trip', 'studio/files', 'editor', 'editor/actions'].flatMap(d =>
-      fs
-        .readdirSync(path.join(root, 'web', d))
-        .filter(f => f.endsWith('.js'))
-        .map(f => `web/${d}/${f}`),
+    ...['studio', 'studio/photos', 'studio/trip', 'studio/files', 'editor', 'editor/actions', 'home'].flatMap(
+      d =>
+        fs
+          .readdirSync(path.join(root, 'web', d))
+          .filter(f => f.endsWith('.js'))
+          .map(f => `web/${d}/${f}`),
     ),
   ];
   const used = files.flatMap(f => [...read(f).matchAll(/data-icon="([\w-]+)"/g)].map(m => m[1]));

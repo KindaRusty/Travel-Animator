@@ -12,7 +12,8 @@ if ((navigator.deviceMemory || (matchMedia('(pointer: coarse)').matches ? 4 : 8)
 window.goBack = () => {
   if ($('#dlg').open) $('#dlg').close();
   else if ($('#editor').classList.contains('big')) $('#editor').classList.remove('big');
-  else if (location.hash.length > 1) $('#back').click();
+  else if (!$('#editor').hidden) $('#back').click();
+  else if (location.hash.length > 1) location.hash = '';
   else return false;
   return true;
 };

@@ -1,0 +1,213 @@
+// What came with each version, the newest first, for the page "What's new" and the window after an update
+// (web/home/news.js). An item with a `demo` gets a moving picture (web/home/demos.js); `go` is what its button opens: a tab
+// of the editor, a page, or the name of a way to begin. A new release puts its entry on top (docs/RELEASING.md).
+export const NEWS = [
+  {
+    version: '1.4.0',
+    date: '2026-12-25',
+    items: [
+      {
+        demo: 'home',
+        en: 'A new first page: go on with your latest trip, or begin one in three ways',
+        vi: 'Trang chính mới: làm tiếp chuyến gần nhất, hoặc bắt đầu theo ba cách',
+        ja: '新しいホーム画面：最近の旅の続きも、3つの始め方もここから',
+        zh: '全新首页：继续最近的旅程，或用三种方式开始',
+      },
+      {
+        demo: 'map',
+        go: 'map',
+        en: 'My map is a page of its own, and the first page counts your countries and kilometres',
+        vi: 'Bản đồ của tôi có trang riêng, trang chính đếm số quốc gia và km bạn đã đi',
+        ja: '「わたしの地図」が専用ページに。ホームには訪れた国の数と距離を表示',
+        zh: '“我的地图”有了独立页面，首页会统计去过的国家和里程',
+      },
+      {
+        en: 'This page: what came with each version, shown once after an update',
+        vi: 'Trang này: những gì có trong từng phiên bản, tự hiện một lần sau khi cập nhật',
+        ja: 'このページ：各バージョンの新機能。更新後に一度だけ自動で表示',
+        zh: '本页面：各版本的新内容，更新后自动显示一次',
+      },
+    ],
+  },
+  {
+    version: '1.3.0',
+    date: '2026-12-25',
+    items: [
+      {
+        demo: 'formats',
+        go: 'export',
+        en: 'Three formats: tall 9:16, post 4:5 and wide 16:9',
+        vi: 'Ba khung hình: dọc 9:16, bài đăng 4:5 và ngang 16:9',
+        ja: '3つの形：縦長 9:16、投稿 4:5、横 16:9',
+        zh: '三种画幅：竖屏 9:16、帖子 4:5、横屏 16:9',
+      },
+      {
+        demo: 'plan',
+        go: 'newtext',
+        en: 'Write your plan and get the legs, or open a Google Maps Timeline file',
+        vi: 'Viết lịch trình là ra các chặng, hoặc mở file dòng thời gian Google Maps',
+        ja: '文章で書いた予定や、Googleマップのタイムラインから行程を作成',
+        zh: '写下计划即可生成行程，也能打开谷歌地图的时间轴文件',
+      },
+      {
+        demo: 'map',
+        go: 'map',
+        en: 'My map of all your trips, and a poster for each one',
+        vi: 'Bản đồ của tôi gộp mọi chuyến đi, và áp phích cho từng chuyến',
+        ja: 'すべての旅をまとめる「わたしの地図」と、旅ごとのポスター',
+        zh: '汇集所有旅程的“我的地图”，以及单程海报',
+      },
+      {
+        demo: 'beat',
+        go: 'music',
+        en: 'Photos on the beat of the music',
+        vi: 'Ảnh hiện theo nhịp nhạc',
+        ja: '曲の拍に合わせて写真が登場',
+        zh: '照片跟着音乐节拍出现',
+      },
+      {
+        demo: 'day',
+        go: 'style',
+        en: 'Day and night on the globe, with the lights of towns',
+        vi: 'Ngày và đêm trên quả địa cầu, có đèn thành phố',
+        ja: '地球の昼と夜、街の明かり',
+        zh: '地球上的昼夜变化与城市灯光',
+      },
+      {
+        demo: 'stamp',
+        go: 'style',
+        en: 'Passport stamps, flag and heart markers, and three more photo frames',
+        vi: 'Dấu mộc hộ chiếu, điểm đánh dấu hình cờ và trái tim, thêm ba khung ảnh',
+        ja: 'パスポートのスタンプ、旗やハートのマーカー、新しい写真フレーム 3種',
+        zh: '护照印章、国旗和爱心标记，以及三种新相框',
+      },
+      {
+        demo: 'mood',
+        go: 'style',
+        en: 'A style chosen from your photos, evened out light, the best part of a clip',
+        vi: 'Tự chọn kiểu theo ảnh, cân sáng ảnh, gợi ý đoạn video hay',
+        ja: '写真に合うスタイルの提案、明るさの調整、動画のおすすめ部分',
+        zh: '按照片推荐风格、均衡亮度、推荐视频片段',
+      },
+    ],
+  },
+  {
+    version: '1.1.0',
+    date: '2026-12-24',
+    items: [
+      {
+        en: 'A new logo, and icons on the buttons',
+        vi: 'Logo mới, và biểu tượng trên các nút',
+        ja: '新しいロゴと、ボタンのアイコン',
+        zh: '全新标志，按钮加上图标',
+      },
+      {
+        en: 'More room for the preview on phones',
+        vi: 'Khung xem trước trên điện thoại rộng hơn',
+        ja: 'スマホのプレビューが広く',
+        zh: '手机上的预览空间更大',
+      },
+    ],
+  },
+  {
+    version: '1.0.8',
+    date: '2026-12-24',
+    items: [
+      {
+        en: 'The Windows app stays fast after long exports',
+        vi: 'Bản Windows không còn chậm sau khi xuất video dài',
+        ja: '長い動画を書き出した後も Windows 版が軽快に',
+        zh: '导出长视频后，Windows 版依然流畅',
+      },
+    ],
+  },
+  {
+    version: '1.0.7',
+    date: '2026-12-24',
+    items: [
+      {
+        en: 'The whole app in the browser, nothing to install',
+        vi: 'Dùng cả app ngay trên trình duyệt, không cần cài',
+        ja: 'インストール不要のブラウザー版',
+        zh: '浏览器里就能用完整应用，无需安装',
+      },
+      {
+        en: 'Real routes from GPX and KML files',
+        vi: 'Đường đi thật từ file GPX và KML',
+        ja: 'GPX・KML ファイルから実際のルート',
+        zh: '用 GPX 和 KML 文件画出真实路线',
+      },
+      {
+        en: 'Suggested crops, captions written for you, three more tunes',
+        vi: 'Gợi ý khung cắt, tự viết chú thích, thêm ba bản nhạc',
+        ja: '切り抜きの提案、キャプションの自動作成、新しい曲 3つ',
+        zh: '推荐裁剪、自动写说明，新增三首音乐',
+      },
+    ],
+  },
+  {
+    version: '1.0.6',
+    date: '2026-12-24',
+    items: [
+      {
+        en: 'A trip proposed from your photo album',
+        vi: 'Tạo chuyến đi từ album ảnh',
+        ja: '写真のアルバムから旅を提案',
+        zh: '根据相册生成行程',
+      },
+      {
+        en: 'Finds faces and blurs them',
+        vi: 'Tìm và làm mờ khuôn mặt',
+        ja: '顔を見つけてぼかす',
+        zh: '查找并模糊人脸',
+      },
+      {
+        en: 'Project files between computer and phone, cover pictures, dark look',
+        vi: 'File dự án chuyển giữa máy tính và điện thoại, ảnh bìa, giao diện tối',
+        ja: 'パソコンとスマホで使えるプロジェクトファイル、表紙画像、ダーク表示',
+        zh: '电脑和手机互传的项目文件、封面图、深色界面',
+      },
+    ],
+  },
+  {
+    version: '1.0.3 – 1.0.5',
+    date: '2026-12-24',
+    items: [
+      {
+        en: 'Much faster exports on Windows and Android',
+        vi: 'Xuất video nhanh hơn nhiều trên Windows và Android',
+        ja: 'Windows と Android の書き出しを大幅に高速化',
+        zh: 'Windows 和 Android 导出速度大幅提升',
+      },
+      {
+        en: 'A frame for each photo, and a look for the app itself',
+        vi: 'Khung riêng cho từng ảnh, và đổi được giao diện app',
+        ja: '写真ごとのフレームと、アプリの見た目の変更',
+        zh: '每张照片可用不同相框，应用外观也能调整',
+      },
+    ],
+  },
+  {
+    version: '1.0.1 – 1.0.2',
+    date: '2026-12-23',
+    items: [
+      {
+        en: 'First public versions for Windows and Android',
+        vi: 'Những bản công khai đầu tiên cho Windows và Android',
+        ja: 'Windows 版と Android 版を初公開',
+        zh: 'Windows 和 Android 首批公开版本',
+      },
+      {
+        en: 'Videos in two languages at once, updates from inside the app',
+        vi: 'Xuất video hai ngôn ngữ một lúc, cập nhật ngay trong app',
+        ja: '2言語の動画を同時に作成、アプリ内からの更新',
+        zh: '同时制作两种语言的视频，应用内更新',
+      },
+    ],
+  },
+];
+/** The versions after `seen`; only the newest when that one is unknown. */
+export const newsAfter = (seen, list = NEWS) => {
+  const at = list.findIndex(n => n.version === seen);
+  return list.slice(0, at < 0 ? 1 : at);
+};

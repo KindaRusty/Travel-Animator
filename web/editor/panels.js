@@ -342,14 +342,13 @@ export const buttons = () => {
   $('#undo').disabled = !state.undo.length;
   $('#redo').disabled = !state.redo.length;
 };
+export const TABS = Object.keys(panels);
 /** Redraws the side panel for the current tab. */
 export function draw() {
-  $('#tabs').innerHTML = Object.keys(panels)
-    .map(
-      k =>
-        `<button role="tab" data-tab="${k}" data-icon="${k}" aria-selected="${k === state.tab}">${T('tab.' + k)}</button>`,
-    )
-    .join('');
+  $('#tabs').innerHTML = TABS.map(
+    k =>
+      `<button role="tab" data-tab="${k}" data-icon="${k}" aria-selected="${k === state.tab}">${T('tab.' + k)}</button>`,
+  ).join('');
   const f = document.activeElement?.closest?.('#panel') && document.activeElement,
     key =
       f &&
