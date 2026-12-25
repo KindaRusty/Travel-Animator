@@ -1,0 +1,6 @@
+# Python packages for running and building Travel Animator.
+# The app itself: music, mixing and sound effects (server/python/).
+numpy>=2.0
+# Only for the scripts in tools/ and desktop/ that make map pictures and the installer's pictures.
+Pillow>=11.0
+# ffmpeg for running from the source. Keep it apart: pip install imageio-ffmpeg --target tools/pylib

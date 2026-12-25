@@ -6,7 +6,7 @@ import path from 'node:path';
 import { ROOT } from './helpers.js';
 
 // prettier-ignore
-const FOLDERS = ['.', 'web', 'web/lang', 'web/local', 'web/studio', 'tests', 'tools', 'docs', 'desktop', 'android', 'android/src/vn/travelanimator'];
+const FOLDERS = ['.', 'server', 'server/python', 'web', 'web/editor', 'web/editor/actions', 'web/rules', 'web/engine', 'web/lang', 'web/local', 'web/studio', 'web/studio/photos', 'web/studio/trip', 'web/studio/files', 'tests', 'tools', 'docs', 'desktop', 'android', 'android/src/vn/travelanimator'];
 const LETTERS =
   /[\u00c0-\u00c3\u00c8-\u00ca\u00cc\u00cd\u00d2-\u00d5\u00d9\u00da\u00dd\u00e0-\u00e3\u00e8-\u00ea\u00ec\u00ed\u00f2-\u00f5\u00f9\u00fa\u00fd\u0102\u0103\u0110\u0111\u0128\u0129\u0168\u0169\u01a0\u01a1\u01af\u01b0\u1ea0-\u1ef9]/;
 // Files that hold Vietnamese data: translations, place names, letters to recognise.
@@ -19,7 +19,10 @@ const DATA = [
   'web/lang/video.js',
   'web/i18n.js',
   'desktop/setup-text.js',
+  'web/sights.js',
+  'web/trip-text.js',
   'tools/places.py',
+  'tests/trip-text.test.js',
   'tests/project.test.js',
   'tests/server.test.js',
   'tests/page.test.js',

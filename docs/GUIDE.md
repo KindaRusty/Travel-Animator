@@ -30,7 +30,7 @@
 
 The menu in the top right corner (on the first page and in the editor) switches the page between Vietnamese, English, Japanese and Chinese. The first time, the page follows the browser language; after that it remembers your choice. You can switch at any moment, even while playing, uploading or exporting.
 
-The page language is separate from the text in the video. When the page is in Japanese or Chinese, type place names in Latin letters to search.
+The page language is separate from the text in the video. Places can be searched in any of the four languages, whatever the language of the page.
 
 ## Look of the app
 
@@ -46,7 +46,7 @@ Choose a **Second language** to make the same video in two languages:
 - One export makes two videos.
 - Where a text is missing in one language, the other one is shown. The **Export** tab says how many texts are missing.
 
-Removing a language keeps the text already typed. The choice is saved with the project and becomes the default of new ones. City names come from a Vietnamese and English list; for Japanese and Chinese, type them in the place dialog.
+Removing a language keeps the text already typed. The choice is saved with the project and becomes the default of new ones. The list of places has Vietnamese and English names for all, and Japanese and Chinese ones for most larger towns. Where one is missing, the English name is shown; type another in the place dialog.
 
 ## Make a video
 
@@ -55,7 +55,7 @@ Removing a language keeps the text already typed. The choice is saved with the p
 3. **Drop photos and videos** onto the leg, at most 6 per place. Photos: JPG, PNG, WebP, HEIC. Videos: MP4, MOV, M4V, at most 500 MB and 10 minutes. For a video, **Trim clip** picks 1 to 8 seconds and turns its sound on or off. **Crop, blur** crops the frame or hides private areas; it works for photos and videos.
 4. Press **Play** to preview.
 5. Legs not travelled by plane have a **Shape the route** button: drag the line to add a point, drag a point to move it.
-6. Open **Export**, choose the quality, then export. Videos are saved in `projects/<project>/exports`.
+6. Open **Export**, choose the format (tall 9:16, post 4:5 or wide 16:9) and the quality, then export. Videos are saved in `projects/<project>/exports`.
 
 On a wide screen, press **7:3**, **6:4** or **5:5**, or drag the middle bar, to share the space between the preview and the panel. Double-click a slider to return it to its default.
 
@@ -71,13 +71,46 @@ Photos sent through chat apps often lost their place. They are sorted by day ins
 
 When you add more photos to a stop than fit, the app offers to pick the best ones in the same way.
 
-## Faces, length, colors, cover
+## Write your plan
+
+**Write your plan** on the first page (or on the **Trip** tab while the start is selected) makes the legs from a note such as:
+
+> 12 March Hanoi to Hue by train, then a bus to Da Nang for 2 nights, fly home
+
+Write it as you like, one line or many, in Vietnamese, English, Japanese or Chinese. The app looks for places, dates, nights and vehicles, and shows the legs below while you type. Check them: every place, vehicle and date can be changed there. It is not a chat program and does not understand everything; a village that is not in the list of places is left out. The text never leaves your device.
+
+### Past trips from Google Maps
+
+If you keep a Timeline in Google Maps, **Open a Timeline file** in the same window finds the trips you have already made. First export the file on your phone:
+
+- Android: the phone's **Settings, Location, Location services, Timeline, Export Timeline data**.
+- iPhone: in Google Maps, **your picture, Your Timeline, the three dots, Location and privacy settings, Export Timeline data**.
+
+Files of Google Takeout from before 2024 work too, one month each. The names of these menus may change.
+
+The app works out where you lived in each month. Every time you were more than 60 km from there is one trip, with its places, days and vehicles; choose one from the list and correct it as above. Stays of less than three hours count as changes of trains. The file is read on your device and not kept.
+
+## What the app proposes
+
+- **Titles**, on the **Text** tab: up to five, made from the countries, places, days and kilometres of the trip. One press fills the title in every language of the video.
+- **Style from my photos**, on the **Style** tab: looks at the light and colours of the photos and picks a theme, frame, entrance, marker, stamp and tune that go together. Press again for the next idea, or undo. Your own song stays.
+
+## Faces, length, colors, cover, poster
 
 - **Suggest a crop** (under **Crop, blur**) frames the part of a photo that stands out. It is a suggestion: drag the frame to adjust it.
 - **Find faces** (under **Crop, blur**) covers the faces the system finds. It can miss some or cover something else: check the photo and drag over what was missed.
 - **Fit to** 15, 30 or 60 seconds, on the **Export** tab, changes how long the video stays at each place. **Automatic** goes back.
 - **Colours from my photos**, on the **Style** tab, takes the colors of the route and countries from your photos.
-- **Save cover picture**, on the **Export** tab, saves the frame you see as a JPEG of 1080 × 1920.
+- **Save cover picture**, on the **Export** tab, saves the frame you see as a JPEG of the size of the video.
+- **Poster of the whole trip**, on the **Export** tab, draws the map, the route, the places in order and the numbers as one picture in the colours of the theme: A4 at 300 dots per inch, or 2160 × 3840 for a screen.
+- **Copy as text**, on the **Export** tab, puts the plan on the clipboard, one line per leg, to paste into a chat. **Write your plan** can read it again.
+- The phone button beside **Play** marks the areas that apps for short videos cover with their own buttons and texts. They are for tall videos. The areas are approximate, differ between apps, and are never part of the video.
+
+- **Suggest the best part** (under **Trim clip**) looks through a video and moves the chosen length to where it is sharp, well lit and steady.
+
+## My map
+
+**My map** on the first page joins all projects on this device into one map: the countries, places and trips, and the kilometres of all of them. Choose a theme and a year, leave out trips you do not want, and save the picture for A4 or for a screen. The year of a trip is that of its first date. **Share** opens the share menu of the device, where it has one; nothing is sent before you pick someone there.
 
 ## Recorded routes and captions
 
@@ -93,13 +126,18 @@ When you add more photos to a stop than fit, the app offers to pick the best one
 
 Drag the photos in the panel to change their order.
 
-## Themes, photo frames, entrances
+## Themes, photo frames, entrances, markers, stamps
 
-The **Style** tab starts with three rows of cards:
+The **Style** tab starts with rows of cards. Sections with an arrow fold away and show the present choice; the app remembers which are open.
 
 - **Theme**: Pink Night, Postcard, Paper Map, Bright Sea. A theme changes the shading of the globe, the colours, the photo frame and the entrance. Colours, frame, entrance, ending background and sounds you chose yourself are kept. "Reset colours" returns to those of the current theme.
-- **Photo frame**: Polaroid, Thin border, Rounded, Stamp, Full screen. With Full screen, each photo fills the picture in turn, so places with many photos or videos last longer and the counters are hidden meanwhile. On the ending screen, photos still appear in small frames. One photo or video can have a frame of its own: select it on the **Trip** tab and choose under **Frame of this photo**. Full screen ones then cover the cards of the same place for a moment. A button under the shared frames removes all own frames again.
+- **Light**, for the theme Pink Night: always bright, **Day and night**, or **Night with town lights**. With day and night the sun follows the trip: a night passes on the way when the date changes, and the hour of arrival comes from the photos when they have one.
+- **Photo frame**: Polaroid, Thin border, Rounded, Stamp, Film strip, Taped print, Torn paper, Full screen. With Full screen, each photo fills the picture in turn, so places with many photos or videos last longer and the counters are hidden meanwhile. On the ending screen, photos still appear in small frames. One photo or video can have a frame of its own: select it on the **Trip** tab and choose under **Frame of this photo**. Full screen ones then cover the cards of the same place for a moment. A button under the shared frames removes all own frames again.
 - **Photo entrance**: Pop, Drop, Flip, Fade. Press the chosen one again to replay it.
+- **Destination marker**: what stands on a place of the map: a dot, a pin, the flag of the country or a heart.
+- **Even out the light of photos**: dark photos get lighter and dull ones get more contrast, with one careful curve per photo. Night views stay dark, videos and the files themselves are not changed.
+- **My styles** keeps the present colours, frame, font, marker and stamp on this device under a name, for other projects.
+- **Passport stamp**: on arrival, a stamp with the country, the place and the date of the leg comes down in the top corner. Three shapes and three inks. Its sound can be switched off on the **Music** tab. New projects have no stamps.
 
 ## Ending screen
 
@@ -108,6 +146,7 @@ On the **Style** tab, while the ending screen is switched on, there is an **Endi
 ## Sound
 
 - **Music** tab: four generated tunes (built-in, Calm, Lo-fi, Sunny), free to use in your videos, or your own file.
+- **Photos appear on the beat**, below your own song (or Lo-fi): the app finds the tempo and moves arrivals and photos to the nearest beat. The video may become a little shorter or longer. It needs a song with a steady rhythm.
 - **Music** tab: choose the sound for photos and arrivals, and switch the vehicle and ending sounds on or off. Press a sound to hear it. Three sliders set the volume of the music, of the effects and ambience, and of the sound in videos.
 - **Trip** tab, "Sound at this place": add an ambient sound for that place (waves, rain, birdsong, wind, night crickets, busy street, campfire) or a file of your own, with its own volume.
 - The effects are generated by this software and taken from nobody, so they can be used in personal and commercial videos.
@@ -129,9 +168,9 @@ Projects made before the names in the code became English (December 2026) still 
 
 ## Current limits
 
-- Vehicles: plane, train, car, bus, motorbike, ship and walking. You bend the routes yourself; they do not follow real roads. The only format is vertical 9:16.
-- Close-up maps are sharp only from Myanmar to Korea. Other places work, but close views are blurry.
-- Photos appear on the beat of the built-in, Calm and Sunny music. With Lo-fi or your own music they may be off the beat.
+- Vehicles: plane, train, car, bus, motorbike, ship and walking. You bend the routes yourself; they do not follow real roads.
+- Close-up maps are sharp only from Myanmar to Japan. Other places work, but close views are blurry.
+- Photos are on the beat of the built-in, Calm and Sunny music by themselves. For Lo-fi and your own song switch **Photos appear on the beat** on; a song whose tempo changes will drift off it.
 
 ## Fonts, music and licences
 

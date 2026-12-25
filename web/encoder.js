@@ -1,5 +1,6 @@
 // Windows export: the drawing page encodes H.264 on the computer's video chip, so frames never leave the
-// graphics card as pictures. render.js collects the stream; without such a chip it falls back to ffmpeg.
+// graphics card as pictures. The server collects the stream (server/render.js); without such a chip ffmpeg
+// encodes on the processor.
 const FPS = 30,
   KEY_EVERY = 150; // Five seconds: map pictures make key frames large.
 // Constant quality where the chip offers it, otherwise a bitrate of about the same look.
@@ -28,22 +29,21 @@ async function pickConfig(width, height, { bitrate }) {
   return null;
 }
 
-const base64 = parts =>
-  new Promise((ok, no) => {
-    const r = new FileReader();
-    r.onload = () => ok(r.result.slice(r.result.indexOf(',') + 1));
-    r.onerror = () => no(r.error);
-    r.readAsDataURL(new Blob(parts, { type: 'video/h264' }));
+// Timers are slowed down in a page that is behind another window; messages are not.
+const { port1, port2 } = new MessageChannel();
+const pause = () =>
+  new Promise(r => {
+    port1.onmessage = r;
+    port2.postMessage(0);
   });
-
 /**
- * Prepares the video chip; false when it cannot encode this size. Then `encodeFrames(from, to)` draws frames
- * and returns the stream made so far, `encodeEnd()` returns the rest. Both reject when the chip fails.
+ * Prepares the video chip; null when it cannot encode this size. `frames(from, to)` draws frames and resolves
+ * with the stream made so far as a Blob, `end()` with the rest. Both reject when the chip fails.
  */
 export async function openEncoder(canvas, draw, quality) {
   const level = LEVEL[quality] || LEVEL.good,
     config = await pickConfig(canvas.width, canvas.height, level);
-  if (!config) return false;
+  if (!config) return null;
   let parts = [],
     made = 0,
     last = -1,
@@ -67,9 +67,9 @@ export async function openEncoder(canvas, draw, quality) {
   const take = () => {
     const ready = parts;
     parts = [];
-    return ready.length ? base64(ready) : '';
+    return new Blob(ready);
   };
-  window.encodeFrames = async (from, to) => {
+  const frames = async (from, to) => {
     for (let i = from; i < to; i++) {
       await draw(i / FPS);
       const frame = new VideoFrame(canvas, {
@@ -82,16 +82,16 @@ export async function openEncoder(canvas, draw, quality) {
       });
       frame.close();
       // A short queue keeps few frames in graphics memory.
-      while (encoder.encodeQueueSize > 3 && !broken) await new Promise(r => setTimeout(r, 1));
+      while (encoder.encodeQueueSize > 3 && !broken) await pause();
       check();
     }
     return take();
   };
-  window.encodeEnd = async () => {
+  const end = async () => {
     await encoder.flush();
     check();
     encoder.close();
-    return { data: await take(), made };
+    return { data: take(), made };
   };
-  return true;
+  return { frames, end };
 }

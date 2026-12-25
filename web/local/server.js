@@ -1,13 +1,11 @@
-// The studio's server inside the page, for the Android app: same addresses and answers as server.js.
+// The studio's server inside the page, for the Android app: same addresses and answers as server/.
 // Requests arrive from web/local/sw.js; files live in the browser's private storage.
 import {
-  newProject,
   problemInfo,
   eventsProblem,
   fault,
   note,
   clipOK,
-  strip,
   SFX_NAMES,
   AMBIENCE,
   CLIP_SIZES,
@@ -15,16 +13,32 @@ import {
   MAX_VIDEO_SECONDS,
   MAX_COVER_SIDE,
   retry,
-  VIDEO_LANGS,
 } from '/web/shared.js';
+import {
+  chosenSounds,
+  cleanName,
+  copyName,
+  idBase,
+  isActive,
+  isClip,
+  jobView,
+  lookFiles,
+  newJob,
+  oldCopies,
+  startProject,
+  summary,
+  uploadKind,
+  addJob,
+} from '/web/server-rules.js';
+import { readTrip } from '/web/trip-text.js';
 import { tuneOf } from '/web/tunes.js';
 import { upgradeProject } from '/web/upgrade.js';
-import { search, nearestPlace, townsIn, unpackPlaces } from '/web/places.js';
+import { addCjk, search, nearestPlace, townsIn, unpackPlaces, withSights } from '/web/places.js';
 import { read, write, remove, list } from './store.js';
 import { hasSound } from './mp4.js';
 import * as media from './media.js';
 import { renderVideo } from './export.js';
-import { base64, saveToPhone } from '/web/studio/save-file.js';
+import { base64, saveToPhone } from '/web/studio/files/save-file.js';
 
 const uid = () => crypto.randomUUID();
 const bad = (key, status = 400, params) => Object.assign(fault(key, params), { status });
@@ -60,7 +74,7 @@ async function load(id) {
 }
 const store = (id, project) => write(at(id, 'project.json'), JSON.stringify(project));
 async function newId(name) {
-  const base = strip(name).replace(/ /g, '-').slice(0, 40).replace(/-+$/, '') || 'project';
+  const base = idBase(name);
   const taken = new Set((await list('projects')).map(f => f.name));
   let id = base;
   for (let n = 2; taken.has(id); n++) id = `${base}-${n}`;
@@ -77,12 +91,10 @@ async function saveNow(id, project) {
   if (project.rev !== old.rev) throw bad('e.conflict', 409);
   const wrong = problemInfo(upgradeProject(project));
   if (wrong) throw invalid(wrong);
-  // Keep the 10 latest copies, taken at least 3 minutes apart.
-  const copies = (await history(id)).sort((a, b) => a - b);
-  if (Date.now() - (copies.at(-1) || 0) > 180000) {
+  const drop = oldCopies(await history(id));
+  if (drop) {
     await write(at(id, 'history', `${Date.now()}.json`), JSON.stringify(old));
-    for (const t of copies.slice(0, Math.max(0, copies.length - 9)))
-      await remove(at(id, 'history', `${t}.json`));
+    for (const t of drop) await remove(at(id, 'history', `${t}.json`));
   }
   Object.assign(project, { id, rev: old.rev + 1, updated: Date.now() });
   await store(id, project);
@@ -94,16 +106,7 @@ async function listProjects() {
   for (const { name: id, isFolder } of await list('projects'))
     if (isFolder)
       try {
-        const p = await load(id),
-          all = p.stops.flatMap(s => s.media);
-        found.push({
-          id,
-          name: p.name,
-          updated: p.updated,
-          stops: p.stops.length,
-          photos: all.length,
-          covers: [...all.filter(q => q.thumb), ...all.filter(q => !q.thumb)].slice(0, 3).map(q => q.file),
-        });
+        found.push(summary(id, await load(id)));
       } catch (e) {
         console.warn('Skipped project', id, e.message);
       }
@@ -114,34 +117,19 @@ const copyFile = async (from, to) => {
   if (file) await write(to, file);
 };
 async function createProject({ name, place, from, langs }) {
-  name = String(name || '')
-    .trim()
-    .slice(0, 120);
+  name = cleanName(name);
   if (!name) throw bad('e.needName');
-  const project = newProject(name, place || {}, langs),
+  const { project, problem } = startProject(name, place, langs, from && (await load(from))),
     id = await newId(name);
-  if (from) {
-    // The chosen photos belong to the old project.
-    const { style, show, fonts, audio, export: out, outro } = await load(from);
-    Object.assign(project, { style, show, fonts, audio, export: out });
-    if (outro) {
-      project.outro = structuredClone(outro);
-      delete project.outro.photos;
-      delete project.outro.bg?.photo;
-    }
-  }
-  const wrong = problemInfo(project);
-  if (wrong) throw invalid(wrong);
-  if (from)
-    for (const f of [...project.fonts.map(f => f.file), project.audio.file].filter(Boolean))
-      await copyFile(at(from, 'media', f), at(id, 'media', f));
+  if (problem) throw invalid(problem);
+  if (from) for (const f of lookFiles(project)) await copyFile(at(from, 'media', f), at(id, 'media', f));
   Object.assign(project, { id, updated: Date.now() });
   await store(id, project);
   return { id };
 }
 async function duplicateProject(from, name) {
   const project = await load(from);
-  name = String(name || `${project.name} (copy)`).slice(0, 120);
+  name = copyName(project, name);
   const id = await newId(name);
   for (const f of await list(at(from, 'media')))
     await copyFile(at(from, 'media', f.name), at(id, 'media', f.name));
@@ -156,46 +144,10 @@ async function duplicateProject(from, name) {
 }
 
 // ───────── files ─────────
-const KINDS = {
-  image: {
-    max: 60,
-    exts: {
-      jpg: h => h.startsWith('\xff\xd8'),
-      png: h => h.slice(1, 4) === 'PNG',
-      webp: h => h.slice(8, 12) === 'WEBP',
-    },
-  },
-  audio: {
-    max: 80,
-    exts: {
-      mp3: h => h.startsWith('ID3') || (h[0] === '\xff' && (h.charCodeAt(1) & 0xe0) === 0xe0),
-      wav: h => h.startsWith('RIFF') && h.slice(8, 12) === 'WAVE',
-      m4a: h => h.slice(4, 8) === 'ftyp',
-      ogg: h => h.startsWith('OggS'),
-      flac: h => h.startsWith('fLaC'),
-    },
-  },
-  video: {
-    max: 500,
-    exts: {
-      mp4: h => h.slice(4, 8) === 'ftyp' && h.slice(8, 12) !== 'qt  ',
-      mov: h => ['ftyp', 'moov', 'mdat', 'wide', 'free', 'skip'].includes(h.slice(4, 8)),
-    },
-  },
-  font: {
-    max: 15,
-    exts: {
-      woff2: h => h.startsWith('wOF2'),
-      woff: h => h.startsWith('wOFF'),
-      otf: h => h.startsWith('OTTO'),
-      ttf: h => h.startsWith('\0\x01\0\0'),
-    },
-  },
-};
 const MAX_PHOTO = 3200;
 async function upload(id, kind, body, signal) {
   await load(id);
-  const rules = Object.hasOwn(KINDS, kind) && KINDS[kind];
+  const rules = uploadKind(kind);
   if (!rules) throw bad('e.kind');
   if (body.size > rules.max * 2 ** 20) throw bad('e.tooBig', 413, { n: rules.max });
   const head = String.fromCharCode(...new Uint8Array(await body.slice(0, 16).arrayBuffer()));
@@ -237,7 +189,6 @@ async function upload(id, kind, body, signal) {
 }
 /** Longest sound file, in minutes. */
 const MAX_SONG = 15;
-const isClip = file => /\.(mp4|mov|m4v)$/i.test(file);
 async function mediaFile(id, file) {
   const found = await read(at(id, 'media', file));
   if (!found) throw bad('e.noFile', 404);
@@ -352,12 +303,7 @@ async function mixAudio(project, events) {
             : await (amb.kind === 'file' ? own(amb.file) : ambience(amb.kind));
         legs.push({ ...leg, amb: pcm && { kind: amb.kind, vol: (amb.vol ?? 100) / 100, pcm } });
       }
-      const pick = {
-        pop: s.pop || 'camera',
-        arrive: s.arrive || 'bell',
-        vehicles: s.vehicles !== false,
-        outro: s.outroSfx !== false,
-      };
+      const pick = chosenSounds(s);
       const song = s.music === 'file' && s.file ? await own(s.file) : null;
       const { duration, end, intro, outro } = events;
       return sound('mix', [
@@ -400,27 +346,11 @@ async function awake(on) {
 }
 const jobs = new Map();
 let chain = Promise.resolve();
-const active = j => ['queued', 'running'].includes(j.status);
-const view = j => ({ id: j.id, project: j.project.id, status: j.status, ...j.fault, items: j.items });
 async function startJob(id, { langs, quality }) {
   const project = await load(id);
-  if (!project.stops.length) throw bad('e.needStop');
-  langs = VIDEO_LANGS.filter(l => langs?.includes(l));
-  if (!langs.length) throw bad('e.needLang');
-  if ([...jobs.values()].some(j => j.project.id === id && active(j))) throw bad('e.exporting', 409);
-  const d = new Date(),
-    two = n => String(n).padStart(2, '0');
-  const stamp =
-    `${d.getFullYear()}${two(d.getMonth() + 1)}${two(d.getDate())}-` +
-    `${two(d.getHours())}${two(d.getMinutes())}${two(d.getSeconds())}`;
-  const job = {
-    id: uid(),
-    project,
-    status: 'queued',
-    items: langs.map(l => ({ lang: l, progress: 0, file: `${id}-${l}-${stamp}.mp4`, size: 0 })),
-    stop: new AbortController(),
-  };
-  jobs.set(job.id, job);
+  const { job, refused } = newJob(project, langs, jobs.values());
+  if (refused) throw bad(refused, refused === 'e.exporting' ? 409 : 400);
+  addJob(jobs, job);
   chain = chain.then(async () => {
     if (job.stop.signal.aborted) return (job.status = 'cancelled');
     job.status = 'running';
@@ -437,7 +367,8 @@ async function startJob(id, { langs, quality }) {
         });
         await write(at(id, 'exports', item.file), file);
         Object.assign(item, { size: file.size, duration, done: true });
-        await toGallery(id, item.file);
+        // The video is finished and stays in the app, even when the gallery does not take it.
+        await toGallery(id, item.file).catch(e => console.warn('Gallery:', e.message));
       }
       job.status = 'done';
     } catch (e) {
@@ -478,14 +409,13 @@ function once(key, load) {
   return data.get(key);
 }
 const dataFile = path => once(path, () => retry(() => fetch(path)).then(r => r.json()));
-/** The places by position; `searching` needs their other names too, a second file as large as the first. */
-const places = searching =>
-  once(searching ? 'search' : 'map', async () => {
-    const [list, names] = await Promise.all([
-      dataFile('/assets/places.json'),
-      searching ? dataFile('/assets/names.json') : null,
-    ]);
-    return unpackPlaces(list, names);
+/** All places with their names in every language, as assets/places.json and assets/cjk.json give them on Windows. */
+const places = () =>
+  once('places', async () => {
+    const [list, names, more] = await Promise.all(
+      ['places', 'names', 'cjk'].map(f => dataFile(`/assets/${f}.json`)),
+    );
+    return withSights(addCjk(unpackPlaces(list, names), more));
   });
 
 async function projectFile([, id, area, file], query) {
@@ -500,22 +430,24 @@ async function projectFile([, id, area, file], query) {
   }
   throw bad('e.notFound', 404);
 }
+/** The JSON sent with a request. */
+async function dataOf(body) {
+  try {
+    return JSON.parse((await body.text()) || '{}');
+  } catch {
+    throw bad('e.unreadable');
+  }
+}
 async function projects([, , id, action], query, method, body, signal) {
   const get = method === 'GET' || method === 'HEAD';
-  const data = async () => {
-    try {
-      return JSON.parse((await body.text()) || '{}');
-    } catch {
-      throw bad('e.unreadable');
-    }
-  };
+  const data = () => dataOf(body);
   if (!id) return json(get ? await listProjects() : await createProject(await data()));
   if (!action) {
     if (get) return json(await load(id));
     if (method === 'PUT') return json(await save(id, await data()));
     if (method === 'DELETE') {
       await load(id);
-      if ([...jobs.values()].some(j => j.project.id === id && active(j))) throw bad('e.busyDelete', 409);
+      if ([...jobs.values()].some(j => j.project.id === id && isActive(j))) throw bad('e.busyDelete', 409);
       await remove(at(id));
       return json({ ok: true });
     }
@@ -533,9 +465,9 @@ async function projects([, , id, action], query, method, body, signal) {
     return send(media.wav(await mixAudio(project, events)), 'audio/wav');
   }
   if (action === 'export') {
-    if (!get) return json(view(await startJob(id, await data())));
+    if (!get) return json(jobView(await startJob(id, await data())));
     const mine = [...jobs.values()].filter(j => j.project.id === id);
-    return json({ files: await listExports(id), job: mine.map(view).at(-1) || null });
+    return json({ files: await listExports(id), job: mine.map(jobView).at(-1) || null });
   }
   if (action === 'folder' && method === 'POST') {
     window.TA?.openVideos();
@@ -546,7 +478,9 @@ async function projects([, , id, action], query, method, body, signal) {
     if (get) return json(saved);
     const { time } = await data();
     if (!saved.includes(+time)) throw bad('e.noHistory', 404);
-    return json(upgradeProject(JSON.parse(await (await read(at(id, 'history', `${+time}.json`))).text())));
+    const copy = await read(at(id, 'history', `${+time}.json`));
+    if (!copy) throw bad('e.noHistory', 404);
+    return json(upgradeProject(JSON.parse(await copy.text())));
   }
   throw bad('e.notFound', 404);
 }
@@ -560,11 +494,15 @@ async function handle(address, method, body, signal) {
   if (root === 'projects' && segments.length === 4) return projectFile(segments, query);
   if (area === 'projects') return projects(segments, query, method, body, signal);
   if (area === 'places') {
-    if (query.has('q')) return json(search(await places(true), query.get('q')));
+    if (query.has('q')) return json(search(await places(), query.get('q')));
     const lat = +query.get('lat'),
       lon = +query.get('lon');
     if (!(Math.abs(lat) <= 90 && Math.abs(lon) <= 180)) throw bad('e.badCoords');
     return json(nearestPlace(await places(), lat, lon));
+  }
+  if (area === 'trip' && method === 'POST') {
+    const { text } = await dataOf(body);
+    return json(readTrip(await places(), text));
   }
   if (area === 'box') return json(townsIn(await places(), query.get('b')));
   if (area === 'jobs') {
@@ -575,7 +513,7 @@ async function handle(address, method, body, signal) {
       job.stop.abort();
       if (job.status === 'queued') job.status = 'cancelled';
     }
-    return json(view(job));
+    return json(jobView(job));
   }
   if (area === 'sfx') {
     const name = segments[2]?.replace(/\.wav$/, '');
@@ -605,4 +543,4 @@ export function start() {
   navigator.serviceWorker.startMessages();
 }
 /** True while a video is being exported. */
-export const exporting = () => [...jobs.values()].some(active);
+export const exporting = () => [...jobs.values()].some(isActive);

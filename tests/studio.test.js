@@ -4,15 +4,16 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { bestCrop } from '../web/studio/focus.js';
-import { bendsFromTrack, thin } from '../web/studio/track.js';
-import { captionsFor, partOfDay } from '../web/studio/captions.js';
-import { photoInfo } from '../web/studio/photo-info.js';
+import { bestCrop } from '../web/studio/photos/focus.js';
+import { bendsFromTrack, thin } from '../web/studio/trip/track.js';
+import { captionsFor, partOfDay } from '../web/studio/photos/captions.js';
+import { photoInfo } from '../web/studio/photos/photo-info.js';
 import { TUNES, tuneOf } from '../web/tunes.js';
 import { unpackPlaces, search } from '../web/places.js';
 import { VIDEO_LANGS, newProject, problemInfo } from '../web/shared.js';
 import { VIDEO_TEXT } from '../web/lang/video.js';
-import { mix } from '../web/local/mix.js';
+import { mix, preview } from '../web/local/mix.js';
+import { script } from '../server/paths.js';
 import { ROOT, tempDir } from './helpers.js';
 
 const at = (h, m = 0) => Date.UTC(2026, 9, 7, h, m);
@@ -94,7 +95,7 @@ test('every tune sounds the same way in both versions', { timeout: 120000 }, () 
       json = path.join(dir, name + '.json'),
       wav = path.join(dir, name + '.wav');
     fs.writeFileSync(json, JSON.stringify({ ...events, pick, tune }));
-    execFileSync('python', ['-X', 'utf8', path.join(ROOT, 'audio.py'), json, wav, '1', '1', 'none']);
+    execFileSync('python', ['-X', 'utf8', script('audio.py'), json, wav, '1', '1', 'none']);
     const b = fs.readFileSync(wav),
       py = loud((b.length - 44) / 4, i => b.readInt16LE(44 + i * 4) / 32767);
     const [left] = mix(
@@ -110,6 +111,28 @@ test('every tune sounds the same way in both versions', { timeout: 120000 }, () 
   }
   assert.equal(tuneOf('builtin'), null);
   assert.equal(tuneOf('constructor'), null);
+});
+
+test('the stamp comes down with the same sound in both versions', { timeout: 60000 }, () => {
+  const wav = path.join(tempDir(), 'stamp.wav');
+  execFileSync('python', ['-X', 'utf8', script('sfx.py'), 'stamp', wav]);
+  const b = fs.readFileSync(wav),
+    python = Array.from({ length: (b.length - 44) / 4 }, (_, i) => b.readInt16LE(44 + i * 4) / 32767),
+    [js] = preview('stamp'),
+    loud = x => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length);
+  assert.equal(js.length, python.length);
+  assert.ok(Math.abs(loud(js) - loud(python)) < 0.01);
+});
+
+test('the sharp parts of the map are cut where the engine puts them', () => {
+  const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8'),
+    boxes = (text, open) =>
+      [...text.matchAll(new RegExp(`'?(\\w+)'?: \\${open}(\\d+), (\\d+), (\\d+), (\\d+)`, 'g'))].map(m =>
+        m.slice(1).join(),
+      );
+  const engine = boxes(read('web/engine/scene.js'), '[');
+  assert.equal(engine.length, 2);
+  assert.deepEqual(engine, boxes(read('tools/map_pictures.py'), '('));
 });
 
 test('the time of a photo is checked like the rest of a project', () => {
@@ -151,5 +174,4 @@ test('the smaller place list finds the same places', () => {
     lon: 105.834,
   });
   assert.equal(search(list, 'lut')[0].name.en, 'Paris');
-  assert.equal(unpackPlaces(small)[1][7], '');
 });

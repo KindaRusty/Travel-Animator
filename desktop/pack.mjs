@@ -13,8 +13,10 @@ fs.rmSync(target, { recursive: true, force: true });
 const copy = (from, to = from, filter) =>
   fs.cpSync(path.join(root, from), path.join(target, to), { recursive: true, dereference: true, filter });
 
-for (const f of ['server.js', 'render.js', 'video.js', 'audio.py', 'sfx.py', 'package.json', 'web']) copy(f);
-for (const f of ['earth16k.jpg', 'region.jpg', 'places.json']) copy(`assets/${f}`);
+for (const f of ['server.js', 'server', 'package.json', 'web'])
+  copy(f, f, from => !from.includes('__pycache__'));
+for (const f of ['earth16k.jpg', 'region.jpg', 'japan.jpg', 'half', 'places.json', 'cjk.json', 'lights.bin'])
+  copy(`assets/${f}`);
 webModules(root, target);
 
 // puppeteer-core and everything it depends on.

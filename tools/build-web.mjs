@@ -46,8 +46,7 @@ const put = (folder, to = '') => {
 put(made);
 put(path.join(root, 'build/web/assets'), 'assets/'); // The map pictures as WebP.
 put(path.join(root, 'tools/brand/web'), 'icons/');
-const PICTURES = /^assets\/(earth16k|earth4k|region)\.jpg$/;
-for (const f of files.keys()) if (PICTURES.test(f)) files.delete(f);
+for (const f of files.keys()) if (/^assets\/.*\.jpg$/.test(f)) files.delete(f);
 
 /** Addresses in the code begin at the root of a site; here they get the folder in front. */
 const ADDRESS = /(["'`(])\/(?=(?:web|node_modules|assets|api|projects)\/|sw\.js)/g;
@@ -63,9 +62,7 @@ for (const f of files.keys())
     if (missed)
       throw new Error(`An address inside another one stays without ${base}: ${f}: ${missed[0].trim()}`);
   }
-edit('web/engine.js', t =>
-  ['earth16k', 'earth4k', 'region'].reduce((s, n) => swap(s, `assets/${n}.jpg`, `assets/${n}.webp`), t),
-);
+edit('web/engine/scene.js', t => swap(t, '.jpg', '.webp'));
 
 /** The modules a file loads, and theirs: the browser fetches them at once instead of one step after the other. */
 const modules = new Set();

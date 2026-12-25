@@ -11,7 +11,9 @@ export const esc = s =>
   );
 export const clamp = (x, a, b) => Math.min(b, Math.max(a, x)),
   uid = () => crypto.randomUUID();
-export const num = (x, d = 0) => x.toLocaleString(locale(), { maximumFractionDigits: d }),
+const numbers = {}; // Formatters are slow to make, and the playhead writes numbers on every frame.
+export const num = (x, d = 0) =>
+    (numbers[locale() + d] ||= new Intl.NumberFormat(locale(), { maximumFractionDigits: d })).format(x),
   size = b => num(b / 1e6, b < 1e7 ? 1 : 0) + ' MB';
 /** An error from the server: `code` is the HTTP status, `key` the message to translate. */
 export const failed = (j, status) =>
@@ -38,11 +40,19 @@ let toastT, toastSay;
 export const toastText = () => {
   $('#toast').textContent = toastSay();
 };
-/** Shows a short message at the bottom of the page. */
+/** Puts the message above everything: an open dialog would cover it, on phones completely. */
+function raiseToast() {
+  const e = $('#toast');
+  if (e.hidden || !e.showPopover) return;
+  e.hidePopover();
+  e.showPopover();
+}
+/** Shows a short message near the top of the page. */
 export function toast(m, ms = 5000) {
   toastSay = typeof m === 'function' ? m : () => m;
   toastText();
   $('#toast').hidden = false;
+  raiseToast();
   clearTimeout(toastT);
   toastT = setTimeout(() => ($('#toast').hidden = true), ms);
 }
@@ -90,6 +100,7 @@ export function dialog(html, setup, big = false) {
     };
     d.querySelectorAll('[data-close]').forEach(b => (b.onclick = () => close(null)));
     d.showModal();
+    raiseToast();
     setup?.(d, close);
     // On a touch screen a focused field opens the keyboard over the dialog: wait for the user's tap.
     if (matchMedia('(hover: none)').matches && document.activeElement?.matches('input, select')) {

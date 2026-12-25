@@ -12,6 +12,10 @@ import {
   LOOKS,
   FRAMES,
   ENTERS,
+  LIGHTS,
+  PINS,
+  STAMPS,
+  STAMP_INKS,
   POP_SOUNDS,
   ARRIVE_SOUNDS,
   AMBIENCE,
@@ -43,6 +47,10 @@ test('English labels match shared.js; every used key is in the dictionary', () =
   for (const [group, set] of Object.entries({
     frame: FRAMES,
     enter: ENTERS,
+    light: LIGHTS,
+    pin: PINS,
+    stamp: STAMPS,
+    ink: STAMP_INKS,
     pop: POP_SOUNDS,
     arr: ARRIVE_SOUNDS,
     amb: AMBIENCE,
@@ -56,10 +64,23 @@ test('English labels match shared.js; every used key is in the dictionary', () =
     'web/index.html',
     'web/local/server.js',
     'web/local/export.js',
-    'server.js',
-    'video.js',
-    'render.js',
-    ...fs.readdirSync(path.join(ROOT, 'web/studio')).map(f => 'web/studio/' + f),
+    'web/server-rules.js',
+    ...[
+      'server',
+      'web/rules',
+      'web/studio',
+      'web/studio/photos',
+      'web/studio/trip',
+      'web/studio/files',
+      'web/editor',
+      'web/editor/actions',
+      'web/engine',
+    ].flatMap(d =>
+      fs
+        .readdirSync(path.join(ROOT, d))
+        .filter(f => f.endsWith('.js'))
+        .map(f => `${d}/${f}`),
+    ),
   ]
     .map(read)
     .join('\n');
@@ -77,7 +98,8 @@ test('English labels match shared.js; every used key is in the dictionary', () =
   );
 });
 
-test('problem() and server errors carry code and params; error is English', async () => {
+const noMaps = !fs.existsSync(path.join(ROOT, 'assets')) && 'no assets/';
+test('problem() and server errors carry code and params; error is English', { skip: noMaps }, async () => {
   const p = newProject('x', { id: 'a', name: { vi: 'A' }, code: 'VN', lat: 0, lon: 0 });
   p.stops = [{ to: 'a', by: 'plane', stay: 99, media: [] }];
   assert.deepEqual(problemInfo(p), {

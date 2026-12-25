@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { openChrome, closeChrome, FFMPEG } from '../render.js';
+import { openChrome, closeChrome } from '../server/chrome.js';
+import { FFMPEG } from '../server/process.js';
 import { startServer, tempDir } from './helpers.js';
 import en from '../web/lang/en.js';
 
@@ -358,7 +359,7 @@ test('a project from photos, then through a file into a second one', { timeout: 
     ],
   );
   const second = await page.evaluate(async id => {
-    const { saveProject, openProject } = await import('/web/studio/project-file.js');
+    const { saveProject, openProject } = await import('/web/studio/files/project-file.js');
     const parts = [];
     let packed;
     // Catches the file instead of downloading it.

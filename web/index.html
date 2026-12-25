@@ -38,6 +38,7 @@
           <div class="start">
             <button class="btn main" id="new" data-icon="newproject" data-i18n="home.create"></button>
             <button class="btn" id="newphotos" data-icon="fromphotos" data-i18n="auto.btn"></button>
+            <button class="btn" id="newtext" data-icon="typeplan" data-i18n="type.btn"></button>
           </div>
         </div>
         <div class="table" id="table"></div>
@@ -45,7 +46,10 @@
       <section class="shelf">
         <div class="shelfhead">
           <h2 data-i18n="home.projects"></h2>
-          <button class="btn" id="openfile" data-icon="openfile" data-i18n="pack.open"></button>
+          <div class="pairs">
+            <button class="btn" id="mymap" data-icon="mymap" data-i18n="mymap.title" hidden></button>
+            <button class="btn" id="openfile" data-icon="openfile" data-i18n="pack.open"></button>
+          </div>
         </div>
         <div class="cards" id="cards"></div>
         <div class="note webnotes" id="webnotes" hidden></div>
@@ -90,12 +94,24 @@
       <main id="stage">
         <div id="phone">
           <canvas id="out"></canvas>
+          <div id="safearea" data-i18n-label="safe.on" hidden>
+            <span data-i18n="safe.top"></span><span data-i18n="safe.side"></span
+            ><span data-i18n="safe.bottom"></span>
+          </div>
           <div id="wait" data-i18n="globe.loading"></div>
         </div>
         <div id="play">
           <button class="btn" id="pp" data-icon="play" disabled data-i18n="play.play"></button
           ><span id="time">0:00 / 0:00</span>
           <div class="seg" id="lang" role="group" data-i18n-label="video.text"></div>
+          <button
+            class="btn gear"
+            id="safe"
+            data-icon="safearea"
+            aria-pressed="false"
+            data-i18n-label="safe.on"
+            data-i18n-title="safe.on"
+          ></button>
           <span class="note" id="hint"></span>
         </div>
       </main>
@@ -109,7 +125,7 @@
         </div>
       </section>
     </div>
-    <div id="toast" role="status" hidden></div>
+    <div id="toast" role="status" popover="manual" hidden></div>
     <div id="update" role="status" hidden></div>
     <div id="upload" hidden>
       <span role="status"></span>

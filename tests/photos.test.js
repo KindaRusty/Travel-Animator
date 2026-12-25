@@ -2,12 +2,12 @@
 // the ZIP of a project and the sharpness of the preview. All of it runs without a browser.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { photoInfo, dateInName, readExif } from '../web/studio/photo-info.js';
-import { measure, best } from '../web/studio/photo-pick.js';
-import { groupPhotos, joinSame, far, likelyWay } from '../web/studio/photo-groups.js';
-import { fitLength } from '../web/studio/fit-length.js';
-import { hues, colorsFrom } from '../web/studio/palette.js';
-import { zip, unzip, crc32 } from '../web/studio/zip.js';
+import { photoInfo, dateInName, readExif } from '../web/studio/photos/photo-info.js';
+import { measure, best } from '../web/studio/photos/photo-pick.js';
+import { groupPhotos, joinSame, far, likelyWay } from '../web/studio/photos/photo-groups.js';
+import { fitLength } from '../web/studio/trip/fit-length.js';
+import { hues, colorsFrom } from '../web/studio/photos/palette.js';
+import { zip, unzip, crc32 } from '../web/studio/files/zip.js';
 import { pacer, LEVELS } from '../web/studio/pace.js';
 import { newProject, problem, timing } from '../web/shared.js';
 

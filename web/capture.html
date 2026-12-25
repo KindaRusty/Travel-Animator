@@ -15,8 +15,11 @@
     <script type="module">
       import { createEngine } from '/web/engine.js';
       import { retry, note } from '/web/shared.js';
-      import { openEncoder } from '/web/encoder.js';
-      const query = new URLSearchParams(location.search);
+      import { answerChrome, giveUp, sendVideo } from '/web/export-page.js';
+      const query = new URLSearchParams(location.search),
+        send = query.get('send');
+      // Inside the app nobody else sees what goes wrong here.
+      if (send) for (const name of ['error', 'unhandledrejection']) addEventListener(name, () => giveUp(send));
       const out = document.getElementById('out');
       const response = await retry(() => fetch(query.get('src')));
       if (!response.ok) {
@@ -41,12 +44,20 @@
         await engine.prepare(t);
         engine.renderAt(t);
       };
-      window.openEncoder = quality => openEncoder(out, window.draw, quality);
+      answerChrome(out, window.draw);
+      window.poster = engine.poster;
       window.vehicleAt = engine.vehicleAt;
       window.hide = engine.hide;
       window.GPU = engine.gpu;
       engine.renderAt(0);
       window.READY = true;
+      if (send)
+        sendVideo(send, {
+          canvas: out,
+          draw: window.draw,
+          events: window.EVENTS,
+          gpu: engine.gpu[0],
+        });
     </script>
   </body>
 </html>

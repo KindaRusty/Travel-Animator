@@ -1,5 +1,5 @@
 // How sharp the preview is while it plays: less on slow machines, more again when there is room.
-/** Scale of the picture at each level, 1 = 1080 x 1920. Level 0 is also the one for a still picture. */
+/** Scale of the picture at each level, 1 = the size of the video. Level 0 is also the one for a still picture. */
 export const LEVELS = [0.6, 0.5, 0.42, 0.34, 0.28];
 const LAST = LEVELS.length - 1,
   FEW = 10, // Frames looked at before going down.

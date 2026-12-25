@@ -1,8 +1,8 @@
 // Drawing: all 7 vehicles, camera, counters, place names, and the same time must give the same picture.
 import test, { before, after } from 'node:test';
 import assert from 'node:assert/strict';
-import { openChrome, closeChrome } from '../render.js';
-import { WAYS } from '../web/shared.js';
+import { openChrome, closeChrome } from '../server/chrome.js';
+import { FORMATS, WAYS } from '../web/shared.js';
 import { startServer } from './helpers.js';
 
 const PLACES = {
@@ -355,3 +355,39 @@ test(
     await page.close();
   },
 );
+
+test('every format has its size and shows the vehicle; the tall one stays the same after a change', async () => {
+  const { page, errors } = await open(SEVEN),
+    { list, off } = await page.evaluate(
+      async formats => {
+        const { createEngine } = await import('/web/engine.js'),
+          out = document.createElement('canvas'),
+          engine = await createEngine(out, { quality: 0.5 }),
+          project = await (await fetch(new URLSearchParams(location.search).get('src'))).json(),
+          list = [],
+          pixels = [];
+        for (const format of formats) {
+          project.export.format = format;
+          const { legs } = await engine.setProject(project, 'vi'),
+            t = (legs[3].t0 + legs[3].t1) / 2;
+          engine.renderAt(t);
+          const { x, y } = engine.vehicleAt(t);
+          list.push({ size: [out.width * 2, out.height * 2], x, y });
+          pixels.push(out.getContext('2d').getImageData(0, 0, out.width, out.height).data);
+        }
+        const last = pixels.at(-1);
+        return { list, off: pixels[0].reduce((most, v, i) => Math.max(most, Math.abs(v - last[i])), 0) };
+      },
+      ['tall', 'feed', 'wide', 'constructor'],
+    );
+  const { tall, feed, wide } = FORMATS;
+  assert.deepEqual(
+    list.map(g => g.size),
+    [tall, feed, wide, tall].map(f => f.size),
+  );
+  for (const { size, x, y } of list) assert.ok(x > 60 && x < size[0] - 60 && y > 180 && y < size[1] - 300);
+  // The graphics chip may round a step differently.
+  assert.ok(off < 4, `the tall picture changed by ${off}`);
+  assert.deepEqual(errors, []);
+  await page.close();
+});

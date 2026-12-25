@@ -1,4 +1,4 @@
-// Finds faces in one picture with the detector that is part of Windows; server.js calls it for "Find faces".
+// Finds faces in one picture with the detector that is part of Windows; server/pictures.js calls it for "Find faces".
 //   faces.exe <picture>      prints [[left, top, right, bottom], ...] as fractions of the upright picture
 // It works on this computer only, tells nobody apart and keeps nothing.
 #include <algorithm>

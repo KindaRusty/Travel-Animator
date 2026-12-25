@@ -2,6 +2,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
+  FORMATS,
+  formatOf,
   newProject,
   problem,
   eventsProblem,
@@ -342,6 +344,29 @@ test('looks, frames, entrances: validation, defaults, own choices are kept', () 
   assert.equal(enterOf(s), 'drop');
 });
 
+test('markers and passport stamps: validation; their time is part of the timeline', () => {
+  const p = project();
+  Object.assign(p, { stamp: { shape: 'oval', ink: 'blue' } }).style.pin = 'flag';
+  p.audio.stamp = false;
+  assert.equal(problem(p), null);
+  for (const change of [
+    q => (q.style.pin = 'constructor'),
+    q => (q.stamp = true),
+    q => (q.stamp = { shape: 'round' }),
+    q => (q.stamp = { shape: 'round', ink: 'pink' }),
+    q => (q.audio.stamp = 1),
+  ])
+    assert.ok(broken(change), String(change));
+  const events = stamp => ({
+    duration: 9,
+    intro: 1,
+    end: 6,
+    legs: [{ t0: 1, t1: 3, t2: 6, by: 'car', pops: [], stamp }],
+  });
+  assert.equal(eventsProblem(events(3.3)), null);
+  assert.equal(typeof eventsProblem(events('3')), 'string');
+});
+
 test('full screen frame: one at a time, photos at least 1.5 s, videos play their range', () => {
   const media = [{}, { kind: 'video', clip: { len: 8 } }, {}],
     { stay, pops, min } = timing(media, null, false, 'full');
@@ -406,4 +431,19 @@ test('projects and settings saved with the old names are converted', () => {
     removeItem: k => saved.delete(k),
   });
   assert.deepEqual(Object.fromEntries(saved), { 'studio.language': 'ja', 'studio.split': '0.5' });
+});
+
+test('a project may name one of the formats; without one it is tall', () => {
+  const p = newProject('A', { id: 'a', name: { vi: 'A', en: 'A' }, code: 'VN', lat: 1, lon: 1 });
+  assert.deepEqual(formatOf(p).size, [1080, 1920]);
+  for (const id of Object.keys(FORMATS)) {
+    p.export.format = id;
+    assert.equal(problem(p), null);
+    assert.ok(
+      formatOf(p).size.every(n => n % 2 === 0),
+      'H.264 takes even sizes only',
+    );
+  }
+  p.export.format = 'round';
+  assert.ok(problem(p));
 });

@@ -1,0 +1,250 @@
+// The globe, its glow, the stars and the sky, drawn with three.js.
+import * as THREE from 'three';
+import { townLights } from '/web/engine/daylight.js';
+import { mapPicture, outer, smallChip } from '/web/engine/files.js';
+import { patchGeometry } from '/web/engine/geo.js';
+import { RAD } from '/web/engine/math.js';
+import { PAGE } from '/web/engine/stage.js';
+import { haloShader, nightSurface, paintedSurface } from '/web/engine/shaders.js';
+import { THEMES } from '/web/engine/themes.js';
+
+// Parts of the map with a sharper picture: west, south, east, north. The same numbers as in
+// tools/map_pictures.py. The first is always there, the others come with a trip that goes there.
+const SHARP_PARTS = { region: [96, 8, 132, 46], japan: [128, 29, 148, 47] };
+
+/** A color as a shader takes it. */
+const paint3 = c => {
+  const { r, g, b } = new THREE.Color(c);
+  return { value: new THREE.Vector3(r, g, b) };
+};
+
+/** Stars at fixed places around the globe. */
+function starField() {
+  let s = 11;
+  const r = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  const p = [],
+    c = [];
+  for (let i = 0; i < 1600; i++) {
+    const z = r() * 2 - 1,
+      a = r() * 6.283,
+      q = Math.sqrt(1 - z * z);
+    p.push(q * Math.cos(a) * 30, z * 30, q * Math.sin(a) * 30);
+    const b = 0.15 + Math.pow(r(), 5) * 0.75;
+    c.push(b * 0.85, b * 0.92, b);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(p, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(c, 3));
+  return new THREE.Points(
+    g,
+    new THREE.PointsMaterial({
+      size: 3,
+      sizeAttenuation: false,
+      vertexColors: true,
+      transparent: true,
+      depthWrite: false,
+    }),
+  );
+}
+/** Builds the renderer, the globe and the sky. `quality` 1 is an export, less is the preview. */
+export async function createScene(film, quality) {
+  // A phone exports inside the page, and an entry-level graphics chip (textures up to 4096) draws the globe there
+  // without the extra size: a third faster, and its map pictures are no finer than that anyway.
+  const inPage = !!outer && outer !== window,
+    basic = inPage && smallChip();
+  const superSample = () => (film.renderScale === 1 && !basic ? 1.5 : 1);
+  // Export (quality 1) already draws 1.5x and scales down; GPU MSAA would give pixels that differ between two
+  // renders of one t.
+  const gl = new THREE.WebGLRenderer({
+    antialias: quality < 1 || basic,
+    preserveDrawingBuffer: true,
+    powerPreference: 'high-performance',
+  });
+  gl.outputColorSpace = THREE.LinearSRGBColorSpace;
+  const scene = new THREE.Scene();
+  scene.background = new THREE.Color('#03060f');
+  const cam = new THREE.PerspectiveCamera(40, 1, 0.02, 60);
+  /** Fits the camera to the format; the map keeps its scale. */
+  function frameMap() {
+    const { width, height } = film.stage;
+    cam.aspect = width / height;
+    cam.fov = height === PAGE ? 40 : (2 / RAD) * Math.atan((Math.tan(20 * RAD) * height) / PAGE);
+    cam.updateProjectionMatrix();
+  }
+  gl.setSize(film.stage.width * film.renderScale, film.stage.height * film.renderScale, false);
+  frameMap();
+
+  // Map pictures no larger than the graphics chip takes. LITE is set on phones with little memory: they get a
+  // small file of their own, because shrinking a larger one needs its full size in memory first.
+  const lite = window.LITE || outer?.LITE,
+    preview = quality < 1,
+    chip = gl.capabilities.maxTextureSize;
+  // The export page of the Windows version draws once and closes, so once a map picture is on the graphics
+  // card its copy in memory (0.3 to 0.5 GB each) can go. Elsewhere it stays: a lost WebGL context needs it.
+  const upload = tex => {
+    if (preview || inPage) return;
+    gl.initTexture(tex);
+    tex.image.close();
+  };
+  const sent = tex => {
+    tex.flipY = false;
+    tex.anisotropy = 16;
+    tex.needsUpdate = true;
+    upload(tex);
+    return tex;
+  };
+  // The preview, and the version without a server, take the pictures at half the size.
+  const folder = preview || outer ? '/assets/half/' : '/assets/',
+    sun = { value: new THREE.Vector3() };
+  const globePicture = lite
+    ? mapPicture('/assets/earth4k.jpg', Math.min(chip, 4096))
+    : mapPicture(folder + 'earth16k.jpg', chip);
+  /** One sharp part of the map, lying on the globe. */
+  const sharpPart = async (name, box) => {
+    const map = sent(new THREE.Texture(await mapPicture(`${folder}${name}.jpg`, chip))),
+      mesh = new THREE.Mesh(
+        patchGeometry(...box, 1.0003, 128),
+        new THREE.ShaderMaterial({
+          uniforms: { map: { value: map }, sun },
+          transparent: true,
+          ...nightSurface(true),
+        }),
+      );
+    mesh.renderOrder = 1;
+    scene.add(mesh);
+    return { mesh, looks: { night: mesh.material } };
+  };
+  const firstPart = sharpPart('region', SHARP_PARTS.region);
+  const globeMap = new THREE.Texture(await globePicture);
+  globeMap.wrapS = THREE.RepeatWrapping;
+  const earth = new THREE.Mesh(
+    new THREE.SphereGeometry(1, 384, 192),
+    new THREE.ShaderMaterial({
+      uniforms: { map: { value: sent(globeMap) }, sun },
+      ...nightSurface(false),
+    }),
+  );
+  scene.add(earth);
+  const halo = new THREE.Mesh(
+    new THREE.SphereGeometry(1.16, 128, 64),
+    new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      uniforms: { sun },
+      ...haloShader(false),
+    }),
+  );
+  scene.add(halo);
+  const parts = { region: await firstPart };
+  let dressed = ['night'];
+  /** Loads the sharp parts of the map that a trip through these points needs. */
+  async function sharpenMap(points) {
+    for (const [name, [west, south, east, north]] of Object.entries(SHARP_PARTS))
+      if (!parts[name] && points.some(q => q.lon > west && q.lon < east && q.lat > south && q.lat < north))
+        parts[name] = await sharpPart(name, SHARP_PARTS[name]);
+    dress(...dressed);
+  }
+  const globeLooks = { night: { earth: earth.material, halo: halo.material } };
+  /** The surface of the globe, or of a sharp part of it, in the colors of a look. */
+  const painted = (id, base, part) => {
+    const { globe, rim } = THEMES[id];
+    return new THREE.ShaderMaterial({
+      transparent: part,
+      uniforms: {
+        map: base.uniforms.map,
+        sun,
+        landA: paint3(globe.landA),
+        landB: paint3(globe.landB),
+        seaA: paint3(globe.seaA),
+        seaB: paint3(globe.seaB),
+        rim: paint3(rim),
+        keep: { value: globe.keep },
+        low: { value: globe.floor },
+      },
+      ...paintedSurface(part),
+    });
+  };
+  /** The first look with a dark side. */
+  const sunlit = (base, part) =>
+    new THREE.ShaderMaterial({ transparent: part, uniforms: base.uniforms, ...nightSurface(part, true) });
+  /** Materials of the globe and its glow in a look, made when first needed. */
+  function materials(id) {
+    if (globeLooks[id]) return globeLooks[id];
+    if (id === 'lit') {
+      const { earth: base, halo: glow } = globeLooks.night;
+      return (globeLooks.lit = { earth: sunlit(base, false), halo: glow });
+    }
+    const glow = new THREE.ShaderMaterial({
+      side: THREE.BackSide,
+      transparent: true,
+      depthWrite: false,
+      uniforms: { sun, rim: paint3(THEMES[id].rim) },
+      ...haloShader(true),
+    });
+    return (globeLooks[id] = { earth: painted(id, globeLooks.night.earth, false), halo: glow });
+  }
+  const stars = starField();
+  scene.add(stars);
+  const night = scene.background,
+    skies = {};
+  /** Background gradient and stars of a look. */
+  function sky(id) {
+    // The sky is a top to bottom gradient; the default look keeps its dark blue background.
+    if (!THEMES[id].sky) return night;
+    if (skies[id]) return skies[id];
+    const c = document.createElement('canvas');
+    c.width = 4;
+    c.height = 512;
+    const x = c.getContext('2d'),
+      gr = x.createLinearGradient(0, 0, 0, 512);
+    THEMES[id].sky.forEach((q, i, a) => gr.addColorStop(i / (a.length - 1), q));
+    x.fillStyle = gr;
+    x.fillRect(0, 0, 4, 512);
+    return (skies[id] = new THREE.CanvasTexture(c));
+  }
+  let lights = null;
+  /** Loads what day and night need, the first time a project asks for it. */
+  async function lightUp() {
+    if (lights) return;
+    lights = await townLights(sun);
+    lights.points.visible = false;
+    scene.add(lights.points);
+  }
+  /** Tells the lights how large the drawing is. */
+  const lightSize = height => lights && (lights.size.value = height);
+  /** Dresses the globe and sky in a look; `lit` = with day and night, which only the first look has. */
+  function dress(id, lit = false) {
+    const look = lit ? 'lit' : id,
+      m = materials(look);
+    dressed = [id, lit];
+    if (lights) lights.points.visible = lit;
+    earth.material = m.earth;
+    for (const part of Object.values(parts))
+      part.mesh.material = part.looks[look] ||= lit
+        ? sunlit(part.looks.night, true)
+        : painted(id, part.looks.night, true);
+    halo.material = m.halo;
+    scene.background = sky(id);
+    stars.visible = THEMES[id].stars;
+  }
+  // Shaders are built and pictures sent now, not when the first frame is due.
+  dress('night');
+  await gl.compileAsync(scene, cam);
+  if (preview) for (const m of [earth, parts.region.mesh]) gl.initTexture(m.material.uniforms.map.value);
+  return {
+    gl,
+    scene,
+    cam,
+    dress,
+    lightUp,
+    lightSize,
+    frameMap,
+    sharpenMap,
+    preview,
+    sun,
+    superSample,
+    inPage,
+  };
+}

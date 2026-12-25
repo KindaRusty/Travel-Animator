@@ -1,0 +1,60 @@
+// Well known destinations that are too small for the list of towns, which starts at 5000 people: islands, ruins,
+// mountains, parks. Names in Vietnamese, English, Japanese and Chinese; positions by hand, good to about 2 km.
+// [vi, en, country, region, latitude, longitude, other spellings, ja, zh]
+// prettier-ignore
+const SIGHTS = [
+  ['Santorini', 'Santorini', 'GR', 'South Aegean', 36.416, 25.432, 'thira|fira|oia', 'サントリーニ島', '圣托里尼'],
+  ['Hallstatt', 'Hallstatt', 'AT', 'Upper Austria', 47.562, 13.649, 'hallstadt', 'ハルシュタット', '哈尔施塔特'],
+  ['Cinque Terre', 'Cinque Terre', 'IT', 'Liguria', 44.127, 9.709, 'vernazza', 'チンクエ・テッレ', '五渔村'],
+  ['Positano', 'Positano', 'IT', 'Campania', 40.628, 14.485, 'amalfi', 'ポジターノ', '波西塔诺'],
+  ['Mont-Saint-Michel', 'Mont-Saint-Michel', 'FR', 'Normandy', 48.636, -1.511, 'mont st michel', 'モン・サン・ミッシェル', '圣米歇尔山'],
+  ['Stonehenge', 'Stonehenge', 'GB', 'England', 51.179, -1.826, '', 'ストーンヘンジ', '巨石阵'],
+  ['Giethoorn', 'Giethoorn', 'NL', 'Overijssel', 52.74, 6.078, '', 'ヒートホールン', '羊角村'],
+  ['Cappadocia', 'Cappadocia', 'TR', 'Nevsehir', 38.643, 34.829, 'goreme|kapadokya', 'カッパドキア', '卡帕多奇亚'],
+  ['Petra', 'Petra', 'JO', 'Maan', 30.328, 35.444, 'wadi musa', 'ペトラ', '佩特拉'],
+  ['Machu Picchu', 'Machu Picchu', 'PE', 'Cusco', -13.163, -72.545, 'machupicchu|aguas calientes', 'マチュピチュ', '马丘比丘'],
+  ['Salar de Uyuni', 'Uyuni Salt Flat', 'BO', 'Potosi', -20.134, -67.489, 'salar de uyuni|uyuni', 'ウユニ塩湖', '乌尤尼盐沼'],
+  ['Grand Canyon', 'Grand Canyon', 'US', 'Arizona', 36.057, -112.139, 'dai vuc grand canyon', 'グランドキャニオン', '大峡谷'],
+  ['Yosemite', 'Yosemite', 'US', 'California', 37.746, -119.593, 'yosemite valley', 'ヨセミテ', '优胜美地'],
+  ['Yellowstone', 'Yellowstone', 'US', 'Wyoming', 44.46, -110.828, 'old faithful', 'イエローストーン', '黄石公园'],
+  ['Đảo Phục Sinh', 'Easter Island', 'CL', 'Valparaiso', -27.15, -109.43, 'rapa nui|hanga roa|isla de pascua', 'イースター島', '复活节岛'],
+  ['Bora Bora', 'Bora Bora', 'PF', 'Leeward Islands', -16.5, -151.742, '', 'ボラボラ島', '波拉波拉岛'],
+  ['Milford Sound', 'Milford Sound', 'NZ', 'Southland', -44.671, 167.926, '', 'ミルフォード・サウンド', '米尔福德峡湾'],
+  ['Uluru', 'Uluru', 'AU', 'Northern Territory', -25.345, 131.036, 'ayers rock|yulara', 'ウルル', '乌鲁鲁'],
+  ['Angkor Wat', 'Angkor Wat', 'KH', 'Siem Reap', 13.412, 103.867, 'angkor', 'アンコールワット', '吴哥窟'],
+  ['Đảo Phi Phi', 'Phi Phi Islands', 'TH', 'Krabi', 7.741, 98.778, 'phi phi|ko phi phi|koh phi phi', 'ピピ島', '皮皮岛'],
+  ['Pai', 'Pai', 'TH', 'Mae Hong Son', 19.359, 98.44, '', 'パーイ', '拜县'],
+  ['Boracay', 'Boracay', 'PH', 'Aklan', 11.968, 121.925, '', 'ボラカイ島', '长滩岛'],
+  ['Komodo', 'Komodo', 'ID', 'East Nusa Tenggara', -8.585, 119.44, 'komodo island', 'コモド島', '科莫多岛'],
+  ['Núi Bromo', 'Mount Bromo', 'ID', 'East Java', -7.942, 112.953, 'bromo', 'ブロモ山', '布罗莫火山'],
+  ['Borobudur', 'Borobudur', 'ID', 'Central Java', -7.608, 110.204, '', 'ボロブドゥール', '婆罗浮屠'],
+  ['Bagan', 'Bagan', 'MM', 'Mandalay', 21.172, 94.86, 'nyaung u', 'バガン', '蒲甘'],
+  ['Hồ Inle', 'Inle Lake', 'MM', 'Shan', 20.56, 96.91, 'inle', 'インレー湖', '茵莱湖'],
+  ['Trại căn cứ Everest', 'Everest Base Camp', 'NP', 'Koshi', 28.004, 86.857, 'ebc|everest', 'エベレスト', '珠峰大本营'],
+  ['Núi Phú Sĩ', 'Mount Fuji', 'JP', 'Shizuoka', 35.361, 138.728, 'fuji|mt fuji|fujisan|phu si', '富士山', '富士山'],
+  ['Shirakawa-go', 'Shirakawa-go', 'JP', 'Gifu', 36.257, 136.906, 'shirakawago', '白川郷', '白川乡'],
+  ['Miyajima', 'Miyajima', 'JP', 'Hiroshima', 34.296, 132.32, 'itsukushima', '宮島', '宫岛'],
+  ['Đảo Nami', 'Nami Island', 'KR', 'Gangwon', 37.791, 127.526, 'nami|namiseom', '南怡島', '南怡岛'],
+  ['Vạn Lý Trường Thành', 'Great Wall', 'CN', 'Beijing', 40.36, 116.02, 'badaling|van ly truong thanh|great wall of china', '万里の長城', '长城'],
+  ['Phượng Hoàng Cổ Trấn', 'Fenghuang', 'CN', 'Hunan', 27.948, 109.599, 'phuong hoang co tran|fenghuang ancient town', '鳳凰古城', '凤凰古城'],
+  ['Cửu Trại Câu', 'Jiuzhaigou', 'CN', 'Sichuan', 33.26, 103.918, 'cuu trai cau', '九寨溝', '九寨沟'],
+  ['Phong Nha', 'Phong Nha', 'VN', 'Quảng Bình', 17.59, 106.283, 'phong nha ke bang|ke bang', 'フォンニャ', '峰牙'],
+  ['Tam Cốc', 'Tam Coc', 'VN', 'Ninh Bình', 20.216, 105.937, 'trang an', 'タムコック', '三谷'],
+  ['Mù Cang Chải', 'Mu Cang Chai', 'VN', 'Yên Bái', 21.85, 104.087, '', 'ムーカンチャイ', '木江界'],
+  ['Mã Pí Lèng', 'Ma Pi Leng Pass', 'VN', 'Hà Giang', 23.245, 105.412, 'ma pi leng', '', ''],
+  ['Đồng Văn', 'Dong Van', 'VN', 'Hà Giang', 23.279, 105.361, '', 'ドンヴァン', '同文'],
+  ['Đảo Lý Sơn', 'Ly Son Island', 'VN', 'Quảng Ngãi', 15.383, 109.117, 'ly son|cu lao re', 'リーソン島', '李山岛'],
+  ['Đảo Cô Tô', 'Co To Island', 'VN', 'Quảng Ninh', 20.97, 107.765, 'co to', 'コートー島', ''],
+  ['Cù Lao Chàm', 'Cham Islands', 'VN', 'Quảng Nam', 15.956, 108.51, 'cu lao cham', 'チャム島', '占婆岛'],
+  ['Thác Bản Giốc', 'Ban Gioc Falls', 'VN', 'Cao Bằng', 22.856, 106.722, 'ban gioc|thac ban gioc', 'バンゾック滝', '板约瀑布'],
+  ['Mộc Châu', 'Moc Chau', 'VN', 'Sơn La', 20.835, 104.684, '', 'モクチャウ', '木州'],
+  ['Tà Xùa', 'Ta Xua', 'VN', 'Sơn La', 21.296, 104.44, '', '', ''],
+  ['Quan Lạn', 'Quan Lan', 'VN', 'Quảng Ninh', 20.887, 107.49, 'minh chau', '', ''],
+];
+/** Rows of the kind web/places.js works with; the population puts them between large and small towns. */
+export const sights = strip =>
+  SIGHTS.map(([vi, en, code, area, lat, lon, more, ja, zh]) => {
+    const keys = new Set([strip(vi), strip(en), ...more.split('|')].filter(Boolean)),
+      cjk = new Set([ja, zh, ja.replace(/[・島]/g, '')].filter(Boolean));
+    return [vi, en, code, area, lat, lon, 60000, [...keys].join('|'), ja, zh, [...cjk].join('|')];
+  });

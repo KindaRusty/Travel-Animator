@@ -1,0 +1,77 @@
+# How it is built
+
+For people who change the code. The page is plain JavaScript modules: no framework, no bundler, no build step while working. `npm start`, change a file, reload.
+
+## The parts
+
+```text
+            web/index.html + web/app.js        the page
+                 |                 |
+          web/editor/          web/studio/     state, panels    dialogs and tools
+                 |                 |
+                 +---- web/engine.js + web/engine/     draws any moment of the video on a canvas
+                 |
+           /api, /projects                      the same questions and answers everywhere
+          /                \
+   server/ (Windows)     web/local/ (website, Android)
+   Node, FFmpeg, Python  service worker, WebCodecs, browser storage
+          \                /
+     web/server-rules.js + web/rules/           what both must do in the same way
+```
+
+- **One drawing for everything.** `engine.renderAt(t)` draws the moment `t` and nothing else. The preview calls it with the clock, the export with frame numbers, the cover with one time. A picture depends only on the project and `t`; never on what was drawn before.
+- **One map scale for every format.** `web/engine/stage.js` says where texts, cards and the ending stand in each format; the tall one must keep its picture.
+- **Two servers, one behaviour.** The page asks `/api/...` and does not know who answers. `tests/parity.test.js` asks both the same questions and compares the answers.
+- **Two ways to export.** The website and Android encode with WebCodecs (`web/local/export.js`, `web/encoder.js`). Windows does the same inside the app's own window (`web/export-page.js`), or in a hidden Chrome when the window cannot, and joins picture and sound with FFmpeg (`server/render.js`).
+
+## Which folder may use which
+
+| Folder | May import | Must not |
+|---|---|---|
+| `web/rules/` | `web/lang/` | touch the page (it also runs in Node) |
+| `web/engine/` | `web/rules/` | know the editor |
+| `web/studio/` | `web/rules/`, `web/engine/` | know the editor; gets what it needs as arguments |
+| `web/editor/` | all of the above | |
+| `web/local/`, `server/` | `web/rules/`, `web/server-rules.js`, `web/trip-text.js`, `web/places.js`; `web/local/` also small tools of `web/studio/` | know the editor |
+
+`web/studio/` has three groups: `photos/` (photos and videos: reading, choosing, cropping, sending), `trip/` (places, routes, plans, titles) and `files/` (saving and project files). What all of them use, such as `base.js`, is beside them.
+
+## A project
+
+One JSON file, `project.json`, with its photos beside it. `web/rules/project.js` checks every project that is read or saved; a new field needs a check there. **An absent field means the old behaviour**: projects of earlier versions must keep their picture. A change of the format itself is made when reading, in `web/upgrade.js`.
+
+The server refuses a save made from an older copy (`rev`), so two open windows do not overwrite each other.
+
+## Adding something
+
+| To add | Do this |
+|---|---|
+| a choice of style | name in `web/rules/style.js`, check in `web/rules/project.js`, drawing in `web/engine/`, buttons in `web/editor/style-panel.js`, what they do in `web/editor/actions/style.js`, words in the four files of `web/lang/` |
+| a tool that proposes something | a module in `web/studio/photos/` or `web/studio/trip/` with a function that only calculates (tested in Node) and a small one that touches the page |
+| a question to the server | `server/http.js` **and** `web/local/server.js`; shared rules in `web/server-rules.js`; a line in `tests/parity.test.js` |
+| a format of the video | size in `web/rules/style.js`, places in `web/engine/stage.js` |
+| a vehicle | `web/rules/ways.js`, its drawing in `web/engine/vehicles.js` |
+| a language | a file in `web/lang/`, its words in `web/lang/video.js`, the list in `web/i18n.js` |
+| an icon | `tools/brand/icons.js`, then `node tools/brand.mjs` |
+| map data or a library | its licence in `THIRD-PARTY-NOTICES.md`; the lists in `desktop/pack.mjs` and `tools/build-www.mjs` |
+
+## Tools that propose
+
+All are small calculations on the device. Nothing is sent, and there is no trained model.
+
+| File | What it does |
+|---|---|
+| `web/trip-text.js` | finds places, dates and vehicles in a typed plan |
+| `web/studio/trip/past-trips.js` | trips out of a Timeline file of Google Maps |
+| `web/studio/photos/photo-pick.js`, `clip-pick.js` | the best photos of many, the best part of a video |
+| `web/studio/photos/focus.js` | a crop around what stands out |
+| `web/studio/photos/mood.js`, `palette.js` | a style, or colours, from the photos |
+| `web/engine/tone.js` | even light for photos |
+| `web/studio/beats.js` | tempo and first beat of a song |
+| `web/studio/trip/titles.js`, `web/studio/photos/captions.js` | titles and captions |
+
+## Tests
+
+`npm test` runs everything and needs the map data, Python and Chrome, and the sample project of the owner for the picture comparison; without that sample, the comparison is skipped. `npm run test:quick` needs only `npm install` and Python with numpy; GitHub runs it for every push. `tests/parity.test.js` also needs `node tools/build-www.mjs build/www`.
+
+Speed matters most on phones. Before adding something that is drawn in every frame, measure the preview on one.

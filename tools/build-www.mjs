@@ -1,11 +1,11 @@
 // Builds the version of the studio that needs no server (used by the Android app and the website):
 //   node tools/build-www.mjs <target folder>
-// Files are written over the previous build; only its copy of web/ is emptied first.
+// Files are written over the previous build; only web/, and assets/ when it is made again, are emptied first.
 // Needs Python with Pillow and numpy, for the smaller map pictures and the ambient sounds.
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { FFMPEG } from '../render.js';
+import { FFMPEG } from '../server/process.js';
 import { webModules } from './web-files.mjs';
 
 const root = path.resolve(import.meta.dirname, '..');
@@ -13,7 +13,6 @@ const target = path.resolve(process.argv[2]);
 const out = (...p) => path.join(target, ...p);
 const from = (...p) => path.join(root, ...p);
 
-fs.mkdirSync(out('assets/ambience'), { recursive: true });
 // Files removed from the project must not stay in the app.
 if (target === root) throw new Error('The target must not be the project folder');
 fs.rmSync(out('web'), { recursive: true, force: true });
@@ -29,12 +28,14 @@ if (started === page) throw new Error('index.html: app.js not found');
 fs.writeFileSync(out('index.html'), started);
 
 // Slow and rarely different: made once per target folder, and again when their recipe changes.
-const recipe = ['tools/www_assets.py', 'sfx.py', 'assets/places.json']
+const recipe = ['tools/www_assets.py', 'tools/map_pictures.py', 'server/python/sfx.py', 'assets/places.json']
   .map(f => fs.statSync(from(f)).mtimeMs)
   .join();
 const made = target + '-assets.txt';
-if (!fs.existsSync(made) || fs.readFileSync(made, 'utf8') !== recipe) {
+if (!fs.existsSync(out('assets')) || !fs.existsSync(made) || fs.readFileSync(made, 'utf8') !== recipe) {
   const waves = target + '-sounds';
+  fs.rmSync(out('assets'), { recursive: true, force: true });
+  fs.mkdirSync(out('assets/ambience'), { recursive: true });
   fs.mkdirSync(waves, { recursive: true });
   execFileSync('python', ['-X', 'utf8', from('tools/www_assets.py'), out('assets'), waves], {
     cwd: root,
@@ -57,4 +58,6 @@ if (!fs.existsSync(made) || fs.readFileSync(made, 'utf8') !== recipe) {
   }
   fs.writeFileSync(made, recipe);
 }
+// Taken as they are.
+for (const f of ['cjk.json', 'lights.bin']) fs.copyFileSync(from('assets', f), out('assets', f));
 console.log('built', target);

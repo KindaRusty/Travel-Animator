@@ -259,6 +259,7 @@ public class MainActivity extends Activity {
     /** Called from web/local/ and web/app.js as window.TA. */
     private final class Bridge {
         private final Map<String, OutputStream> writing = new ConcurrentHashMap<>();
+        private volatile String lastSaved;
 
         @JavascriptInterface
         public void keepAwake(boolean on) {
@@ -397,7 +398,8 @@ public class MainActivity extends Activity {
                 writing.remove(key).close();
                 ContentValues v = new ContentValues();
                 v.put(MediaStore.MediaColumns.IS_PENDING, 0);
-                return getContentResolver().update(Uri.parse(key), v, null, null) == 1;
+                lastSaved = getContentResolver().update(Uri.parse(key), v, null, null) == 1 ? key : null;
+                return lastSaved != null;
             } catch (IOException | RuntimeException e) {
                 Log.e(TAG, "saveEnd", e);
                 return false;
@@ -409,13 +411,25 @@ public class MainActivity extends Activity {
         public boolean share(String name) {
             Uri uri = savedVideo(MediaStore.Video.Media.DISPLAY_NAME + " = ?", name);
             if (uri == null) return false;
+            offer(uri, name, "video/mp4");
+            return true;
+        }
+
+        /** Opens Android's share menu with a picture that saveEnd() has just finished; `key` is that of saveStart(). */
+        @JavascriptInterface
+        public boolean shareSaved(String key, String name) {
+            if (!key.equals(lastSaved)) return false; // Nothing else can be handed out by the page.
+            offer(Uri.parse(key), name, "image/jpeg");
+            return true;
+        }
+
+        private void offer(Uri uri, String name, String type) {
             Intent send = new Intent(Intent.ACTION_SEND)
-                .setType("video/mp4")
+                .setType(type)
                 .putExtra(Intent.EXTRA_STREAM, uri)
                 .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
             send.setClipData(ClipData.newRawUri(name, uri)); // Lets the menu itself read the picture.
             open(Intent.createChooser(send, null));
-            return true;
         }
 
         /** Shows the newest finished video. */

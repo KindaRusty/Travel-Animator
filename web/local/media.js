@@ -1,7 +1,7 @@
 // Photo, video and sound work of the version without a server, done by the browser itself.
 import { fault, CLIP_SIZES } from '/web/shared.js';
 import { cutSound, pictureTrack } from './mp4.js';
-import { canvas, jpeg } from '/web/studio/jpeg.js';
+import { canvas, jpeg } from '/web/studio/photos/jpeg.js';
 
 const SR = 48000;
 const fit = (w, h, side) => {

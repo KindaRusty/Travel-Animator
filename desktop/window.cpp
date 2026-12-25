@@ -243,7 +243,9 @@ static void StartWeb(HWND h) {
     static const wchar_t* const kNoWebView =
         L"The window could not open: the Microsoft Edge WebView2 Runtime is missing.";
     auto opt = Microsoft::WRL::Make<CoreWebView2EnvironmentOptions>();
-    std::wstring args = L"--force_high_performance_gpu --autoplay-policy=no-user-gesture-required --disable-features=Translate";
+    std::wstring args = L"--force_high_performance_gpu --autoplay-policy=no-user-gesture-required --disable-features=Translate"
+        // An export goes on at full speed while the window is minimised or covered.
+        L" --disable-background-timer-throttling --disable-renderer-backgrounding --disable-backgrounding-occluded-windows";
     wchar_t debug[16];
     if (GetEnvironmentVariableW(L"STUDIO_DEBUG", debug, 16)) args += std::wstring(L" --remote-debugging-port=") + debug;
     opt->put_AdditionalBrowserArguments(args.c_str());

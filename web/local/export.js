@@ -4,20 +4,18 @@ import { fault } from '/web/shared.js';
 import { Mp4Writer } from './mp4.js';
 import { probe, closeReaders } from './media.js';
 
-const W = 1080,
-  H = 1920,
-  FPS = 30,
+const FPS = 30,
   SR = 48000;
 const noEncoder = () => fault(window.TA ? 'e.noEncoder' : 'e.noEncoderWeb');
 const BITRATE = { small: 4e6, good: 10e6, best: 18e6 };
 
 /** The first H.264 setting this device can encode. */
-async function videoConfig(quality) {
+async function videoConfig(quality, { width, height }) {
   for (const codec of ['avc1.640028', 'avc1.4d0028', 'avc1.420028', 'avc1.42e028']) {
     const config = {
       codec,
-      width: W,
-      height: H,
+      width,
+      height,
       bitrate: BITRATE[quality] || BITRATE.good,
       framerate: FPS,
       latencyMode: 'quality',
@@ -28,9 +26,9 @@ async function videoConfig(quality) {
   throw noEncoder();
 }
 /** The WebView's own encoder: fast, uses the phone's or computer's video chip. */
-async function webEncoder(quality, out, error) {
+async function webEncoder(quality, size, out, error) {
   if (!('VideoEncoder' in window)) throw noEncoder();
-  const config = await videoConfig(quality);
+  const config = await videoConfig(quality, size);
   const encoder = new VideoEncoder({ output: (c, m) => out.addVideo(c, m), error });
   encoder.configure(config);
   return {
@@ -49,7 +47,7 @@ async function webEncoder(quality, out, error) {
   };
 }
 /** Android's encoder, reached through the app (android/.../Encoder.java): slower, but every phone has it. */
-function phoneEncoder(quality, out) {
+function phoneEncoder(quality, { width, height }, out) {
   const take = text => {
     if (text == null) throw fault('e.encode', { error: 'MediaCodec' });
     for (const line of text.split('\n')) {
@@ -59,7 +57,7 @@ function phoneEncoder(quality, out) {
       else out.addAnnexB(data, line[0] === 'k');
     }
   };
-  take(window.TA.encodeStart(W, H, FPS, BITRATE[quality] || BITRATE.good));
+  take(window.TA.encodeStart(width, height, FPS, BITRATE[quality] || BITRATE.good));
   return {
     add: async (page, i) => take(window.TA.encodeFrame(await page.frame(i / FPS, 0.95))),
     waiting: () => 0,
@@ -106,7 +104,8 @@ export async function renderVideo(options) {
     const made = await render(options, webEncoder);
     // Some phones accept the job and write a file nothing can play.
     const { dur, h } = await probe(made.file);
-    if (h !== H || Math.abs(dur - made.duration) > 1) throw fault('e.encode', { error: 'unreadable' });
+    if (h !== made.height || Math.abs(dur - made.duration) > 1)
+      throw fault('e.encode', { error: 'unreadable' });
     return made;
   } catch (e) {
     if (!window.TA || !['e.noEncoder', 'e.encode', 'e.badVideo'].includes(e.key)) throw e;
@@ -123,7 +122,9 @@ async function render({ src, lang, quality, audio, onProgress, signal }, makeEnc
   };
   if (!(await AudioEncoder.isConfigSupported(AUDIO).catch(() => null))?.supported) throw noEncoder();
   const stage = await openStage(src, lang, check);
-  const out = new Mp4Writer({ width: W, height: H, fps: FPS, sampleRate: SR });
+  const { width, height } = stage.contentWindow.CANVAS,
+    size = { width, height };
+  const out = new Mp4Writer({ ...size, fps: FPS, sampleRate: SR });
   const error = e => (broken = fault('e.encode', { error: e.message }));
   let video;
   const sound = new AudioEncoder({ output: (c, m) => out.addAudio(c, m), error });
@@ -146,7 +147,7 @@ async function render({ src, lang, quality, audio, onProgress, signal }, makeEnc
       count = Math.round(events.duration * FPS);
     const [left, right] = await audio(events);
     check();
-    video = await makeEncoder(quality, out, error);
+    video = await makeEncoder(quality, size, out, error);
     sound.configure(AUDIO);
     let said = 0; // Samples already handed to the sound encoder.
     for (let i = 0; i < count; i++) {
@@ -177,7 +178,7 @@ async function render({ src, lang, quality, audio, onProgress, signal }, makeEnc
     await sound.flush();
     check();
     onProgress(1);
-    return { file: out.finish(), duration: events.duration };
+    return { file: out.finish(), duration: events.duration, height };
   } catch (e) {
     check();
     throw e;

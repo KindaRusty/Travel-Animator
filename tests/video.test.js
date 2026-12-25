@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { FFMPEG } from '../render.js';
+import { FFMPEG } from '../server/process.js';
 import { startServer, tempDir } from './helpers.js';
 
 let S, tmp, id, file;

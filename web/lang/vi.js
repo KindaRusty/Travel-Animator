@@ -1,6 +1,6 @@
 // Vietnamese page text.
 export default {
-  'app.title': 'Xưởng video hành trình',
+  'app.title': 'Travel Animator',
   'ui.lang': 'Ngôn ngữ của trang',
   'btn.no': 'Không',
   'btn.cancel': 'Hủy',
@@ -25,7 +25,7 @@ export default {
   'home.copyOf': '{name} (bản sao)',
   'home.delTitle': 'Xóa "{name}"?',
   'home.delText':
-    'Dự án được chuyển vào thư mục projects/.da-xoa, kể cả ảnh và video đã xuất. Chép lại ra ngoài là lấy lại được.',
+    'Dự án được chuyển vào thư mục projects/.trash, kể cả ảnh và video đã xuất. Chép lại ra ngoài là lấy lại được.',
   'home.delYes': 'Xóa dự án',
   'new.from': 'Xuất phát từ đâu?',
   'new.name': 'Tên dự án',
@@ -254,11 +254,29 @@ export default {
   'frame.thin': 'Viền mảnh',
   'frame.rounded': 'Bo góc',
   'frame.stamp': 'Tem thư',
+  'frame.film': 'Phim nhựa',
+  'frame.tape': 'Dán băng keo',
+  'frame.torn': 'Giấy xé',
   'frame.full': 'Tràn màn hình',
   'enter.pop': 'Bật ra',
   'enter.drop': 'Rơi xuống',
   'enter.flip': 'Lật',
   'enter.fade': 'Mờ dần',
+  'style.pin': 'Ghim điểm đến',
+  'pin.dot': 'Chấm tròn',
+  'pin.pin': 'Ghim',
+  'pin.flag': 'Quốc kỳ',
+  'pin.heart': 'Trái tim',
+  'style.stamp': 'Dấu mộc hộ chiếu',
+  'style.stampNote': 'Khi đến nơi, dấu mộc có tên nơi đó và ngày đi được đóng lên góc trên.',
+  'stamp.none': 'Không',
+  'stamp.round': 'Tròn',
+  'stamp.rect': 'Chữ nhật',
+  'stamp.oval': 'Bầu dục',
+  'style.ink': 'Màu mực',
+  'ink.red': 'Đỏ',
+  'ink.blue': 'Xanh dương',
+  'ink.green': 'Xanh lá',
   'pop.camera': 'Máy ảnh',
   'pop.soft': 'Bốp nhẹ',
   'pop.paper': 'Lật giấy',
@@ -386,10 +404,11 @@ export default {
   'mu.vehicles': 'Tiếng phương tiện',
   'mu.hearVehicles': 'Nghe thử tiếng phương tiện',
   'mu.outro': 'Tiếng màn hình kết',
+  'mu.stamp': 'Tiếng đóng mộc',
+  'mu.hearStamp': 'Nghe thử tiếng đóng mộc',
   'mu.hearOutro': 'Nghe thử tiếng màn kết',
   'mu.ambNote': 'Tiếng nền của từng nơi (sóng biển, mưa…) chọn ở mục Hành trình.',
   'ex.title': 'Xuất video',
-  'ex.format': 'Khung dọc 9:16, 1080 × 1920, hợp với TikTok, Reels, Shorts và story.',
   'ex.lang': 'Ngôn ngữ',
   'ex.quality': 'Chất lượng',
   'q.small': 'Gọn để gửi',
@@ -559,10 +578,10 @@ export default {
   'pal.none': 'Hãy thêm ảnh trước rồi mới lấy màu.',
   'pal.grey': 'Ảnh có quá ít màu. Không có gì thay đổi.',
   'cover.btn': 'Lưu ảnh bìa ({t})',
-  'cover.help': 'Lấy đúng khung hình đang hiện ở phần xem trước, 1080 × 1920.',
+  'cover.help': 'Lấy đúng khung hình đang hiện ở phần xem trước.',
   'cover.making': 'Đang vẽ ảnh bìa ở kích thước đầy đủ…',
-  'cover.done': 'Đã lưu ảnh bìa.',
-  'cover.phone': 'Đã lưu ảnh bìa vào Pictures/Travel Animator.',
+  'cover.done': 'Đã lưu ảnh.',
+  'cover.phone': 'Đã lưu ảnh vào Pictures/Travel Animator.',
   'cover.failed': 'Không vẽ được ảnh bìa. Hãy thử lại.',
   'share.btn': 'Chia sẻ',
   'share.gone': 'Video này không còn trong thư viện. Hãy tải lại trước.',
@@ -603,4 +622,114 @@ export default {
   'web.tab': 'Travel Animator: biến chuyến đi thành video bản đồ',
   'web.busy': 'Một thẻ khác đang xuất hoặc đang lưu. Bạn thử lại khi thẻ đó xong.',
   'pack.songLong': 'Bài nhạc dài hơn 15 phút đã được bỏ ra.',
+
+  // A trip typed in words
+  'type.btn': 'Viết lịch trình',
+  'type.about': 'Gõ hoặc dán lịch trình bằng lời, app tự nhận ra nơi đến, phương tiện và ngày.',
+  'type.title': 'Hành trình từ lời của bạn',
+  'type.help':
+    'Viết như ghi chú, một dòng hay nhiều dòng. Các chặng hiện ra bên dưới để bạn sửa. App đọc ngay trên máy.',
+  'type.ph': 'Hà Nội → Huế bằng tàu, 12/3\nrồi đi xe khách vào Đà Nẵng, 2 đêm\nbay về Hà Nội',
+  'type.none': 'Chưa nhận ra nơi nào',
+  'type.remove': 'Bỏ {name}',
+
+  // Proposals made from the trip and its photos
+  'text.ideas': 'Gợi ý từ chuyến đi:',
+  'mood.btn': 'Tự chọn kiểu theo ảnh',
+  'mood.help': 'Chọn chủ đề, khung ảnh, dấu mộc và nhạc hợp với ảnh của bạn. Bấm lại để đổi ý khác.',
+  'mood.done': 'Đã đổi sang "{name}". Bấm lần nữa để xem gợi ý khác, hoặc Hoàn tác.',
+  'mood.coast': 'Biển xanh',
+  'mood.retro': 'Bưu thiếp cũ',
+  'mood.journal': 'Sổ tay du lịch',
+  'mood.cinema': 'Điện ảnh',
+  'mood.neon': 'Thành phố về đêm',
+
+  // Day and night on the globe
+  'style.light': 'Ánh sáng',
+  'light.day': 'Luôn sáng',
+  'light.cycle': 'Ngày và đêm',
+  'light.night': 'Đêm, đèn thành phố',
+
+  // Photos on the beat of the music
+  'mu.beat': 'Ảnh hiện đúng nhịp nhạc',
+  'mu.beatHelp': 'App nghe bài nhạc ngay trên máy, rồi dời lúc đến nơi và lúc hiện ảnh vào nhịp gần nhất.',
+  'mu.beatFinding': 'Đang tìm nhịp của bài nhạc…',
+  'mu.beatFound': 'Bài nhạc có khoảng {n} nhịp mỗi phút.',
+  'mu.beatNone': 'Không nghe ra nhịp rõ ràng trong bài này. Thử bài có trống hoặc nhịp đều hơn.',
+
+  // Poster, and the area social apps cover
+  'poster.title': 'Áp phích cả hành trình',
+  'poster.help': 'Một ảnh có bản đồ, đường đi, tên các nơi và số liệu, theo màu của chủ đề.',
+  'poster.a4': 'Để in A4',
+  'poster.phone': 'Màn hình 9:16',
+  'poster.making': 'Đang vẽ áp phích…',
+  'poster.file': 'áp phích',
+  'safe.on': 'Xem vùng bị nút của app mạng xã hội che',
+  'safe.top': 'Thanh trên của app',
+  'safe.side': 'Nút thích, chia sẻ',
+  'safe.bottom': 'Tên và mô tả bài đăng',
+
+  // Heading over all colours
+  'st.colors': 'Màu sắc',
+
+  // The plan as text
+  'words.title': 'Lịch trình bằng chữ',
+  'words.help': 'Mỗi chặng một dòng, để dán vào tin nhắn. Mục "Viết lịch trình" đọc lại được.',
+  'words.copy': 'Chép lịch trình',
+  'words.done': 'Đã chép lịch trình.',
+
+  // All trips on one map
+  'mymap.title': 'Bản đồ của tôi',
+  'mymap.small': 'Những nơi đã đặt chân đến',
+  'mymap.help': 'Gộp mọi chuyến đi trên máy này thành một bản đồ, để lưu hoặc in.',
+  'mymap.which': 'Các chuyến',
+  'mymap.none': 'Chưa có chuyến đi nào. Hãy thêm một nơi vào dự án trước.',
+  'mymap.countries': 'QUỐC GIA',
+  'mymap.places': 'NƠI ĐÃ ĐẾN',
+  'mymap.trips': 'CHUYẾN ĐI',
+  'mymap.km': 'KM',
+
+  // Best part of a video
+  'clip.best': 'Gợi ý đoạn hay',
+  'clip.looking': 'Đang xem qua video…',
+  'clip.suggested': 'Đây là gợi ý: đoạn nét, đủ sáng và ít rung. Bạn kéo để chỉnh thêm.',
+
+  // Formats of the video
+  'ex.shape': 'Khung video',
+  'format.tall': 'Dọc 9:16',
+  'format.feed': 'Bài đăng 4:5',
+  'format.wide': 'Ngang 16:9',
+  'format.note.tall': '1080 × 1920, hợp với TikTok, Reels, Shorts và story.',
+  'format.note.feed': '1080 × 1350, hợp với bài đăng trên Instagram và Facebook.',
+  'format.note.wide': '1920 × 1080, hợp với YouTube, máy tính và tivi.',
+
+  // Kept styles and even light
+  'mine.title': 'Kiểu của tôi',
+  'mine.empty': 'Chưa có',
+  'mine.count': '{n} kiểu',
+  'mine.keep': 'Lưu kiểu đang dùng',
+  'mine.name': 'Tên',
+  'mine.help': 'Lưu màu, khung ảnh, phông chữ, dấu mốc và con dấu, để dùng cho dự án khác trên máy này.',
+  'mine.drop': 'Bỏ kiểu {name}',
+  'mine.done': 'Đã lưu kiểu {name}.',
+  'style.exposure': 'Cân sáng ảnh',
+  'style.exposureNote': 'Ảnh tối được làm sáng hơn, ảnh nhạt được làm rõ hơn. Ảnh gốc giữ nguyên.',
+
+  // A kept style that no longer works
+  'mine.old': 'Kiểu này được lưu từ bản khác và không dùng được nữa.',
+
+  // My map of one year
+  'mymap.year': 'Năm',
+  'mymap.allYears': 'Mọi năm',
+  'mymap.inYear': 'Những nơi tôi đã đến năm {year}',
+
+  // A past trip from the Timeline of Google Maps
+  'past.btn': 'Mở file dòng thời gian',
+  'past.help': 'Hoặc lấy một chuyến cũ từ dòng thời gian của Google Maps. File được đọc ngay trên máy này.',
+  'past.which': 'Chuyến đi',
+  'past.wrong': 'File này không phải dòng thời gian của Google Maps (thường tên là Timeline.json).',
+  'past.none': 'Không thấy chuyến nào xa nhà hơn 60 km trong file này.',
+
+  // While a large Timeline file is read
+  'past.reading': 'Đang đọc file…',
 };

@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { execFileSync } from 'node:child_process';
-import { openChrome, closeChrome, FFMPEG } from '../render.js';
+import { openChrome, closeChrome } from '../server/chrome.js';
+import { FFMPEG } from '../server/process.js';
+import { script } from '../server/paths.js';
 import { startServer, tempDir, ROOT } from './helpers.js';
 
 const REFERENCE = path.join(ROOT, '.test/reference'),
@@ -104,7 +106,7 @@ test(
     const dir = tempDir(),
       out = path.join(dir, 'm.wav');
     try {
-      execFileSync('python', ['-X', 'utf8', path.join(ROOT, 'audio.py'), events, out, '1', '1', 'builtin'], {
+      execFileSync('python', ['-X', 'utf8', script('audio.py'), events, out, '1', '1', 'builtin'], {
         stdio: 'pipe',
       });
       assert.ok(fs.readFileSync(out).equals(fs.readFileSync(wav)), 'the WAV file differs from the reference');

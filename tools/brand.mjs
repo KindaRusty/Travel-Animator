@@ -6,7 +6,7 @@
 // Run it after changing a drawing. The files it writes are kept in git, so a build does not need it.
 import fs from 'node:fs';
 import path from 'node:path';
-import { openChrome, closeChrome } from '../render.js';
+import { openChrome, closeChrome } from '../server/chrome.js';
 import { iconsCss } from './brand/icons.js';
 import { drawing, svg, tile, INK, YELLOW } from './brand/logo.js';
 import { WORD, WIDTH } from './brand/word.js';

@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import net from 'node:net';
 import path from 'node:path';
 import { spawn } from 'node:child_process';
-import { ROOT } from '../render.js';
+import { ROOT } from '../server/paths.js';
 
 export { ROOT };
 const freePort = () =>

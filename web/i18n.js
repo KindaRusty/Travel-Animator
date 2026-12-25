@@ -6,7 +6,7 @@ import en from './lang/en.js';
 import ja from './lang/ja.js';
 import zh from './lang/zh.js';
 
-export const DICTS = { vi, en, ja, zh };
+const DICTS = { vi, en, ja, zh };
 export const LANGS = {
   vi: { name: 'Tiếng Việt', tag: 'vi', locale: 'vi-VN' },
   en: { name: 'English', tag: 'en', locale: 'en-GB' },

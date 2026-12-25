@@ -2,7 +2,7 @@
 // the share menu, installing. web/app.js reaches it as window.WEB, which the Windows and Android apps do not have.
 import { read } from './store.js';
 import { exporting } from './server.js';
-import { saveFile } from '/web/studio/save-file.js';
+import { saveFile } from '/web/studio/files/save-file.js';
 
 // Size of all files of the app, filled in by tools/build-web.mjs.
 const MEGABYTES = 0;

@@ -1,22 +1,23 @@
-"""Smaller map pictures and place list, and ready made ambient loops, for tools/build-www.mjs.
+"""Map pictures at half the size, a smaller place list, and ready made ambient loops, for tools/build-www.mjs.
 python tools/www_assets.py <assets folder> <folder for the loops as WAV>"""
 import json
 import os
 import re
+import shutil
 import sys
 import unicodedata
 
 from PIL import Image
 
-sys.path.insert(0, os.getcwd())
+sys.path.insert(0, 'server/python')
 import sfx  # noqa: E402
 
 OUT, WAVES = sys.argv[1:3]
 Image.MAX_IMAGE_PIXELS = None
-for name, src, size in (('earth16k', 'earth16k', (8192, 4096)), ('earth4k', 'earth16k', (4096, 2048)),
-                        ('region', 'region', (4320, 4560))):
-    im = Image.open(f'assets/{src}.jpg').convert('RGB').resize(size, Image.LANCZOS)
-    im.save(f'{OUT}/{name}.jpg', quality=84, optimize=True)
+shutil.copytree('assets/half', f'{OUT}/half', dirs_exist_ok=True)
+# For phones with little memory.
+small = Image.open('assets/earth16k.jpg').convert('RGB').resize((4096, 2048), Image.LANCZOS)
+small.save(f'{OUT}/earth4k.jpg', quality=84, optimize=True)
 for kind in sfx.AMBIENCE:
     sfx.save(f'{WAVES}/{kind}.wav', sfx.ambience(kind))
 

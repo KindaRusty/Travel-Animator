@@ -1,6 +1,6 @@
 // English page text, the source: a key added here must be added to the other three files.
 export default {
-  'app.title': 'Trip Video Studio',
+  'app.title': 'Travel Animator',
   'ui.lang': 'Interface language',
   'btn.no': 'No',
   'btn.cancel': 'Cancel',
@@ -26,7 +26,7 @@ export default {
   'home.copyOf': '{name} (copy)',
   'home.delTitle': 'Delete "{name}"?',
   'home.delText':
-    'The project moves to the folder projects/.da-xoa, with its photos and exported videos. Copy it back out to restore it.',
+    'The project moves to the folder projects/.trash, with its photos and exported videos. Copy it back out to restore it.',
   'home.delYes': 'Delete project',
   'new.from': 'Where do you start from?',
   'new.name': 'Project name',
@@ -264,11 +264,29 @@ export default {
   'frame.thin': 'Thin border',
   'frame.rounded': 'Rounded',
   'frame.stamp': 'Stamp',
+  'frame.film': 'Film strip',
+  'frame.tape': 'Taped print',
+  'frame.torn': 'Torn paper',
   'frame.full': 'Full screen',
   'enter.pop': 'Pop',
   'enter.drop': 'Drop',
   'enter.flip': 'Flip',
   'enter.fade': 'Fade',
+  'style.pin': 'Destination marker',
+  'pin.dot': 'Dot',
+  'pin.pin': 'Pin',
+  'pin.flag': 'Country flag',
+  'pin.heart': 'Heart',
+  'style.stamp': 'Passport stamp',
+  'style.stampNote': 'On arrival, a stamp with the place and the date comes down in the top corner.',
+  'stamp.none': 'None',
+  'stamp.round': 'Round',
+  'stamp.rect': 'Box',
+  'stamp.oval': 'Oval',
+  'style.ink': 'Ink color',
+  'ink.red': 'Red',
+  'ink.blue': 'Blue',
+  'ink.green': 'Green',
   'pop.camera': 'Camera',
   'pop.soft': 'Soft pop',
   'pop.paper': 'Page turn',
@@ -397,10 +415,11 @@ export default {
   'mu.vehicles': 'Vehicle sounds',
   'mu.hearVehicles': 'Preview vehicle sounds',
   'mu.outro': 'Ending sound',
+  'mu.stamp': 'Stamp sound',
+  'mu.hearStamp': 'Hear the stamp',
   'mu.hearOutro': 'Preview ending sound',
   'mu.ambNote': 'Ambience for each place (waves, rain…) is set in the Trip tab.',
   'ex.title': 'Export video',
-  'ex.format': 'Vertical 9:16, 1080 × 1920, made for TikTok, Reels, Shorts and stories.',
   'ex.lang': 'Language',
   'ex.quality': 'Quality',
   'q.small': 'Small file',
@@ -581,10 +600,10 @@ export default {
   'pal.none': 'Add photos first, then take colours from them.',
   'pal.grey': 'These photos have too little colour. Nothing was changed.',
   'cover.btn': 'Save cover picture ({t})',
-  'cover.help': 'The moment shown in the preview, 1080 × 1920.',
+  'cover.help': 'The moment shown in the preview.',
   'cover.making': 'Drawing the cover at full size…',
-  'cover.done': 'Cover picture saved.',
-  'cover.phone': 'Cover picture saved in Pictures/Travel Animator.',
+  'cover.done': 'Picture saved.',
+  'cover.phone': 'Picture saved in Pictures/Travel Animator.',
   'cover.failed': 'The cover picture could not be drawn. Try again.',
   'share.btn': 'Share',
   'share.gone': 'This video is no longer in the gallery. Download it again first.',
@@ -628,4 +647,116 @@ export default {
   'web.tab': 'Travel Animator: turn your trip into a map video',
   'web.busy': 'Another tab is exporting or saving. Try again when it is done.',
   'pack.songLong': 'A song longer than 15 minutes was left out.',
+
+  // A trip typed in words
+  'type.btn': 'Write your plan',
+  'type.about': 'Type or paste your itinerary in plain words: the app finds the places, vehicles and dates.',
+  'type.title': 'Trip from your words',
+  'type.help':
+    'Write it like a note, on one line or many. The legs appear below for you to correct. Read on your device.',
+  'type.ph': 'Paris to Lyon by train, 12 March\nthen drive to Nice for two nights\nfly home',
+  'type.none': 'No place found yet',
+  'type.remove': 'Remove {name}',
+
+  // Proposals made from the trip and its photos
+  'text.ideas': 'Ideas from your trip:',
+  'mood.btn': 'Style from my photos',
+  'mood.help': 'Picks a theme, frame, stamp and tune that suit your photos. Press again for another idea.',
+  'mood.done': 'Changed to "{name}". Press again for another idea, or Undo.',
+  'mood.coast': 'Coast',
+  'mood.retro': 'Old postcard',
+  'mood.journal': 'Travel journal',
+  'mood.cinema': 'Cinema',
+  'mood.neon': 'City at night',
+
+  // Day and night on the globe
+  'style.light': 'Light',
+  'light.day': 'Always bright',
+  'light.cycle': 'Day and night',
+  'light.night': 'Night with town lights',
+
+  // Photos on the beat of the music
+  'mu.beat': 'Photos appear on the beat',
+  'mu.beatHelp':
+    'The app listens to the song on your device and moves arrivals and photos to the nearest beat.',
+  'mu.beatFinding': 'Finding the beat of the song…',
+  'mu.beatFound': 'The song has about {n} beats per minute.',
+  'mu.beatNone': 'No clear beat in this song. Try one with drums or a steadier rhythm.',
+
+  // Poster, and the area social apps cover
+  'poster.title': 'Poster of the whole trip',
+  'poster.help':
+    'One picture with the map, the route, the places and the numbers, in the colours of your theme.',
+  'poster.a4': 'A4 for printing',
+  'poster.phone': '9:16 screen',
+  'poster.making': 'Drawing the poster…',
+  'poster.file': 'poster',
+  'safe.on': 'Show what social apps cover',
+  'safe.top': 'App bar',
+  'safe.side': 'Like and share',
+  'safe.bottom': 'Name and description',
+
+  // Heading over all colours
+  'st.colors': 'Colours',
+
+  // The plan as text
+  'words.title': 'The plan as text',
+  'words.help': 'One line per leg, to paste into a chat. "Write your plan" can read it again.',
+  'words.copy': 'Copy as text',
+  'words.done': 'The plan is on the clipboard.',
+
+  // All trips on one map
+  'mymap.title': 'My map',
+  'mymap.small': 'Places I have been',
+  'mymap.help': 'All trips on this device in one map, to save or print.',
+  'mymap.which': 'Trips',
+  'mymap.none': 'No trips yet. Add a place to a project first.',
+  'mymap.countries': 'COUNTRIES',
+  'mymap.places': 'PLACES',
+  'mymap.trips': 'TRIPS',
+  'mymap.km': 'KM',
+
+  // Best part of a video
+  'clip.best': 'Suggest the best part',
+  'clip.looking': 'Looking through the video…',
+  'clip.suggested': 'This is a suggestion: sharp, well lit and steady. Drag to adjust it.',
+
+  // Formats of the video
+  'ex.shape': 'Format',
+  'format.tall': 'Tall 9:16',
+  'format.feed': 'Post 4:5',
+  'format.wide': 'Wide 16:9',
+  'format.note.tall': '1080 × 1920, for TikTok, Reels, Shorts and stories.',
+  'format.note.feed': '1080 × 1350, for posts on Instagram and Facebook.',
+  'format.note.wide': '1920 × 1080, for YouTube, computers and televisions.',
+
+  // Kept styles and even light
+  'mine.title': 'My styles',
+  'mine.empty': 'None yet',
+  'mine.count': '{n} kept',
+  'mine.keep': 'Keep the present style',
+  'mine.name': 'Name',
+  'mine.help': 'Keeps colours, frame, font, marker and stamp for other projects on this device.',
+  'mine.drop': 'Remove the style {name}',
+  'mine.done': 'Kept the style {name}.',
+  'style.exposure': 'Even out the light of photos',
+  'style.exposureNote': 'Dark photos get lighter, dull ones get more contrast. The files stay as they are.',
+
+  // A kept style that no longer works
+  'mine.old': 'This style comes from another version and no longer works.',
+
+  // My map of one year
+  'mymap.year': 'Year',
+  'mymap.allYears': 'All years',
+  'mymap.inYear': 'Places I visited in {year}',
+
+  // A past trip from the Timeline of Google Maps
+  'past.btn': 'Open a Timeline file',
+  'past.help': 'Or take a past trip from your Google Maps Timeline. The file is read on this device.',
+  'past.which': 'Trip',
+  'past.wrong': 'This is not a Timeline file from Google Maps (usually named Timeline.json).',
+  'past.none': 'No trip more than 60 km from home was found in this file.',
+
+  // While a large Timeline file is read
+  'past.reading': 'Reading the file…',
 };

@@ -5,6 +5,7 @@ export const VIDEO_TEXT = {
     subtitle: 'Nhật ký di chuyển',
     trip: 'Chuyến',
     places: 'ĐIỂM ĐẾN',
+    arrived: 'ĐÃ ĐẾN', // On a passport stamp.
     other: 'KHÁC',
     km: 'KI-LÔ-MÉT',
     counts: {
@@ -16,7 +17,19 @@ export const VIDEO_TEXT = {
       ship: 'TÀU THỦY',
       walk: 'ĐI BỘ',
     },
-    // Photo captions by time of day (web/studio/captions.js).
+    // Titles proposed by web/studio/trip/titles.js.
+    titles: {
+      countries: '{n} quốc gia trong {days} ngày',
+      countriesOnly: 'Đi qua {n} quốc gia',
+      days: '{days} ngày ở {country}',
+      pair: '{a} và {b}',
+      single: 'Hẹn gặp lại {place}',
+      around: 'Một vòng {country}',
+      towns: '{n} nơi, một chuyến đi',
+      km: '{km} km đáng nhớ',
+      hello: 'Xin chào {country}',
+    },
+    // Photo captions by time of day (web/studio/photos/captions.js).
     day: {
       night: 'Đêm ở {place}',
       dawn: 'Bình minh ở {place}',
@@ -33,6 +46,7 @@ export const VIDEO_TEXT = {
     subtitle: 'Travel log',
     trip: 'Trip',
     places: 'DESTINATIONS',
+    arrived: 'ARRIVED', // On a passport stamp.
     other: 'OTHER',
     km: 'KILOMETRES',
     counts: {
@@ -43,6 +57,17 @@ export const VIDEO_TEXT = {
       motorbike: 'MOTORBIKE RIDES',
       ship: 'BOAT RIDES',
       walk: 'WALKS',
+    },
+    titles: {
+      countries: '{n} countries in {days} days',
+      countriesOnly: 'Across {n} countries',
+      days: '{days} days in {country}',
+      pair: '{a} and {b}',
+      single: 'See you again, {place}',
+      around: 'All around {country}',
+      towns: '{n} places, one trip',
+      km: '{km} km to remember',
+      hello: 'Hello, {country}',
     },
     day: {
       night: 'Night in {place}',
@@ -63,6 +88,7 @@ export const VIDEO_TEXT = {
     subtitle: '旅の記録',
     trip: '旅',
     places: '訪問地',
+    arrived: '到着', // On a passport stamp.
     other: 'その他',
     km: 'キロメートル',
     counts: {
@@ -73,6 +99,17 @@ export const VIDEO_TEXT = {
       motorbike: 'バイク',
       ship: '船',
       walk: '徒歩',
+    },
+    titles: {
+      countries: '{days}日間で{n}か国',
+      countriesOnly: '{n}か国をめぐる旅',
+      days: '{country}{days}日間の旅',
+      pair: '{a}と{b}',
+      single: 'また会おう、{place}',
+      around: '{country}をひとめぐり',
+      towns: '{n}つの街、ひとつの旅',
+      km: '思い出の{km}キロ',
+      hello: 'こんにちは、{country}',
     },
     day: {
       night: '{place}の夜更け',
@@ -90,6 +127,7 @@ export const VIDEO_TEXT = {
     subtitle: '旅行日志',
     trip: '行程',
     places: '目的地',
+    arrived: '已到达', // On a passport stamp.
     other: '其他',
     km: '公里',
     counts: {
@@ -100,6 +138,17 @@ export const VIDEO_TEXT = {
       motorbike: '摩托车',
       ship: '轮船',
       walk: '步行',
+    },
+    titles: {
+      countries: '{days}天{n}国之旅',
+      countriesOnly: '走过{n}个国家',
+      days: '{country}{days}日',
+      pair: '{a}与{b}',
+      single: '再见，{place}',
+      around: '环游{country}',
+      towns: '{n}座城，一段旅程',
+      km: '难忘的{km}公里',
+      hello: '你好，{country}',
     },
     day: {
       night: '{place}的深夜',

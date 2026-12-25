@@ -10,7 +10,7 @@
 </h1>
 
 <p align="center">
-  Free, open-source travel map video maker: turn a trip into a vertical map video.<br>
+  Free, open-source travel map video maker: turn a trip into a map video.<br>
   Add the stops, drop in your photos, choose a style, export an MP4 for TikTok, Reels or Shorts. No watermark.
 </p>
 
@@ -40,9 +40,21 @@ Travel Animator draws the route on a 3D globe, moves the camera from stop to sto
 
 **Seven ways to travel.** Plane, train, car, bus, motorbike, ship and walking. Bend a route by dragging it.
 
-**Four themes.** Each has its own globe, colours, photo frame and entrance, and every part can be changed.
+**Four themes.** Each has its own globe, colours, photo frame and entrance, and every part can be changed. Add passport stamps, pins, flags or hearts on arrival.
 
 **From photos to a trip.** Choose the photos of a trip: the app reads where and when they were taken, sorts them into stops, leaves out blurred and repeated ones, and proposes the route.
+
+**From a sentence to a trip.** Type "Paris to Lyon by train, then drive to Nice for two nights" and the legs appear. It is read on your device, in four languages.
+
+**Day and night.** Let the sun move while you travel, or cross a dark globe with the lights of the towns.
+
+**On the beat.** Add your own song; the app finds its beat and brings arrivals and photos onto it.
+
+**A poster of the trip.** The whole route as one picture, for printing on A4 or for a phone.
+
+**Three formats.** Tall 9:16 for Reels, Shorts and TikTok, portrait 4:5 for posts, wide 16:9 for YouTube and television, each with its own layout.
+
+**All your trips on one map.** My map joins the projects on your device into one picture: countries, places, kilometres.
 
 **Two languages at once.** Vietnamese, English, Japanese or Chinese. Choose two and one export makes both videos.
 
@@ -78,7 +90,7 @@ Needs Windows, [Node.js](https://nodejs.org) 22 or later, Python 3 and Chrome.
 git clone https://github.com/KindaRusty/travel-animator.git
 cd travel-animator
 npm install
-pip install numpy
+pip install -r requirements.txt
 pip install imageio-ffmpeg --target tools/pylib
 ```
 
@@ -90,17 +102,21 @@ npm start
 
 | Path | What it is |
 |---|---|
-| `web/` | the page; `engine.js` draws the video, `shared.js` holds the rules used everywhere |
-| `web/studio/` | parts of the page: dialogs, reading and choosing photos, project files, cover pictures |
+| `web/` | the page; `app.js` starts it, `engine.js` draws the video |
+| `web/rules/` | names, limits and checks used by the page, the drawing and both servers; imported through `web/shared.js` |
+| `web/editor/` | the editor: state and undo, saving, preview, timeline, side panel, list of projects; `actions/` holds what the buttons do, one file per tab |
+| `web/engine/` | the video: globe, camera, vehicles, photo cards, texts, ending |
+| `web/studio/` | tools of the page: dialogs, reading and choosing photos, project files, cover pictures |
 | `web/local/` | the same server inside the page, used by the website and the Android app |
-| `server.js`, `render.js`, `video.js` | web server, MP4 export, video files |
-| `audio.py`, `sfx.py` | music, mixing and sound effects |
+| `server/` | the web server on Windows, started by `server.js`: `http.js` answers the page, `render.js` makes the MP4, `video.js` reads clips |
+| `server/python/` | `audio.py` and `sfx.py`: music, mixing and sound effects |
+| `web/server-rules.js` | what both servers do in the same way |
 | `desktop/`, `android/` | the Windows and Android apps; `faces.cpp` asks Windows for the faces in a photo |
 | `tools/brand/` | drawings of the logo and the icons; `node tools/brand.mjs` makes all files from them |
-| `tools/`, `tests/` | scripts for map data and packages; `npm test` |
+| `tools/`, `tests/` | scripts for map data and packages; `npm test`, or `npm run test:quick` without the map data |
 | `build/`, `dist/` | made by the scripts, not in git; `npm run clean` lists what can go, `npm run clean -- --yes` deletes it |
 
-[Releasing a new version](docs/RELEASING.md) explains building, signing and publishing; [The website version](docs/WEB.md) the website.
+[How it is built](docs/ARCHITECTURE.md) shows how the parts work together and where a new feature goes; [Releasing a new version](docs/RELEASING.md) explains building, signing and publishing; [The website version](docs/WEB.md) the website.
 
 ## Licence
 

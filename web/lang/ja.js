@@ -1,6 +1,6 @@
 // Japanese page text.
 export default {
-  'app.title': '旅の動画スタジオ',
+  'app.title': 'Travel Animator',
   'ui.lang': '表示言語',
   'btn.no': 'いいえ',
   'btn.cancel': 'キャンセル',
@@ -26,7 +26,7 @@ export default {
   'home.copyOf': '{name}（コピー）',
   'home.delTitle': '「{name}」を削除しますか？',
   'home.delText':
-    '写真や書き出した動画も含めて、projects/.da-xoa フォルダーに移動します。フォルダーを元の場所に戻せば復元できます。',
+    '写真や書き出した動画も含めて、projects/.trash フォルダーに移動します。フォルダーを元の場所に戻せば復元できます。',
   'home.delYes': 'プロジェクトを削除',
   'new.from': '出発地はどこですか？',
   'new.name': 'プロジェクト名',
@@ -146,7 +146,7 @@ export default {
   'place.change': '目的地を変更',
   'place.askTo': '行き先はどこですか？',
   'place.ph': '都市名、または座標（16.05, 108.2）を貼り付け',
-  'place.latin': '都市名は英語などのアルファベットで入力してください。',
+  'place.latin': '日本語でも英語でも検索できます。',
   'place.map': '地図：都市をクリックして選択、ホイールやピンチで拡大します',
   'place.help':
     '都市名をクリックすると選択できます。見つからないときは拡大するか、好きな場所をクリックしてピンを置いてください。',
@@ -258,11 +258,29 @@ export default {
   'frame.thin': '細枠',
   'frame.rounded': '角丸',
   'frame.stamp': '切手',
+  'frame.film': 'フィルム',
+  'frame.tape': 'テープ留め',
+  'frame.torn': '破れた紙',
   'frame.full': '全画面',
   'enter.pop': 'ポップ',
   'enter.drop': '落下',
   'enter.flip': 'めくり',
   'enter.fade': 'フェード',
+  'style.pin': '目的地のマーク',
+  'pin.dot': '点',
+  'pin.pin': 'ピン',
+  'pin.flag': '国旗',
+  'pin.heart': 'ハート',
+  'style.stamp': 'パスポートのスタンプ',
+  'style.stampNote': '到着すると、地名と日付の入ったスタンプが右上に押されます。',
+  'stamp.none': 'なし',
+  'stamp.round': '丸',
+  'stamp.rect': '四角',
+  'stamp.oval': '楕円',
+  'style.ink': 'インクの色',
+  'ink.red': '赤',
+  'ink.blue': '青',
+  'ink.green': '緑',
   'pop.camera': 'カメラ',
   'pop.soft': 'ソフトポップ',
   'pop.paper': '紙をめくる音',
@@ -390,10 +408,11 @@ export default {
   'mu.vehicles': '乗り物の音',
   'mu.hearVehicles': '乗り物の音を試聴',
   'mu.outro': 'エンディングの音',
+  'mu.stamp': 'スタンプの音',
+  'mu.hearStamp': 'スタンプの音を聞く',
   'mu.hearOutro': 'エンディングの音を試聴',
   'mu.ambNote': '場所ごとの環境音（波、雨など）は「旅程」タブで選びます。',
   'ex.title': '動画の書き出し',
-  'ex.format': '縦型9:16（1080 × 1920）。TikTok、リール、ショート、ストーリーズに最適です。',
   'ex.lang': '言語',
   'ex.quality': '画質',
   'q.small': '軽量',
@@ -565,10 +584,10 @@ export default {
   'pal.none': '先に写真を追加してください。',
   'pal.grey': '写真の色が少なすぎます。何も変更していません。',
   'cover.btn': '表紙の画像を保存（{t}）',
-  'cover.help': 'プレビューに表示中の場面、1080 × 1920。',
+  'cover.help': 'プレビューに表示中の場面を、動画と同じ大きさで保存します。',
   'cover.making': '表紙を原寸で描いています…',
-  'cover.done': '表紙の画像を保存しました。',
-  'cover.phone': '表紙の画像をPictures/Travel Animatorに保存しました。',
+  'cover.done': '画像を保存しました。',
+  'cover.phone': 'Pictures/Travel Animator に画像を保存しました。',
   'cover.failed': '表紙を描けませんでした。もう一度お試しください。',
   'share.btn': '共有',
   'share.gone': 'この動画はギャラリーにありません。先にもう一度保存してください。',
@@ -609,4 +628,115 @@ export default {
   'web.tab': 'Travel Animator：旅を地図動画に',
   'web.busy': '別のタブが書き出し中か保存中です。終わってからもう一度お試しください。',
   'pack.songLong': '15分を超える曲は取り除きました。',
+
+  // A trip typed in words
+  'type.btn': '予定を入力',
+  'type.about': '旅程を文章で入力または貼り付けると、場所・移動手段・日付を読み取ります。',
+  'type.title': '文章から旅程を作成',
+  'type.help':
+    'メモのように書いてください。区間が下に表示され、修正できます。読み取りはすべてこの端末で行います。',
+  'type.ph': '東京から京都へ新幹線、3月12日\n大阪へ電車、2泊\n飛行機で札幌へ',
+  'type.none': '場所がまだ見つかりません',
+  'type.remove': '{name}を外す',
+
+  // Proposals made from the trip and its photos
+  'text.ideas': '旅からのアイデア：',
+  'mood.btn': '写真に合うスタイル',
+  'mood.help':
+    '写真の色と明るさから、テーマ・フレーム・スタンプ・音楽を組み合わせて選びます。もう一度押すと別の案になります。',
+  'mood.done': '「{name}」に変更しました。もう一度押すと別の案、「元に戻す」で取り消せます。',
+  'mood.coast': '海辺',
+  'mood.retro': '昔の絵はがき',
+  'mood.journal': '旅のノート',
+  'mood.cinema': 'シネマ',
+  'mood.neon': '夜の街',
+
+  // Day and night on the globe
+  'style.light': '光',
+  'light.day': 'いつも明るい',
+  'light.cycle': '昼と夜',
+  'light.night': '夜と街明かり',
+
+  // Photos on the beat of the music
+  'mu.beat': '写真をビートに合わせる',
+  'mu.beatHelp': '端末上で曲を解析し、到着と写真の表示を最も近いビートに合わせます。',
+  'mu.beatFinding': '曲のビートを探しています…',
+  'mu.beatFound': 'この曲は1分間に約{n}拍です。',
+  'mu.beatNone': 'はっきりしたビートが見つかりません。ドラムのある曲や、リズムが一定の曲を試してください。',
+
+  // Poster, and the area social apps cover
+  'poster.title': '旅全体のポスター',
+  'poster.help': '地図、ルート、訪れた場所、数字を1枚にまとめ、テーマの色で描きます。',
+  'poster.a4': '印刷用A4',
+  'poster.phone': '9:16画面',
+  'poster.making': 'ポスターを作成しています…',
+  'poster.file': 'ポスター',
+  'safe.on': 'SNSアプリのボタンで隠れる範囲を表示',
+  'safe.top': 'アプリの上部バー',
+  'safe.side': 'いいね・共有',
+  'safe.bottom': '名前と説明文',
+
+  // Heading over all colours
+  'st.colors': '色',
+
+  // The plan as text
+  'words.title': '文字の旅程',
+  'words.help': '1区間を1行にまとめ、メッセージに貼り付けられます。「予定を入力」で読み戻せます。',
+  'words.copy': 'コピーする',
+  'words.done': '旅程をコピーしました。',
+
+  // All trips on one map
+  'mymap.title': 'わたしの地図',
+  'mymap.small': 'これまでに訪れた場所',
+  'mymap.help': 'この端末のすべての旅を1枚の地図にまとめ、保存や印刷ができます。',
+  'mymap.which': '旅',
+  'mymap.none': 'まだ旅がありません。先に行き先を追加してください。',
+  'mymap.countries': 'か国',
+  'mymap.places': '訪問地',
+  'mymap.trips': '旅行',
+  'mymap.km': 'KM',
+
+  // Best part of a video
+  'clip.best': 'おすすめの部分',
+  'clip.looking': '動画を確認しています…',
+  'clip.suggested': '鮮明で明るく、揺れの少ない部分です。ドラッグして調整できます。',
+
+  // Formats of the video
+  'ex.shape': '動画の形',
+  'format.tall': '縦長 9:16',
+  'format.feed': '投稿 4:5',
+  'format.wide': '横 16:9',
+  'format.note.tall': '1080 × 1920。TikTok、リール、ショート、ストーリー向け。',
+  'format.note.feed': '1080 × 1350。InstagramやFacebookの投稿向け。',
+  'format.note.wide': '1920 × 1080。YouTube、パソコン、テレビ向け。',
+
+  // Kept styles and even light
+  'mine.title': 'マイスタイル',
+  'mine.empty': 'まだありません',
+  'mine.count': '{n} 件',
+  'mine.keep': '今のスタイルを保存',
+  'mine.name': '名前',
+  'mine.help': '色、フレーム、フォント、マーカー、スタンプを保存し、この端末の別のプロジェクトで使えます。',
+  'mine.drop': 'スタイル「{name}」を削除',
+  'mine.done': 'スタイル「{name}」を保存しました。',
+  'style.exposure': '写真の明るさを整える',
+  'style.exposureNote': '暗い写真は明るく、くすんだ写真はくっきりします。元の写真は変わりません。',
+
+  // A kept style that no longer works
+  'mine.old': 'このスタイルは別のバージョンのもので、使えません。',
+
+  // My map of one year
+  'mymap.year': '年',
+  'mymap.allYears': 'すべての年',
+  'mymap.inYear': '{year}年に訪れた場所',
+
+  // A past trip from the Timeline of Google Maps
+  'past.btn': 'タイムラインのファイルを開く',
+  'past.help': 'Googleマップのタイムラインから過去の旅を読み込めます。ファイルはこの端末で読み取ります。',
+  'past.which': '旅',
+  'past.wrong': 'Googleマップのタイムラインのファイル（通常は Timeline.json）ではありません。',
+  'past.none': 'このファイルには、自宅から60 km以上離れた旅が見つかりません。',
+
+  // While a large Timeline file is read
+  'past.reading': 'ファイルを読み取っています…',
 };

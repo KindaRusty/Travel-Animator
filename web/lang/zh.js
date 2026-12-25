@@ -1,6 +1,6 @@
 // Simplified Chinese page text.
 export default {
-  'app.title': '旅程视频工坊',
+  'app.title': 'Travel Animator',
   'ui.lang': '界面语言',
   'btn.no': '否',
   'btn.cancel': '取消',
@@ -24,7 +24,7 @@ export default {
   'home.duplicated': '已复制。',
   'home.copyOf': '{name}（副本）',
   'home.delTitle': '删除“{name}”？',
-  'home.delText': '项目会连同照片和已导出的视频一起移到 projects/.da-xoa 文件夹。把它移回原处即可恢复。',
+  'home.delText': '项目会连同照片和已导出的视频一起移到 projects/.trash 文件夹。把它移回原处即可恢复。',
   'home.delYes': '删除项目',
   'new.from': '从哪里出发？',
   'new.name': '项目名称',
@@ -142,7 +142,7 @@ export default {
   'place.change': '更改目的地',
   'place.askTo': '要去哪里？',
   'place.ph': '城市名，或粘贴坐标 16.05, 108.2',
-  'place.latin': '请用英文或拼音等拉丁字母输入城市名。',
+  'place.latin': '可用中文、拼音或英文搜索。',
   'place.map': '地图：点击城市即可选择，滚动滚轮或双指缩放',
   'place.help': '点击城市名称即可选择。找不到时请放大地图，或点击任意位置放置标记。',
   'place.name': '视频中显示的名称',
@@ -249,11 +249,29 @@ export default {
   'frame.thin': '细边框',
   'frame.rounded': '圆角',
   'frame.stamp': '邮票',
+  'frame.film': '胶片',
+  'frame.tape': '胶带照片',
+  'frame.torn': '撕边纸',
   'frame.full': '全屏',
   'enter.pop': '弹出',
   'enter.drop': '掉落',
   'enter.flip': '翻转',
   'enter.fade': '淡入',
+  'style.pin': '目的地标记',
+  'pin.dot': '圆点',
+  'pin.pin': '图钉',
+  'pin.flag': '国旗',
+  'pin.heart': '爱心',
+  'style.stamp': '护照印章',
+  'style.stampNote': '到达时，右上角会盖上带有地名和日期的印章。',
+  'stamp.none': '无',
+  'stamp.round': '圆形',
+  'stamp.rect': '矩形',
+  'stamp.oval': '椭圆',
+  'style.ink': '印泥颜色',
+  'ink.red': '红色',
+  'ink.blue': '蓝色',
+  'ink.green': '绿色',
   'pop.camera': '相机',
   'pop.soft': '轻弹',
   'pop.paper': '翻纸',
@@ -381,10 +399,11 @@ export default {
   'mu.vehicles': '交通工具声音',
   'mu.hearVehicles': '试听交通工具声音',
   'mu.outro': '片尾声音',
+  'mu.stamp': '盖章声音',
+  'mu.hearStamp': '试听盖章声音',
   'mu.hearOutro': '试听片尾声音',
   'mu.ambNote': '各地点的环境声（海浪、雨声等）在“行程”页选择。',
   'ex.title': '导出视频',
-  'ex.format': '竖屏 9:16，1080 × 1920，适合 TikTok、Reels、Shorts 和快拍。',
   'ex.lang': '语言',
   'ex.quality': '画质',
   'q.small': '小体积',
@@ -551,10 +570,10 @@ export default {
   'pal.none': '请先添加照片。',
   'pal.grey': '这些照片颜色太少。未做任何更改。',
   'cover.btn': '保存封面图（{t}）',
-  'cover.help': '预览中当前的画面，1080 × 1920。',
+  'cover.help': '预览中当前的画面，尺寸与视频相同。',
   'cover.making': '正在以完整尺寸绘制封面…',
-  'cover.done': '封面图已保存。',
-  'cover.phone': '封面图已保存到 Pictures/Travel Animator。',
+  'cover.done': '图片已保存。',
+  'cover.phone': '图片已保存到 Pictures/Travel Animator。',
   'cover.failed': '无法绘制封面图，请重试。',
   'share.btn': '分享',
   'share.gone': '图库中已没有此视频。请先重新下载。',
@@ -595,4 +614,113 @@ export default {
   'web.tab': 'Travel Animator：把旅程变成地图视频',
   'web.busy': '另一个标签页正在导出或保存。请等它完成后再试。',
   'pack.songLong': '超过 15 分钟的歌曲已被移除。',
+
+  // A trip typed in words
+  'type.btn': '输入行程',
+  'type.about': '用文字输入或粘贴行程，应用会自动识别地点、交通方式和日期。',
+  'type.title': '用文字创建行程',
+  'type.help': '像写笔记一样输入即可。下方会显示各段行程，可以修改。全部在本机识别。',
+  'type.ph': '北京坐高铁到上海，3月12日\n然后开车去杭州，住两晚\n飞到成都',
+  'type.none': '尚未识别到地点',
+  'type.remove': '移除{name}',
+
+  // Proposals made from the trip and its photos
+  'text.ideas': '根据行程推荐：',
+  'mood.btn': '根据照片选择风格',
+  'mood.help': '应用会根据照片的色彩和亮度，搭配主题、相框、印章和音乐。再按一次可查看其他方案。',
+  'mood.done': '已换成“{name}”。再按一次换一种，或撤销。',
+  'mood.coast': '海岸',
+  'mood.retro': '旧明信片',
+  'mood.journal': '旅行手账',
+  'mood.cinema': '电影感',
+  'mood.neon': '都市夜色',
+
+  // Day and night on the globe
+  'style.light': '光线',
+  'light.day': '始终明亮',
+  'light.cycle': '昼夜交替',
+  'light.night': '夜晚与城市灯光',
+
+  // Photos on the beat of the music
+  'mu.beat': '照片跟随节拍出现',
+  'mu.beatHelp': '应用在你的设备上分析歌曲，把到达和照片出现的时间移到最近的节拍。',
+  'mu.beatFinding': '正在寻找歌曲的节拍…',
+  'mu.beatFound': '这首歌每分钟约{n}拍。',
+  'mu.beatNone': '没有找到清晰的节拍。请换一首有鼓点或节奏更稳定的歌。',
+
+  // Poster, and the area social apps cover
+  'poster.title': '整段旅程海报',
+  'poster.help': '一张图包含地图、路线、地点和数据，颜色与主题一致。',
+  'poster.a4': 'A4打印',
+  'poster.phone': '9:16屏幕',
+  'poster.making': '正在绘制海报…',
+  'poster.file': '海报',
+  'safe.on': '显示社交应用按钮遮挡的区域',
+  'safe.top': '应用顶栏',
+  'safe.side': '点赞和分享',
+  'safe.bottom': '名称和简介',
+
+  // Heading over all colours
+  'st.colors': '颜色',
+
+  // The plan as text
+  'words.title': '文字行程',
+  'words.help': '每段一行，可粘贴到聊天中。“输入行程”可以重新读取。',
+  'words.copy': '复制行程',
+  'words.done': '行程已复制。',
+
+  // All trips on one map
+  'mymap.title': '我的地图',
+  'mymap.small': '去过的地方',
+  'mymap.help': '把本设备上的所有行程合成一张地图，可保存或打印。',
+  'mymap.which': '行程',
+  'mymap.none': '还没有行程，请先添加一个目的地。',
+  'mymap.countries': '国家',
+  'mymap.places': '地点',
+  'mymap.trips': '行程',
+  'mymap.km': 'KM',
+
+  // Best part of a video
+  'clip.best': '推荐片段',
+  'clip.looking': '正在浏览视频…',
+  'clip.suggested': '这是建议：清晰、光线好、抖动少的一段。可拖动调整。',
+
+  // Formats of the video
+  'ex.shape': '画面比例',
+  'format.tall': '竖屏 9:16',
+  'format.feed': '帖子 4:5',
+  'format.wide': '横屏 16:9',
+  'format.note.tall': '1080 × 1920，适合 TikTok、Reels、Shorts 和快拍。',
+  'format.note.feed': '1080 × 1350，适合 Instagram 和 Facebook 帖子。',
+  'format.note.wide': '1920 × 1080，适合 YouTube、电脑和电视。',
+
+  // Kept styles and even light
+  'mine.title': '我的风格',
+  'mine.empty': '暂无',
+  'mine.count': '{n} 个',
+  'mine.keep': '保存当前风格',
+  'mine.name': '名称',
+  'mine.help': '保存颜色、相框、字体、标记和印章，供本设备上的其他项目使用。',
+  'mine.drop': '删除风格“{name}”',
+  'mine.done': '已保存风格“{name}”。',
+  'style.exposure': '调整照片亮度',
+  'style.exposureNote': '偏暗的照片会变亮，平淡的照片会增强对比。原文件不变。',
+
+  // A kept style that no longer works
+  'mine.old': '此风格来自其他版本，已无法使用。',
+
+  // My map of one year
+  'mymap.year': '年份',
+  'mymap.allYears': '全部年份',
+  'mymap.inYear': '{year}年去过的地方',
+
+  // A past trip from the Timeline of Google Maps
+  'past.btn': '打开时间轴文件',
+  'past.help': '也可以从谷歌地图的时间轴导入以前的行程。文件只在本设备上读取。',
+  'past.which': '行程',
+  'past.wrong': '这不是谷歌地图的时间轴文件（通常名为 Timeline.json）。',
+  'past.none': '此文件中没有离家超过60公里的行程。',
+
+  // While a large Timeline file is read
+  'past.reading': '正在读取文件…',
 };

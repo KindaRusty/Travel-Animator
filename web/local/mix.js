@@ -162,6 +162,16 @@ const ARRIVE = {
   },
 };
 
+/** Passport stamp: a dull thud and the tick of rubber on paper. */
+function stamp() {
+  const y = noise(gen(41), 0.26, 3200);
+  const x = wave(
+    y.length,
+    (t, i) => sin(TAU * (72 * t + (90 * (1 - exp(-t * 45))) / 45)) * exp(-t * 22) + y[i] * exp(-t * 85) * 0.7,
+  );
+  return [[0, fade(x, 0.001, 0.05), 0.34, 0.35]];
+}
+
 // ───────── vehicles and ending ─────────
 /** Running motor: pitch from f0 to f1, pulsing at `beat`; `mid` adds harmonics that phones can play. */
 function engine(r, d, f0, f1, beat, depth, mid = []) {
@@ -368,6 +378,7 @@ export function mix(ev, { musicVol: MV, sfxVol: SV, builtin, tune, song }) {
       else play(sfx, ride(L.by, i, L.t0, L.t1));
     }
     if (pick.arrive !== 'none') play(sfx, ARRIVE[pick.arrive](), L.t1);
+    if (L.stamp !== undefined) play(sfx, stamp(), L.stamp);
     if (pick.pop !== 'none') for (const p of L.pops) play(sfx, POP[pick.pop](rng), p);
   });
   if (ev.outro !== false && pick.outro) play(sfx, outro(rng, END, min(max(DUR - END, 3), 7) / 5));
@@ -446,7 +457,7 @@ export function preview(name, loop) {
   let out;
   if (loop) out = fadeStereo(tile(loop, 6 * SR), 0.4, 0.6);
   else {
-    const make = POP[name] || ARRIVE[name];
+    const make = { ...POP, ...ARRIVE, stamp }[name];
     const parts = make
       ? make(gen(7))
       : name === 'outro'
