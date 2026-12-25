@@ -1,6 +1,5 @@
 // What the buttons of the Music tab do.
-import { setPlay } from '/web/editor/preview.js';
-import { effect, hear } from '/web/editor/sound.js';
+import { effect, hear, hearChoice } from '/web/editor/sound.js';
 import { state, update } from '/web/editor/state.js';
 import { api, pickFile, say } from '/web/studio/base.js';
 import { findBeatAside } from '/web/studio/beats.js';
@@ -13,27 +12,27 @@ export async function addSong(files) {
   const pid = state.project.id,
     { file } = await api(`/api/projects/${pid}/upload?kind=audio`, 'POST', null, f);
   if (state.project?.id !== pid) return say('up.unfinished');
-  update(p => {
-    // The beat belongs to the song before.
-    delete p.audio.beat;
-    delete p.audio.onBeat;
-    Object.assign(p.audio, { music: 'file', file, name: f.name });
-  });
-  setPlay(false);
+  update(
+    p => {
+      // The beat belongs to the song before.
+      delete p.audio.beat;
+      delete p.audio.onBeat;
+      Object.assign(p.audio, { music: 'file', file, name: f.name });
+    },
+    { at: 'keep', video: !!state.project.audio.onBeat },
+  );
   say('mu.added', {}, 3000);
 }
 
 export const soundActs = {
-  music: v => {
-    setPlay(false);
+  music: v =>
     // Another tune moves the photos only when they follow its beat.
     update(
       p => {
         p.audio.music = v;
       },
-      { video: !!state.project.audio.onBeat },
-    );
-  },
+      { at: 'keep', video: !!state.project.audio.onBeat },
+    ),
   song: () => addSong(),
   /** Photos and arrivals on the beat of the song. */
   async onbeat() {
@@ -50,24 +49,26 @@ export const soundActs = {
       if (!beat) return say('mu.beatNone', {}, 6000);
       say('mu.beatFound', { n: Math.round(60 / beat.period) });
     }
-    setPlay(false);
-    update(p => {
-      if (beat) p.audio.beat = beat;
-      if (on) p.audio.onBeat = true;
-      else delete p.audio.onBeat;
-    });
+    update(
+      p => {
+        if (beat) p.audio.beat = beat;
+        if (on) p.audio.onBeat = true;
+        else delete p.audio.onBeat;
+      },
+      { at: 'keep' },
+    );
   },
   popsound: v => {
     effect(a => {
       a.pop = v;
     });
-    hear(v);
+    hearChoice(v);
   },
   arrsound: v => {
     effect(a => {
       a.arrive = v;
     });
-    hear(v);
+    hearChoice(v);
   },
   hear: v => hear(v),
   vehicles: () =>

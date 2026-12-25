@@ -326,10 +326,16 @@ function ambience(kind) {
   return loops.get(kind);
 }
 const mixes = new Map();
-/** The soundtrack of a timeline; the 2 latest are kept. */
-async function mixAudio(project, events) {
+/** The soundtrack of a timeline, or its `layers`; the 2 latest are kept. */
+async function mixAudio(project, events, layers = false) {
   const s = project.audio,
-    key = JSON.stringify([project.id, events, s]);
+    // Layers are the same at every volume.
+    key = JSON.stringify([
+      project.id,
+      events,
+      layers ? { ...s, musicVol: 0, sfxVol: 0, clipVol: s.clipVol !== 0 } : s,
+      layers,
+    ]);
   if (!mixes.has(key)) {
     const work = (async () => {
       const own = f => mediaFile(project.id, f).then(async b => media.decode(await b.arrayBuffer()));
@@ -352,7 +358,7 @@ async function mixAudio(project, events) {
       const song = s.music === 'file' && s.file ? await own(s.file) : null;
       const { duration, end, intro, outro } = events;
       return sound('mix', [
-        { duration, end, intro, outro, legs, clips, pick, clipVol: (s.clipVol ?? 100) / 100 },
+        { duration, end, intro, outro, legs, clips, pick, layers, clipVol: (s.clipVol ?? 100) / 100 },
         {
           musicVol: s.musicVol / 100,
           sfxVol: s.sfxVol / 100,
@@ -513,11 +519,13 @@ async function projects([, , id, action, file], query, method, body, signal) {
     return json(await upload(id, query.get('kind'), body, signal));
   if (action === 'faces' && method === 'POST') return json(await findFaces(id, (await data()).file));
   if (action === 'audio' && method === 'POST') {
-    const { audio, events } = await data(),
+    const { audio, events, layers } = await data(),
       project = { ...(await load(id)), audio },
       wrong = audioProblem(project, events);
     if (wrong) throw invalid(wrong);
-    return send(media.wav(await mixAudio(project, events)), 'audio/wav');
+    if (!layers) return send(media.wav(await mixAudio(project, events)), 'audio/wav');
+    const pcm = await mixAudio(project, events, true);
+    return send(media.wav(pcm.slice(0, 6), pcm[6]), 'audio/wav');
   }
   if (action === 'export') {
     if (method === 'DELETE') {

@@ -113,6 +113,55 @@ test('every tune sounds the same way in both versions', { timeout: 120000 }, () 
   assert.equal(tuneOf('constructor'), null);
 });
 
+test(
+  'a lower volume is heard as one, and the layers of the preview add up to the export',
+  { timeout: 60000 },
+  () => {
+    const dir = tempDir(),
+      json = path.join(dir, 'mix.json'),
+      wav = path.join(dir, 'mix.wav'),
+      pick = { pop: 'camera', arrive: 'bell', vehicles: true, outro: true },
+      leg = { t0: 1.5, t1: 3, t2: 6, by: 'car', pops: [3.2] },
+      events = { duration: 9, intro: 1.5, end: 6, outro: 6, clips: [], clipVol: 1, pick, legs: [leg] },
+      loud = x => Math.sqrt(x.reduce((a, v) => a + v * v, 0) / x.length),
+      /** The channels of a mix by the program of the server. */
+      python = (music, effects, layers) => {
+        fs.writeFileSync(json, JSON.stringify({ ...events, layers }));
+        execFileSync('python', [
+          '-X',
+          'utf8',
+          script('audio.py'),
+          json,
+          wav,
+          `${music}`,
+          `${effects}`,
+          'builtin',
+        ]);
+        const b = fs.readFileSync(wav),
+          n = b.readUInt16LE(22),
+          length = b.readUInt32LE(40) / 2 / n,
+          channels = Array.from({ length: n }, (_, c) =>
+            Float32Array.from({ length }, (_, i) => b.readInt16LE(44 + (i * n + c) * 2) / 32767),
+          );
+        return layers ? [...channels, [b.readFloatLE(b.length - 4)]] : channels;
+      },
+      page = (musicVol, sfxVol, layers) =>
+        mix({ ...events, layers }, { musicVol, sfxVol, builtin: true, tune: null, song: null });
+    for (const make of [python, page]) {
+      const full = loud(make(1, 1)[0]),
+        quiet = make(0.2, 0.2)[0];
+      assert.ok(loud(quiet) < full * 0.4, `${make.name}: ${loud(quiet)} of ${full}`);
+      assert.ok(loud(make(0.2, 1)[0]) < full * 0.75, make.name);
+      // As in web/editor/mixer.js; the start and the end fade a little differently.
+      const [music, , effects, , , , [level]] = make(1, 1, true);
+      for (let i = 48000; i < 48000 * 7; i += 97) {
+        const sum = Math.tanh((music[i] * 0.2 + effects[i] * 0.2) * 4 * 1.25) * level;
+        assert.ok(Math.abs(sum - quiet[i]) < 0.002, `${make.name} ${i}`);
+      }
+    }
+  },
+);
+
 test('the stamp comes down with the same sound in both versions', { timeout: 60000 }, () => {
   const wav = path.join(tempDir(), 'stamp.wav');
   execFileSync('python', ['-X', 'utf8', script('sfx.py'), 'stamp', wav]);

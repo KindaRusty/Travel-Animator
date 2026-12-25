@@ -5,7 +5,6 @@ import { movePic } from '/web/editor/actions/trip.js';
 import { slid } from '/web/editor/controls.js';
 import { outroEdit } from '/web/editor/ending-panel.js';
 import { draw } from '/web/editor/panels.js';
-import { setPlay } from '/web/editor/preview.js';
 import { clearOver, hasFiles } from '/web/editor/scrub.js';
 import { state, stop, update } from '/web/editor/state.js';
 import { MAX_STAY } from '/web/shared.js';
@@ -72,8 +71,10 @@ $('#panel').oninput = e => {
     return update(
       () => {
         stop().sound.vol = +v;
+        const amb = state.events?.legs[state.sel]?.amb; // Nothing to draw: only the timeline must know.
+        if (amb) amb.vol = +v;
       },
-      { key: b + state.sel, panel: false, at: 'keep' },
+      { key: b + state.sel, panel: false, video: false },
     );
   }
   if (b === 'stop.date')
@@ -118,7 +119,6 @@ $('#panel').oninput = e => {
       video: path[0] !== 'audio',
     },
   );
-  if (path[0] === 'audio') setPlay(false);
 };
 $('#panel').onchange = e => {
   if (e.target.dataset.bind === 'stop.stay') draw();

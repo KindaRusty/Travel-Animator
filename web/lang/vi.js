@@ -484,7 +484,7 @@ export default {
   'mu.music': 'Nhạc',
   'mu.sfx': 'Hiệu ứng và tiếng nền',
   'mu.clip': 'Tiếng trong video',
-  'mu.playHint': 'Bấm Phát để nghe thử. Lần đầu mất vài giây để tạo nhạc.',
+  'mu.playHint': 'Bấm Phát để nghe thử. Kéo thanh âm lượng lúc đang phát để nghe thay đổi ngay.',
   'mu.onPhoto': 'Lúc ảnh hiện',
   'mu.onArrive': 'Lúc tới nơi',
   'mu.wayEnd': 'Phương tiện và màn kết',

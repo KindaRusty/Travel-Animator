@@ -262,7 +262,10 @@ function level(x, rms, top) {
   return x.map(c => c.map(v => v * k));
 }
 
-/** The whole soundtrack. `ev`: timeline; decoded sounds are passed as stereo pairs. */
+/**
+ * The whole soundtrack. `ev`: timeline; decoded sounds are passed as stereo pairs. With `ev.layers` it is six channels,
+ * music, effects and videos, without the volumes, and the level they need: for web/editor/mixer.js.
+ */
 export function mix(ev, { musicVol: MV, sfxVol: SV, builtin, tune, song }) {
   const DUR = ev.duration,
     END = ev.end,
@@ -437,19 +440,29 @@ export function mix(ev, { musicVol: MV, sfxVol: SV, builtin, tune, song }) {
       low[j] = min(low[j], 1 - 0.65 * clip01(min(j - i + pad, i + n + pad - j) / pad));
   }
 
-  // Master: soft clip, normalize, fade in and out.
-  const out = stereo(N);
-  for (const s of [0, 1])
-    for (let i = 0; i < N; i++) {
-      const bed = ((music[s][i] + drums[s][i]) * MV + amb[s][i] * SV) * (CV > 0 ? low[i] : 1);
-      out[s][i] = Math.tanh((bed + sfx[s][i] * SV + voice[s][i] * CV * 0.8) * 1.25);
-    }
-  const g = (0.89 * max(MV, SV, CV)) / max(1e-6, peak(out[0]), peak(out[1])),
+  // Master: soft clip, one level, fade in and out.
+  const under = i => (CV > 0 ? low[i] : 1),
+    master = (mv, sv, cv) =>
+      [0, 1].map(s =>
+        wave(N, (_, i) => {
+          const bed = ((music[s][i] + drums[s][i]) * mv + amb[s][i] * sv) * under(i);
+          return Math.tanh((bed + sfx[s][i] * sv + voice[s][i] * cv * 0.8) * 1.25);
+        }),
+      ),
+    full = master(1, 1, 1),
+    // The loudest moment at full volume decides the level, so a lower volume is really heard as one.
+    gain = 0.89 / max(1e-6, peak(full[0]), peak(full[1])),
     fi = 0.25 * SR,
-    fo = 1.3 * SR;
-  for (const c of out)
-    for (let i = 0; i < N; i++) c[i] *= g * min(1, i / fi) * min(1, (N - 1 - i) / fo) ** 1.5;
-  return out;
+    fo = 1.3 * SR,
+    faded = (channels, g) =>
+      channels.map(c => c.map((v, i) => v * g * min(1, i / fi) * min(1, (N - 1 - i) / fo) ** 1.5));
+  if (!ev.layers) return faded(MV === 1 && SV === 1 && CV === 1 ? full : master(MV, SV, CV), gain);
+  const layers = [
+    s => i => (music[s][i] + drums[s][i]) * under(i),
+    s => i => amb[s][i] * under(i) + sfx[s][i],
+    s => i => voice[s][i] * 0.8,
+  ].flatMap(layer => [0, 1].map(s => wave(N, (_, i) => layer(s)(i))));
+  return [...faded(layers, 1 / 4), Float32Array.of(gain)];
 }
 
 /** Preview of one effect, at the level used in the video. `loop`: the ambient loop, if it is one. */

@@ -140,7 +140,7 @@ async function serveProjects(req, res, [, , id, action, file], query) {
     const stop = new AbortController();
     if (bad) throw invalid(bad);
     res.on('close', () => stop.abort());
-    return send(req, res, await mixAudio(project, asked.events, stop.signal));
+    return send(req, res, await mixAudio(project, asked.events, stop.signal, asked.layers === true));
   }
   if (action === 'export') {
     if (method === 'DELETE') {

@@ -1,6 +1,6 @@
 // The open project, what is chosen in the editor, and undo. Every change of the project goes through update().
 import { buttons, draw } from '/web/editor/panels.js';
-import { refresh } from '/web/editor/preview.js';
+import { refresh, retune } from '/web/editor/preview.js';
 import { saveSoon } from '/web/editor/save.js';
 import { langs } from '/web/editor/settings.js';
 import { track } from '/web/editor/timeline.js';
@@ -101,6 +101,7 @@ function changed({ at = 'sel', panel = true, video = true } = {}) {
   else buttons();
   saveSoon();
   if (video) refresh(at);
+  else retune();
   track();
 }
 /** Removing a photo or leg also removes it from the photos chosen for the ending screen. */

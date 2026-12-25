@@ -503,7 +503,7 @@ export default {
   'mu.music': 'Music',
   'mu.sfx': 'Effects and ambience',
   'mu.clip': 'Video clip sound',
-  'mu.playHint': 'Press Play to listen. The first time takes a few seconds to make the music.',
+  'mu.playHint': 'Press Play to listen. Move the sliders while it plays: you hear the change at once.',
   'mu.onPhoto': 'When a photo appears',
   'mu.onArrive': 'On arrival',
   'mu.wayEnd': 'Vehicles and ending',

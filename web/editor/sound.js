@@ -1,21 +1,23 @@
 // The soundtrack under the preview, listening to single sounds, and the sound of a place.
 import { fold, press, slider } from '/web/editor/controls.js';
+import { loadLayers, setVolumes, snd } from '/web/editor/mixer.js';
 import { setPlay } from '/web/editor/preview.js';
 import { state, stop, update } from '/web/editor/state.js';
 import { t as T } from '/web/i18n.js';
 import { AMBIENCE } from '/web/shared.js';
 import { api, esc, failed, pickFile, say } from '/web/studio/base.js';
 
-export const snd = new Audio();
 export let sndKey = '',
   sndBusy = null;
-/** Builds the soundtrack for the current timeline and joins it to playback. */
+/** Makes the soundtrack of the current timeline and puts it into the player; answers whether it is another one. */
 export async function sound() {
-  // Make the music for the current timeline; the video starts first and the music joins.
   const { trips, km, missing, ...soundEvents } = state.events,
-    body = { events: soundEvents, audio: state.project.audio },
-    key = JSON.stringify([state.project.id, body]);
-  if (key === sndKey) return true;
+    { audio } = state.project,
+    body = { events: soundEvents, audio, layers: true },
+    // The player sets the volumes. Only without any sound of the videos is the music another one: it stays loud.
+    all = { ...audio, musicVol: 100, sfxVol: 100, clipVol: audio.clipVol !== 0 },
+    key = JSON.stringify([state.project.id, soundEvents, all]);
+  if (key === sndKey) return false;
   if (sndBusy?.key === key) return sndBusy.p;
   sndBusy?.stop.abort();
   const stop = new AbortController(),
@@ -27,9 +29,8 @@ export async function sound() {
         signal: stop.signal,
       });
       if (!r.ok) throw failed(await r.json().catch(() => null), r.status);
-      const b = await r.blob();
-      URL.revokeObjectURL(snd.src);
-      snd.src = URL.createObjectURL(b);
+      await loadLayers(await r.blob());
+      setVolumes(state.project?.audio ?? audio);
       sndKey = key;
       return true;
     })();
@@ -51,6 +52,8 @@ function listen(src, volume = 1) {
     if (e.name !== 'AbortError') say('sound.cantHear');
   });
 }
+/** After a choice: heard alone, or in the soundtrack when that plays. */
+export const hearChoice = v => state.playing || hear(v);
 export const hear = (name, volume) => name !== 'none' && listen(`/api/sfx/${name}.wav`, volume);
 /** Plays the ambient sound chosen for the selected stop. */
 export function hearStop() {
@@ -105,6 +108,5 @@ export async function addAmbient() {
 }
 /** Effect choices that apply to the whole video. */
 export function effect(fn) {
-  setPlay(false);
-  update(p => fn(p.audio), { at: 'keep', video: false });
+  update(p => fn(p.audio), { video: false });
 }

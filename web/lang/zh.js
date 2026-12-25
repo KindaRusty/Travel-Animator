@@ -479,7 +479,7 @@ export default {
   'mu.music': '音乐',
   'mu.sfx': '音效和环境声',
   'mu.clip': '视频原声',
-  'mu.playHint': '点“播放”试听。首次生成音乐需要几秒钟。',
+  'mu.playHint': '点“播放”试听。播放时拖动滑块，可立即听到变化。',
   'mu.onPhoto': '照片出现时',
   'mu.onArrive': '到达时',
   'mu.wayEnd': '交通工具与片尾',

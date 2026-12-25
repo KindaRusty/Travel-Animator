@@ -1,7 +1,8 @@
 // The preview: the drawing engine, playing and seeking.
 import { draw } from '/web/editor/panels.js';
 import { dirty, status, text } from '/web/editor/save.js';
-import { ear, snd, sndBusy, sndKey, sound } from '/web/editor/sound.js';
+import { playFrom, setVolumes, snd } from '/web/editor/mixer.js';
+import { ear, sndBusy, sound } from '/web/editor/sound.js';
 import { state, stop } from '/web/editor/state.js';
 import { fillSwatches } from '/web/editor/style-panel.js';
 import { head, marksel, ruler } from '/web/editor/timeline.js';
@@ -13,10 +14,13 @@ import { LEVELS, pacer } from '/web/studio/pace.js';
 /** Where to go after the next rebuild (null: no edit waits), and whether one is running. */
 export let again = null,
   working = false;
-let refT;
-/** Rebuilds the preview soon, then jumps to `at`. */
+let refT,
+  goOn = false; // It played before the rebuild.
+/** Rebuilds the preview soon, then jumps to `at`; with 'keep' it goes on playing. */
 export function refresh(at) {
+  const played = at === 'keep' && (state.playing || goOn);
   setPlay(false);
+  goOn = played;
   again = at;
   clearTimeout(refT);
   refT = setTimeout(work, 180);
@@ -56,6 +60,7 @@ export async function work() {
     $('#wait').hidden = true;
     $('#pp').disabled = !state.project.stops.length;
     if (state.tab === 'export' || state.tab === 'text') draw();
+    if (goOn && state.events) setPlay(true);
   }
 }
 let told = '';
@@ -187,12 +192,13 @@ let playId = 0,
   last = 0; // Time of the frame before.
 /** Starts or pauses the preview. */
 export function setPlay(on) {
+  goOn = false;
   if (on) ear.pause();
   if (on === state.playing) return;
   state.playing = on;
   text('#pp', on ? 'play.stop' : 'play.play');
   $('#pp').dataset.icon = on ? 'stop' : 'play';
-  const id = ++playId;
+  playId++;
   sharpness(on);
   if (!on) {
     snd.pause();
@@ -205,20 +211,29 @@ export function setPlay(on) {
   last = performance.now();
   pace.start();
   requestAnimationFrame(tick);
-  if (sndKey === '' || sndBusy) status('sound.making');
-  snd.pause();
-  sound()
-    .then(() => {
-      if (!dirty) status('save.saved');
-      if (id === playId && state.playing) {
-        snd.currentTime = state.time;
-        return snd.play();
-      }
-    })
-    .catch(e => {
-      if (!['AbortError', 'NotAllowedError'].includes(e.name))
-        say('sound.failed', { error: () => errorText(e) });
-    });
+  joinSound();
+}
+/** Makes the soundtrack when it is not there yet, and lets it join the picture, which plays already. */
+async function joinSound() {
+  const id = playId,
+    making = sound();
+  if (sndBusy) status('sound.making');
+  try {
+    const other = await making;
+    if (!dirty) status('save.saved');
+    if (id === playId && state.playing && (other || snd.paused)) await playFrom(state.time);
+  } catch (e) {
+    if (!['AbortError', 'NotAllowedError'].includes(e.name))
+      say('sound.failed', { error: () => errorText(e) });
+  }
+}
+let tuneT;
+/** After a change of the sound: the volumes at once, and what is playing goes on with its new soundtrack. */
+export function retune() {
+  if (!state.project) return;
+  setVolumes(state.project.audio);
+  clearTimeout(tuneT);
+  if (state.playing) tuneT = setTimeout(joinSound, 250);
 }
 /** Advances playback by one animation frame. */
 function tick(now) {
@@ -237,7 +252,8 @@ function tick(now) {
   }
   const i = state.events.legs.findIndex(l => state.time < l.t2),
     at = state.time < state.events.intro ? -1 : i < 0 ? state.sel : i;
-  if (at !== state.sel) {
+  // Not while a finger is on a slider of the panel: it belongs to the leg it was drawn for.
+  if (at !== state.sel && !$('#panel :active')) {
     state.sel = at;
     state.pic = 0;
     if (state.tab === 'trip') draw();

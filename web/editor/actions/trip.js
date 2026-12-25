@@ -126,13 +126,14 @@ export const tripActs = {
     say('trip.deleted');
   },
   amb: v => {
+    const { playing } = state;
     update(
       () => {
         stop().sound = { ...stop().sound, kind: v };
       },
       { at: 'keep' },
     );
-    if (v !== 'none') hearStop();
+    if (v !== 'none' && !playing) hearStop();
   },
   hearamb: () => hearStop(),
   ambfile: () => addAmbient(),

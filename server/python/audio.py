@@ -1,6 +1,7 @@
 """Synthesizes the 120 BPM background music and the effects timed to the events.
 python audio.py events.json out.wav <music volume 0-1> <effects volume 0-1>
-    builtin|none|<own song, 48 kHz stereo .wav>"""
+    builtin|none|<own song, 48 kHz stereo .wav>
+With "layers" in the events the file has six channels, music, effects and videos, without the volumes."""
 import json
 import sys
 import wave
@@ -202,10 +203,8 @@ if SONG not in ('builtin', 'none'):  # Own song: repeated when shorter than the 
     x = read(SONG)
     if len(x):
         music = np.resize(x, (N, 2)) * (.6 / max(.05, np.abs(x).max()))
-bed = (music + drums) * MV
-if amb is not None:
-    bed = bed + amb * SV  # Mixed with the music so both duck under video sound.
-voice, CV = 0, 0
+bed = music + drums
+voice, CV, duck = 0, 0, 1
 if ev.get('clips'):  # Video sound: 60 ms fades; the music drops to 35% meanwhile.
     voice, CV, low = np.zeros((N, 2)), ev.get('clipVol', 1), np.ones(N)
     tl = np.arange(N) / SR
@@ -220,18 +219,39 @@ if ev.get('clips'):  # Video sound: 60 ms fades; the music drops to 35% meanwhil
         voice[i:i + len(x)] += x * ramp[:, None]
         near = np.minimum(tl - c['t'] + .25, c['t'] + len(x) / SR + .25 - tl) / .25
         low = np.minimum(low, 1 - .65 * np.clip(near, 0, 1))
-    bed *= 1 - (1 - low[:, None]) * (CV > 0)
-    voice *= CV * .8
+    duck = low[:, None] if CV > 0 else 1  # Under the sound of a video the music and the places grow quiet.
+    voice *= .8
 
-# Master: soft clip, normalize, fade in and out, write 16 bit stereo.
-mix = np.tanh((bed + sfx * SV + voice) * 1.25)
-mix *= .89 * max(MV, SV, CV) / max(1e-6, np.abs(mix).max())
+def master(mv, sv, cv):
+    """Everything together at these volumes, softly clipped."""
+    x = bed * mv
+    if amb is not None:
+        x = x + amb * sv
+    return np.tanh((x * duck + sfx * sv + voice * cv) * 1.25)
+
+
+# The loudest moment at full volume decides the level, so a lower volume is really heard as one.
+GAIN = .89 / max(1e-6, np.abs(master(1, 1, 1)).max())
 fi, fo = int(.25 * SR), int(1.3 * SR)
-mix[:fi] *= np.linspace(0, 1, fi)[:, None]
-mix[-fo:] *= (np.linspace(1, 0, fo) ** 1.5)[:, None]
-with wave.open(OUT, 'wb') as w:
-    w.setnchannels(2)
-    w.setsampwidth(2)
-    w.setframerate(SR)
-    w.writeframes((mix * 32767).astype('<i2').tobytes())
-print(f'Music: {DUR:.1f}s, RMS {20 * np.log10(max(1e-6, np.sqrt((mix ** 2).mean()))):.1f} dBFS')
+
+
+def write(x, tail=b''):
+    """Fades in and out, writes 16 bit; `tail` goes behind the sound."""
+    x[:fi] *= np.linspace(0, 1, fi)[:, None]
+    x[-fo:] *= (np.linspace(1, 0, fo) ** 1.5)[:, None]
+    with wave.open(OUT, 'wb') as w:
+        w.setnchannels(x.shape[1])
+        w.setsampwidth(2)
+        w.setframerate(SR)
+        w.writeframes((np.clip(x, -1, 1) * 32767).astype('<i2').tobytes())
+    if tail:
+        with open(OUT, 'ab') as f:
+            f.write(tail)
+
+
+if ev.get('layers'):  # For the preview, which sets the volumes itself: web/editor/mixer.js.
+    effects = sfx if amb is None else sfx + amb * duck
+    talk = voice if ev.get('clips') else np.zeros((N, 2))
+    write(np.hstack([bed * duck, effects, talk]) / 4, np.float32(GAIN).tobytes())
+else:
+    write(master(MV, SV, CV) * GAIN)

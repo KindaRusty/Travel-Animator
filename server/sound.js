@@ -58,8 +58,11 @@ function pruneMixes(dir) {
   for (const [, f] of old) fs.rmSync(path.join(dir, f), { force: true });
 }
 
-/** Builds (or reuses) the soundtrack WAV for a timeline and returns its path. */
-export async function mixAudio(project, events, signal) {
+/**
+ * Builds (or reuses) the soundtrack WAV for a timeline and returns its path. With `layers` the music, the effects and the
+ * videos stay apart and without their volumes (see audio.py).
+ */
+export async function mixAudio(project, events, signal, layers = false) {
   const settings = project.audio;
   const dir = projectPath(project.id, '.cache', 'audio');
   const clipVol = settings.clipVol ?? 100;
@@ -72,9 +75,8 @@ export async function mixAudio(project, events, signal) {
     events,
     settings.music,
     settings.file,
-    settings.musicVol,
-    settings.sfxVol,
-    ...(clips.length ? [clipVol] : []),
+    ...(layers ? ['layers'] : [settings.musicVol, settings.sfxVol]),
+    ...(clips.length ? [layers ? clipVol > 0 : clipVol] : []),
     ...(chosen ? [pick] : []),
     ...(tuneOf(settings.music) ? [tuneOf(settings.music)] : []),
   ];
@@ -102,6 +104,7 @@ export async function mixAudio(project, events, signal) {
       pick,
       clips: clips.map((c, i) => ({ t: c.t, wav: parts[i] })),
       clipVol: clipVol / 100,
+      layers,
       tune: tuneOf(settings.music),
     };
     fs.writeFileSync(eventsFile, JSON.stringify(mix));
