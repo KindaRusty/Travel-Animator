@@ -77,6 +77,6 @@ All are small calculations on the device. Nothing is sent, and there is no train
 
 ## Tests
 
-`npm test` runs everything and needs the map data, Python and Chrome, and the sample project of the owner for the picture comparison; without that sample, the comparison is skipped. `npm run test:quick` needs only `npm install` and Python with numpy; GitHub runs it for every push. `tests/parity.test.js` also needs `node tools/build-www.mjs build/www`.
+`npm test` runs everything and needs the map data, Python and Chrome, and the sample project of the owner for the picture comparison; without that sample, the comparison is skipped. `npm run test:quick` needs only `npm install` and Python with numpy. `tests/parity.test.js` also needs `node tools/build-www.mjs build/www`.
 
 Speed matters most on phones. Before adding something that is drawn in every frame, measure the preview on one.
