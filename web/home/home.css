@@ -361,6 +361,78 @@
   border-radius: calc(12px * var(--round));
 }
 
+/* Moving pictures with a few words: the guide and the news. Those out of sight are not drawn. */
+.tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
+  gap: 28px 24px;
+}
+.tiles article {
+  display: flex;
+  flex-direction: column;
+  align-items: start;
+  gap: 12px;
+}
+.tiles p {
+  flex: 1;
+}
+.tiles h3 {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+}
+#find {
+  flex: 0 1 340px;
+}
+#page > section {
+  scroll-margin-top: 20px;
+}
+#page > section > .tiles {
+  margin-top: 16px;
+}
+[id^='guide-'] article {
+  content-visibility: auto;
+  contain-intrinsic-size: auto 380px;
+}
+#nofind:empty {
+  display: none;
+}
+
+/* The light on a button that the guide shows. It lets every press through. */
+#spot {
+  position: fixed;
+  z-index: 97;
+  pointer-events: none;
+  border-radius: calc(12px * var(--round));
+  border: 3px solid var(--mark);
+  box-shadow: 0 0 0 200vmax rgba(10, 10, 20, 0.55);
+}
+#spot p {
+  position: absolute;
+  top: calc(100% + 12px);
+  width: max-content;
+  max-width: min(320px, calc(100vw - 24px));
+  padding: 10px 16px;
+  background: var(--mark);
+  color: #16161a;
+  font-weight: 600;
+  border-radius: calc(10px * var(--round));
+}
+#spot .above {
+  top: auto;
+  bottom: calc(100% + 12px);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #spot {
+    animation: spot 1.2s ease-in-out infinite alternate;
+  }
+}
+@keyframes spot {
+  to {
+    outline: 6px solid color-mix(in srgb, var(--mark) 45%, transparent);
+  }
+}
+
 /* What's new, on its page and in the window after an update */
 .version {
   display: grid;
@@ -372,25 +444,11 @@
 .version > div {
   grid-area: 1 / 2 / 3;
 }
-.news {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
-  gap: 28px 24px;
-}
-.news article {
-  display: flex;
-  flex-direction: column;
-  align-items: start;
-  gap: 12px;
-}
-.news p {
-  flex: 1;
-}
 .changes {
   margin: 0;
   padding-left: 20px;
 }
-.news + .changes {
+.tiles + .changes {
   margin-top: 22px;
 }
 .changes li + li {
@@ -481,7 +539,8 @@
   }
   .links a {
     min-height: 54px;
-    padding: 4px 2px;
+    padding: 4px 0;
+    letter-spacing: -0.01em;
     font-size: 12px;
   }
   #page {

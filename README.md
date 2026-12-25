@@ -105,7 +105,7 @@ npm start
 | `web/` | the page; `app.js` starts it, `engine.js` draws the video |
 | `web/rules/` | names, limits and checks used by the page, the drawing and both servers; imported through `web/shared.js` |
 | `web/editor/` | the editor: state and undo, saving, preview, timeline, side panel; `actions/` holds what the buttons do, one file per tab |
-| `web/home/` | the pages outside the editor: menu, first page, projects, what's new with its moving pictures |
+| `web/home/` | the pages outside the editor: menu, first page, projects, guide and what's new, both with moving pictures (`demos/`) |
 | `web/engine/` | the video: globe, camera, vehicles, photo cards, texts, ending |
 | `web/studio/` | tools of the page: dialogs, reading and choosing photos, project files, cover pictures |
 | `web/local/` | the same server inside the page, used by the website and the Android app |

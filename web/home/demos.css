@@ -1,5 +1,5 @@
-/* The movement of web/home/demos.js. Six seconds each, over and over; --after shifts the parts of one picture. */
-.demo {
+/* The movement of web/home/demos/. Six seconds each, over and over; --after shifts the parts of one picture. */
+.anim {
   display: block;
   width: 100%;
   aspect-ratio: 16 / 9;
@@ -8,28 +8,28 @@
   --turn: 6s;
   --after: 0s;
 }
-.demo .pop,
-.demo .slam,
-.demo .tone {
+.anim :is(.pop, .slam, .tone, .pulse, .grow) {
   transform-box: fill-box;
   transform-origin: center;
 }
-.demo-map .pop,
-.demo-formats .pop {
+.anim .tip {
   transform-box: view-box;
   transform-origin: 0 0;
 }
-.demo-formats .frame {
+.anim-formats .frame {
   x: 82px;
   y: 27px;
   width: 224px;
   height: 126px;
 }
-.demo .route {
+.anim .grow {
+  transform-origin: left;
+}
+.anim .route {
   stroke-dasharray: 1;
 }
 /* Written plan: a sheet of paper, and the legs it becomes. */
-.demo-plan {
+.anim-plan {
   background: var(--soft);
   display: grid;
   grid-template-columns: 2.1fr 1fr;
@@ -38,28 +38,28 @@
   padding: 0 5%;
   container-type: inline-size;
 }
-.demo-plan > * {
+.anim-plan > * {
   font-size: 3.2cqi;
 }
-.demo-plan > div {
+.anim-plan > div {
   background: var(--paper);
   border: 1px solid var(--line);
   border-radius: calc(8px * var(--round));
   padding: 1em;
 }
-.demo-plan p {
+.anim-plan p {
   line-height: 2;
   white-space: nowrap;
   overflow: hidden;
 }
-.demo-plan ol {
+.anim-plan ol {
   list-style: none;
   margin: 0;
   padding: 0;
   display: grid;
   gap: 8px;
 }
-.demo-plan li {
+.anim-plan li {
   background: var(--mark);
   color: #16161a;
   border-radius: calc(8px * var(--round));
@@ -67,59 +67,74 @@
   font-weight: 600;
 }
 /* Only one of these shows when nothing moves. */
-.demo-home .second,
-.demo-mood .look:not(:last-of-type) {
+.anim .late,
+.anim .turn:not(:last-of-type) {
   opacity: 0;
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .demo .pop {
-    animation: demo-pop var(--turn) var(--after) both infinite;
+  .anim .pop {
+    animation: anim-pop var(--turn) var(--after) both infinite;
   }
-  .demo-home .pop,
-  .demo-formats .pop,
-  .demo-mood .pop,
-  .demo-stamp .pop {
-    animation: none;
+  .anim .route {
+    animation: anim-route var(--turn) var(--after) both infinite;
   }
-  .demo .route {
-    animation: demo-route var(--turn) var(--after) both infinite;
+  .anim :is(p, .write) {
+    animation: anim-type var(--turn) var(--after) both infinite;
   }
-  .demo-plan p {
-    animation: demo-type var(--turn) var(--after) both infinite;
+  .anim .here {
+    animation: anim-here var(--turn) infinite;
   }
-  .demo-home .here {
-    animation: demo-here var(--turn) infinite;
+  .anim .blink {
+    animation: anim-one var(--turn) infinite;
   }
-  .demo-home .first {
-    animation: demo-one var(--turn) infinite;
+  .anim .late {
+    animation: anim-one var(--turn) calc(var(--turn) / -2) infinite;
   }
-  .demo-home .second {
-    animation: demo-one var(--turn) calc(var(--turn) / -2) infinite;
+  .anim-formats .frame {
+    animation: anim-frame var(--turn) ease-in-out infinite;
   }
-  .demo-formats .frame {
-    animation: demo-frame var(--turn) ease-in-out infinite;
+  .anim-formats .name {
+    animation: anim-name var(--turn) var(--after) infinite both;
   }
-  .demo-formats .name {
-    animation: demo-name var(--turn) var(--after) infinite both;
+  .anim .turn {
+    animation: anim-turn var(--turn) calc(var(--after) - var(--turn)) infinite;
   }
-  .demo-mood .look {
-    animation: demo-look var(--turn) calc(var(--after) - var(--turn)) infinite;
+  .anim .tone {
+    animation: anim-bar 0.96s var(--after) ease-in-out infinite;
   }
-  .demo .tone {
-    animation: demo-bar 0.96s var(--after) ease-in-out infinite;
+  .anim .shade {
+    animation: anim-shade var(--turn) ease-in-out infinite alternate;
   }
-  .demo .shade {
-    animation: demo-shade var(--turn) ease-in-out infinite alternate;
+  .anim .town {
+    animation: anim-town var(--turn) ease-in-out infinite alternate;
   }
-  .demo .town {
-    animation: demo-town var(--turn) ease-in-out infinite alternate;
+  .anim .slam {
+    animation: anim-slam 3s infinite both;
   }
-  .demo .slam {
-    animation: demo-slam 3s infinite both;
+  .anim .come {
+    animation: anim-come var(--turn) var(--after) both infinite;
+  }
+  .anim .sway {
+    animation: anim-sway var(--turn) ease-in-out infinite;
+  }
+  .anim .grow {
+    animation: anim-grow var(--turn) linear infinite;
+  }
+  .anim .pulse {
+    animation: anim-pulse 1.5s var(--after) ease-in-out both infinite;
+  }
+  .anim .run {
+    animation: anim-run var(--turn) linear infinite;
+  }
+  .anim .travel {
+    animation: anim-travel var(--turn) ease-in-out infinite;
+  }
+  .anim .bendy {
+    animation: anim-bend var(--turn) ease-in-out infinite;
   }
 }
-@keyframes demo-pop {
+@keyframes anim-pop {
   0% {
     transform: scale(0);
   }
@@ -137,7 +152,7 @@
     opacity: 0;
   }
 }
-@keyframes demo-route {
+@keyframes anim-route {
   0% {
     stroke-dashoffset: 1;
   }
@@ -152,7 +167,7 @@
     opacity: 0;
   }
 }
-@keyframes demo-type {
+@keyframes anim-type {
   0% {
     clip-path: inset(0 100% 0 0);
   }
@@ -167,7 +182,7 @@
     opacity: 0;
   }
 }
-@keyframes demo-here {
+@keyframes anim-here {
   0%,
   44%,
   96%,
@@ -176,10 +191,10 @@
   }
   50%,
   90% {
-    transform: translateY(22px);
+    transform: translateY(var(--step, 22px));
   }
 }
-@keyframes demo-one {
+@keyframes anim-one {
   0%,
   44%,
   98%,
@@ -191,7 +206,7 @@
     opacity: 0;
   }
 }
-@keyframes demo-frame {
+@keyframes anim-frame {
   0%,
   26%,
   100% {
@@ -215,7 +230,7 @@
     height: 126px;
   }
 }
-@keyframes demo-name {
+@keyframes anim-name {
   0%,
   28% {
     opacity: 1;
@@ -225,7 +240,7 @@
     opacity: 0.25;
   }
 }
-@keyframes demo-look {
+@keyframes anim-turn {
   0% {
     opacity: 0;
   }
@@ -238,12 +253,12 @@
     opacity: 0;
   }
 }
-@keyframes demo-bar {
+@keyframes anim-bar {
   50% {
     transform: scaleY(0.45);
   }
 }
-@keyframes demo-shade {
+@keyframes anim-shade {
   from {
     transform: translateX(80px);
   }
@@ -251,13 +266,13 @@
     transform: translateX(-80px);
   }
 }
-@keyframes demo-town {
+@keyframes anim-town {
   0%,
   30% {
     opacity: 0;
   }
 }
-@keyframes demo-slam {
+@keyframes anim-slam {
   0%,
   20% {
     opacity: 0;
@@ -271,5 +286,78 @@
   100% {
     opacity: 1;
     transform: none;
+  }
+}
+@keyframes anim-come {
+  0% {
+    transform: translate(var(--x), var(--y));
+    opacity: 0;
+  }
+  3% {
+    opacity: 1;
+  }
+  10%,
+  70% {
+    transform: none;
+    opacity: 1;
+  }
+  76%,
+  100% {
+    transform: none;
+    opacity: 0;
+  }
+}
+@keyframes anim-sway {
+  0%,
+  12%,
+  96%,
+  100% {
+    transform: none;
+  }
+  46%,
+  62% {
+    transform: translate(var(--x), var(--y));
+  }
+}
+@keyframes anim-grow {
+  0% {
+    transform: scaleX(0);
+  }
+  60%,
+  100% {
+    transform: none;
+  }
+}
+@keyframes anim-pulse {
+  50% {
+    opacity: 0.2;
+  }
+}
+/* From the straight line to the one the picture is drawn with. */
+@keyframes anim-bend {
+  0%,
+  12%,
+  96%,
+  100% {
+    d: path('M52 128Q160 100 268 72');
+  }
+}
+@keyframes anim-run {
+  to {
+    transform: translateX(274px);
+  }
+}
+@keyframes anim-travel {
+  0%,
+  6% {
+    transform: translateX(-70px);
+  }
+  24%,
+  100% {
+    transform: translateX(108px);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
   }
 }

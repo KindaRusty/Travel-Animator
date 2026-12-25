@@ -4,6 +4,7 @@ import { stopPolling } from '/web/editor/export-job.js';
 import { bootEarly, setPlay } from '/web/editor/preview.js';
 import { state } from '/web/editor/state.js';
 import { dashboard } from '/web/home/dashboard.js';
+import { guidePage } from '/web/home/guide.js';
 import { newsPage, tellNews } from '/web/home/news.js';
 import { projectsPage } from '/web/home/projects.js';
 import { t as T } from '/web/i18n.js';
@@ -14,6 +15,7 @@ const PAGES = {
   home: dashboard,
   projects: projectsPage,
   map: async (...a) => (await import('/web/studio/trip/my-map.js')).mapPage(...a),
+  guide: guidePage,
   news: newsPage,
 };
 let turn = 0;

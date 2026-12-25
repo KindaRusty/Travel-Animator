@@ -16,14 +16,14 @@ const open = guard((go, all) => {
   else if (all.length) location.hash = `/${all[0].id}/${go}`;
   else return create(all);
 });
-/** `demos` is web/home/demos.js, loaded only where it is seen. */
+/** `demos` is web/home/demos/, loaded only where it is seen. */
 const items = (list, demos) => {
   const shown = list.filter(i => i.demo),
     rest = list.filter(i => !i.demo),
     text = i => esc(i[uiLang()]);
   return (
     (shown.length
-      ? `<div class="news">` +
+      ? `<div class="tiles">` +
         shown
           .map(
             i =>
@@ -37,7 +37,7 @@ const items = (list, demos) => {
   );
 };
 export async function newsPage(box, all) {
-  const demos = await import('/web/home/demos.js'),
+  const demos = await import('/web/home/demos/index.js'),
     day = d => new Date(d).toLocaleDateString(locale(), { dateStyle: 'long', timeZone: 'UTC' });
   box.innerHTML =
     `<div class="pagehead"><h1>${T('page.news')}</h1></div><p class="note">${T('news.about')}</p>` +
@@ -60,7 +60,7 @@ export async function tellNews(all) {
     .slice(0, MOST);
   if ((seen || all.length) && news.length) {
     if (document.querySelector('#dlg').open) return; // The next time, then.
-    const demos = await import('/web/home/demos.js');
+    const demos = await import('/web/home/demos/index.js');
     localStorage.setItem(SEEN, version);
     const go = await dialog(
       `<div class="in"><h2 tabindex="-1" autofocus${mark('news.window', { v: version })}></h2><div id="fresh"></div>` +

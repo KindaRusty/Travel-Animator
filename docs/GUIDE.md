@@ -55,6 +55,7 @@ The menu is at the left, on phones at the bottom:
 - **Home**: go on with the project you edited last, begin a trip in one of three ways, and see how many countries, places and kilometres your trips add up to.
 - **Projects**: all projects, to open, duplicate, save as a file or delete.
 - **My map**: every trip on one map.
+- **Guide**: every function with a moving picture and a search box. **Show me** opens the right place and puts a light on the button to press; where something is missing first, such as a photo, it shows where to add it. In the editor, the guide is also under Settings.
 - **What's new**: what came with each version. After an update the app shows the news once by itself. **Try it** opens the place where the new thing is.
 
 ## Make a video

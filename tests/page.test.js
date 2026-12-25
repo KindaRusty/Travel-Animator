@@ -321,6 +321,7 @@ test('the pages of the menu, and a new thing opened from the news', { timeout: 1
   for (const [name, sel] of [
     ['projects', '#openfile'],
     ['map', '#mapshown canvas'],
+    ['guide', '[data-show=stamp]'],
     ['news', '.version'],
   ]) {
     await click(`#rail [data-page=${name}]`);
@@ -332,6 +333,23 @@ test('the pages of the menu, and a new thing opened from the news', { timeout: 1
     timeout: 60000,
   });
   assert.match(await page.evaluate(() => location.hash), /^#\/[^/]+$/);
+  // "Show me" lights the button, or the one that adds what is missing. Any press puts the light out.
+  const lit = async (id, words, target) => {
+    await page.evaluate(() => (location.hash = 'guide'));
+    await click(`[data-show=${id}]`);
+    await page.waitForFunction(
+      w => document.querySelector('#spot:not([hidden]) p')?.textContent === w,
+      { timeout: 60000 },
+      words,
+    );
+    await page.waitForSelector(target);
+  };
+  await lit('stamp', 'A passport stamp on arrival', '#panel .picks.stamp');
+  await page.keyboard.press('Escape');
+  assert.equal(await page.$('#spot'), null);
+  await lit('clip', en['need.video'], '#panel [data-act=photos]');
+  await page.mouse.click(5, 5);
+  assert.equal(await page.$('#spot'), null);
 });
 
 test('a project from photos, then through a file into a second one', { timeout: 300000 }, async () => {

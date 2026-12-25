@@ -1,5 +1,5 @@
 // What came with each version, the newest first, for the page "What's new" and the window after an update
-// (web/home/news.js). An item with a `demo` gets a moving picture (web/home/demos.js); `go` is what its button opens: a tab
+// (web/home/news.js). An item with a `demo` gets a moving picture (web/home/demos/); `go` is what its button opens: a tab
 // of the editor, a page, or the name of a way to begin. A new release puts its entry on top (docs/RELEASING.md).
 export const NEWS = [
   {
@@ -20,6 +20,14 @@ export const NEWS = [
         vi: 'Bản đồ của tôi có trang riêng, trang chính đếm số quốc gia và km bạn đã đi',
         ja: '「わたしの地図」が専用ページに。ホームには訪れた国の数と距離を表示',
         zh: '“我的地图”有了独立页面，首页会统计去过的国家和里程',
+      },
+      {
+        demo: 'switches',
+        go: 'guide',
+        en: 'A guide to every function, with moving pictures. Show me lights up the button to press',
+        vi: 'Hướng dẫn cho mọi chức năng, có hình động. Nút Chỉ cho tôi soi sáng đúng nút cần bấm',
+        ja: 'すべての機能の使い方を動く絵で説明。「場所を見る」で押すボタンが光ります',
+        zh: '每个功能都有动画讲解。点“带我去”会照亮要点的按钮',
       },
       {
         en: 'This page: what came with each version, shown once after an update',

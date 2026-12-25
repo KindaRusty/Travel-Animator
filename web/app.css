@@ -353,6 +353,11 @@ header .seg {
   display: block;
   width: 100%;
   margin-top: 4px;
+}
+.field input:not([type='range']),
+.field select,
+#panel select,
+#find {
   min-height: 42px;
   padding: 0 12px;
   border: 1px solid var(--line);

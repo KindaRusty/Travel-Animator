@@ -1,4 +1,4 @@
-// Makes web/home/land.js: the land of the world as two small shapes for the moving pictures (web/home/demos.js):
+// Makes web/home/land.js: the land of the world as two small shapes for the moving pictures (web/home/demos/):
 //   node tools/demo-land.mjs
 import fs from 'node:fs';
 import path from 'node:path';

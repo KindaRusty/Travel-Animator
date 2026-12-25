@@ -7,6 +7,7 @@ import vi from '../web/lang/vi.js';
 import en from '../web/lang/en.js';
 import ja from '../web/lang/ja.js';
 import zh from '../web/lang/zh.js';
+import { GUIDE } from '../web/lang/guide.js';
 import { NEWS, newsAfter } from '../web/lang/news.js';
 import {
   WAYS,
@@ -100,15 +101,39 @@ test('English labels match shared.js; every used key is in the dictionary', () =
   );
 });
 
+const PICTURES = fs
+  .readdirSync(path.join(ROOT, 'web/home/demos'))
+  .map(f => read('web/home/demos/' + f))
+  .join('\n');
+
+test('the guide: four languages, buttons called by their names, a picture for each', () => {
+  const pictures = [...PICTURES.matchAll(/^  (\w+): \(\) =>/gm)].map(m => m[1]),
+    entries = GUIDE.flatMap(g => g.entries),
+    ids = entries.map(e => e.id);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.deepEqual([...ids].sort(), [...pictures].sort());
+  for (const l of ['en', 'vi', 'ja', 'zh']) {
+    for (const g of GUIDE) assert.ok(g[l], `${g.id} ${l}`);
+    for (const e of entries) {
+      assert.equal(e[l]?.length, 2, `${e.id} ${l}`);
+      const keys = text => [...text.matchAll(/\{([\w.]+)\}/g)].map(m => m[1]);
+      for (const key of keys(e[l][1])) assert.equal(typeof en[key], 'string', `${e.id} ${l} ${key}`);
+      assert.deepEqual(new Set(keys(e[l][1])), new Set(keys(e.en[1])), `${e.id} ${l}`);
+    }
+  }
+  for (const e of entries) if (e.need) assert.ok(en['need.' + e.need], e.need);
+});
+
 test('the news: four languages, pictures that exist, this version among them', () => {
-  const pictures = [...read('web/home/demos.js').matchAll(/^  (\w+): \(\) =>/gm)].map(m => m[1]),
+  const pictures = [...PICTURES.matchAll(/^  (\w+): \(\) =>/gm)].map(m => m[1]),
     { version } = JSON.parse(read('package.json'));
   for (const n of NEWS) {
     assert.ok(!Number.isNaN(Date.parse(n.date)) && n.items.length, n.version);
     for (const i of n.items) {
       for (const l of ['en', 'vi', 'ja', 'zh']) assert.ok(i[l], `${n.version} ${l}`);
       if (i.demo) assert.ok(pictures.includes(i.demo), i.demo);
-      if (i.go) assert.ok(en['tab.' + i.go] || ['new', 'newtext', 'newphotos', 'map'].includes(i.go), i.go);
+      if (i.go)
+        assert.ok(en['tab.' + i.go] || ['new', 'newtext', 'newphotos', 'map', 'guide'].includes(i.go), i.go);
     }
   }
   assert.ok(

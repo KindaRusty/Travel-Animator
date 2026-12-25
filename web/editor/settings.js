@@ -82,8 +82,10 @@ export const settings = () =>
         : '') +
       (window.WEB ? webSettings() : '') +
       `<div class="foot">` +
+      (state.project ? `<a class="btn left" href="#guide" data-icon="guide"${mark('page.guide')}></a>` : '') +
       `<button class="btn main" data-close${mark('btn.done')}></button></div></div>`,
-    d => {
+    (d, close) => {
+      d.querySelector('.foot a')?.addEventListener('click', () => close());
       if (window.WEB) wireWebSettings(d);
       const one = d.querySelector('#vl1'),
         two = d.querySelector('#vl2');

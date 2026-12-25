@@ -13,15 +13,23 @@ test('Every icon in use is drawn', () => {
   const files = [
     'web/index.html',
     'web/app.js',
-    ...['studio', 'studio/photos', 'studio/trip', 'studio/files', 'editor', 'editor/actions', 'home'].flatMap(
-      d =>
-        fs
-          .readdirSync(path.join(root, 'web', d))
-          .filter(f => f.endsWith('.js'))
-          .map(f => `web/${d}/${f}`),
+    ...[
+      'studio',
+      'studio/photos',
+      'studio/trip',
+      'studio/files',
+      'editor',
+      'editor/actions',
+      'home',
+      'home/demos',
+    ].flatMap(d =>
+      fs
+        .readdirSync(path.join(root, 'web', d))
+        .filter(f => f.endsWith('.js'))
+        .map(f => `web/${d}/${f}`),
     ),
   ];
-  const used = files.flatMap(f => [...read(f).matchAll(/data-icon="([\w-]+)"/g)].map(m => m[1]));
+  const used = files.flatMap(f => [...read(f).matchAll(/(?:data-icon="|\bicon\(')([\w-]+)/g)].map(m => m[1]));
   assert.ok(used.length > 30);
   assert.deepEqual(
     [...used, ...Object.keys(WAYS)].filter(name => !ICONS[name]),
