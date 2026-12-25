@@ -3,6 +3,30 @@
 // of the editor, a page, or the name of a way to begin. A new release puts its entry on top (docs/RELEASING.md).
 export const NEWS = [
   {
+    version: '1.4.3',
+    date: '2026-12-25',
+    items: [
+      {
+        en: 'The volume sliders work: a lower volume is really quieter, in the preview and in the exported video',
+        vi: 'Thanh âm lượng đã có tác dụng: hạ xuống là nhỏ đi thật, cả khi xem trước lẫn trong video xuất ra',
+        ja: '音量スライダーが正しく働きます：下げるとプレビューでも書き出した動画でも小さくなります',
+        zh: '音量滑块真正生效：调低后，预览和导出的视频都会变小声',
+      },
+      {
+        en: 'Change the volumes while the video plays: you hear it at once and the video goes on',
+        vi: 'Chỉnh âm lượng lúc video đang phát: nghe đổi ngay, video vẫn chạy tiếp',
+        ja: '再生中に音量を変えられます：すぐに反映され、動画は止まりません',
+        zh: '播放时即可调节音量：立即听到变化，视频不会停下',
+      },
+      {
+        en: 'Choosing another tune or sound no longer stops the video',
+        vi: 'Đổi bài nhạc hay âm thanh khác cũng không làm dừng video',
+        ja: '曲や効果音を変えても動画が止まらなくなりました',
+        zh: '更换音乐或音效时，视频也不再停下',
+      },
+    ],
+  },
+  {
     version: '1.4.2',
     date: '2026-12-25',
     items: [
