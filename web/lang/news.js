@@ -3,6 +3,36 @@
 // of the editor, a page, or the name of a way to begin. A new release puts its entry on top (docs/RELEASING.md).
 export const NEWS = [
   {
+    version: '1.4.1',
+    date: '2026-12-25',
+    items: [
+      {
+        en: 'The website opens faster: the first page is less than half as large as before',
+        vi: 'Bản web mở nhanh hơn: trang đầu tải chưa đến một nửa so với trước',
+        ja: 'ブラウザー版の起動が速く：最初の読み込みが半分以下に',
+        zh: '网页版打开更快：首页下载量不到原来的一半',
+      },
+      {
+        en: 'Long lists of projects appear faster on the website and on phones',
+        vi: 'Danh sách nhiều dự án hiện nhanh hơn trên bản web và điện thoại',
+        ja: 'ブラウザー版とスマホで、たくさんのプロジェクトも素早く表示',
+        zh: '网页版和手机上，项目较多时列表显示更快',
+      },
+      {
+        en: 'Smaller apps for Windows and Android',
+        vi: 'App Windows và Android nhẹ hơn',
+        ja: 'Windows 版と Android 版のサイズを縮小',
+        zh: 'Windows 和 Android 应用体积更小',
+      },
+      {
+        en: 'Clearer texts in all four languages',
+        vi: 'Câu chữ rõ hơn ở cả bốn ngôn ngữ',
+        ja: '4言語の文章をよりわかりやすく',
+        zh: '四种语言的文字更清楚',
+      },
+    ],
+  },
+  {
     version: '1.4.0',
     date: '2026-12-25',
     items: [
