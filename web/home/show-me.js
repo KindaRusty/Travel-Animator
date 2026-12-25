@@ -97,8 +97,7 @@ export async function showMe(entry, all) {
   draw();
   reveal();
   refresh('sel');
-  const fold = at.fold && $(`#panel [data-fold=${at.fold}] [aria-expanded=false]`);
-  if (fold) fold.click();
+  $(at.press)?.closest('.folded')?.querySelector('.fold').click();
   return light(at.press, words);
 }
 

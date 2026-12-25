@@ -5,10 +5,16 @@ import { clamp, mix, RAD, rgba } from '/web/engine/math.js';
 
 /** Finds countries and builds the shape laid over a visited one. */
 export function countryShapes(film) {
-  const outlines = film.world.flatMap(f => polysOf(f).map(p => ({ f, p, box: bbox(p[0]) }))),
-    found = new Map();
+  const found = new Map();
+  let world = null, // The borders that `outlines` and `found` belong to: finer ones may come later.
+    outlines = [];
   /** Country polygon containing a coordinate, or else the nearest one. */
   function findCountry(lat, lon) {
+    if (world !== film.world) {
+      world = film.world;
+      outlines = world.flatMap(f => polysOf(f).map(p => ({ f, p, box: bbox(p[0]) })));
+      found.clear();
+    }
     const key = `${lat},${lon}`;
     if (!found.has(key)) found.set(key, countryAt(lat, lon));
     return found.get(key);

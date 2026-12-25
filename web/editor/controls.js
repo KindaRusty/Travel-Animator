@@ -20,9 +20,12 @@ export const press = (list, on, act) =>
  * (foldable).
  */
 export const fold = (id, title, now = '') => `<h3 data-fold="${id}" data-now="${esc(now)}">${title}</h3>`;
+/** The same on phones only: a larger screen has room to show the section. */
+export const foldOnPhone = (id, title, now) => fold(id, title, now).replace('<h3', '<h3 data-phone');
 export const toggle = (l, on, act, v, i) =>
-  `<div class="row"><span${icon(i)}>${l}</span>` +
-  `<button class="sw" role="switch" aria-checked="${!!on}" aria-label="${l}" data-act="${act}" data-v="${v}"></button></div>`;
+  // A label: a tap anywhere on the line turns the switch.
+  `<label class="row"><span${icon(i)}>${l}</span>` +
+  `<button class="sw" role="switch" aria-checked="${!!on}" aria-label="${l}" data-act="${act}" data-v="${v}"></button></label>`;
 /** Text field of the video language on screen. */
 export const field = (label, o, bind) =>
   `<div class="capt"><label class="field">${label}` +

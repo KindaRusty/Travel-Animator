@@ -4,7 +4,6 @@ import { stopPolling } from '/web/editor/export-job.js';
 import { bootEarly, setPlay } from '/web/editor/preview.js';
 import { state } from '/web/editor/state.js';
 import { dashboard } from '/web/home/dashboard.js';
-import { guidePage } from '/web/home/guide.js';
 import { newsPage, tellNews } from '/web/home/news.js';
 import { projectsPage } from '/web/home/projects.js';
 import { trashPage } from '/web/home/trash.js';
@@ -19,7 +18,7 @@ const PAGES = {
   videos: videosPage,
   trash: trashPage,
   map: async (...a) => (await import('/web/studio/trip/my-map.js')).mapPage(...a),
-  guide: guidePage,
+  guide: async (...a) => (await import('/web/home/guide.js')).guidePage(...a),
   news: newsPage,
 };
 // Pages without a place of their own in the menu.
@@ -36,7 +35,6 @@ export async function home() {
   stopPolling();
   const all = await api('/api/projects');
   if (me !== turn) return;
-  if (all.length) bootEarly();
   $('#editor').hidden = true;
   $('#home').hidden = false;
   $('#home').dataset.page = name;
@@ -49,5 +47,6 @@ export async function home() {
   $('#page').replaceWith(box);
   if (arrived) scrollTo(0, 0);
   await PAGES[name](box, all);
+  bootEarly();
   if (name === 'home' && me === turn && !state.project) await tellNews(all);
 }

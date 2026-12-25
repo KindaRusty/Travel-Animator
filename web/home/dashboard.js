@@ -78,5 +78,5 @@ export async function dashboard(box, all) {
     const { sampleTrip } = await import('/web/home/sample-trip.js');
     await sampleTrip().finally(() => (e.target.disabled = false));
   });
-  await travelled(box.querySelector('#travelled'), all);
+  if (last) await travelled(box.querySelector('#travelled'), all);
 }

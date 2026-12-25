@@ -300,7 +300,6 @@ export const GUIDE = [
         id: 'ambience',
         at: 'trip',
         press: '#panel [data-act=ambfile]',
-        fold: 'amb',
         need: 'leg',
         vi: [
           'Thêm tiếng của nơi đó',
@@ -521,7 +520,6 @@ export const GUIDE = [
         id: 'markers',
         at: 'style',
         press: '#panel .picks.pin',
-        fold: 'pin',
         vi: ['Ghim trên bản đồ', 'Mở mục {style.pin} rồi chọn: chấm tròn, ghim, quốc kỳ hoặc trái tim.'],
         en: [
           'Markers on the map',
@@ -534,7 +532,6 @@ export const GUIDE = [
         id: 'stamp',
         at: 'style',
         press: '#panel .picks.stamp',
-        fold: 'stamp',
         vi: [
           'Đóng dấu mộc khi tới nơi',
           'Mở mục {style.stamp}, chọn hình và màu mực. Dấu ghi tên nước, nơi đến và ngày của chặng.',
@@ -556,7 +553,6 @@ export const GUIDE = [
         id: 'palette',
         at: 'style',
         press: '#panel [data-act=palette]',
-        fold: 'colors',
         need: 'photo',
         vi: [
           'Màu sắc',
@@ -595,7 +591,6 @@ export const GUIDE = [
         id: 'mine',
         at: 'style',
         press: '#panel [data-act=keepstyle]',
-        fold: 'mystyles',
         vi: [
           'Giữ kiểu để dùng lại',
           'Mở {mine.title} rồi bấm {mine.keep}. Lần sau chỉ cần bấm tên kiểu đó trong dự án khác.',
@@ -788,7 +783,6 @@ export const GUIDE = [
         id: 'sounds',
         at: 'music',
         press: '#panel [data-act=popsound]',
-        fold: 'onphoto',
         vi: [
           'Tiếng khi ảnh hiện và khi tới nơi',
           'Mở {mu.onPhoto} hoặc {mu.onArrive} rồi bấm từng tiếng để nghe. Tiếng xe và màn kết nằm ở {mu.wayEnd}.',

@@ -5,7 +5,6 @@ import { ear, snd, sndBusy, sndKey, sound } from '/web/editor/sound.js';
 import { state, stop } from '/web/editor/state.js';
 import { fillSwatches } from '/web/editor/style-panel.js';
 import { head, marksel, ruler } from '/web/editor/timeline.js';
-import { createEngine } from '/web/engine.js';
 import { errorText, t as T } from '/web/i18n.js';
 import { FORMATS, formatOf, frameOf } from '/web/shared.js';
 import { $, clamp, list, say } from '/web/studio/base.js';
@@ -142,7 +141,8 @@ export function show() {
 // Speed of the preview (studio/pace.js): the level this machine can play at is remembered for the next time.
 const PACE = 'studio.previewLevel';
 let pace = pacer(+localStorage.getItem(PACE)),
-  weak = false; // No graphics chip: never draw larger, not even a still picture.
+  weak = false, // No graphics chip: never draw larger, not even a still picture.
+  finer = false; // Finer borders came while it played.
 /** Sharpness for playing or dragging (`moving`), or for a still picture. */
 export const sharpness = moving =>
   state.engine?.setQuality(LEVELS[weak ? LEVELS.length - 1 : moving ? pace.level : 0]);
@@ -154,7 +154,7 @@ export const boot = () =>
     text('#wait', 'globe.failed');
     throw e;
   }));
-/** Prepares the globe while the list of projects is on screen, so that a project opens at once. */
+/** Prepares the globe while the first page is on screen, so that a project opens at once. */
 export function bootEarly() {
   // Not on phones with little memory, and not for people who save data.
   if (starting || window.LITE || navigator.connection?.saveData) return;
@@ -162,15 +162,21 @@ export function bootEarly() {
 }
 async function startEngine() {
   text('#wait', 'globe.loading');
-  const engine = (state.engine = await createEngine($('#out'), { quality: LEVELS[0] }));
+  const { createEngine } = await import('/web/engine.js'), // With the 3D library, which the first page does without.
+    rough = !!window.WEB && !(await window.WEB.hasMaps()),
+    engine = (state.engine = await createEngine($('#out'), { quality: LEVELS[0], rough }));
   let due = 0;
   state.engine.onFrame(() => {
     if (!state.playing && !due)
       due = requestAnimationFrame(() => {
         due = 0;
-        state.engine.renderAt(state.time);
+        if (!working) state.engine.renderAt(state.time); // A rebuild draws when it is done.
       });
   }); // Draw again when a video frame arrives late.
+  engine.onBorders(() => {
+    if (state.playing) finer = true;
+    else if (again === null) refresh('keep');
+  });
   if (/Basic Render|SwiftShader|llvmpipe/i.test(state.engine.gpu[0] || '')) {
     weak = true;
     sharpness();
@@ -190,7 +196,9 @@ export function setPlay(on) {
   sharpness(on);
   if (!on) {
     snd.pause();
-    if (state.events) show(); // Once more, sharp.
+    if (finer) refresh('keep');
+    else if (state.events) show(); // Once more, sharp.
+    finer = false;
     return;
   }
   if (state.time >= state.events.duration - 0.2) state.time = 0;

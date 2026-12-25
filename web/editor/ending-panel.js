@@ -1,10 +1,20 @@
 // Choices for the ending screen.
-import { allMedia, autoPhotos, color, field, fold, press, slider, toggle } from '/web/editor/controls.js';
+import {
+  allMedia,
+  autoPhotos,
+  color,
+  field,
+  fold,
+  foldOnPhone,
+  press,
+  slider,
+  toggle,
+} from '/web/editor/controls.js';
 import { nm, state, update } from '/web/editor/state.js';
 import { thumbOf } from '/web/editor/timeline.js';
 import { t as T } from '/web/i18n.js';
 import { isVideo, MAX_OUTRO_PHOTOS, OUTRO_PARTS, outroSeconds } from '/web/shared.js';
-import { esc } from '/web/studio/base.js';
+import { esc, num } from '/web/studio/base.js';
 
 /** Markup of the ending screen settings. */
 export function outroPanel() {
@@ -33,7 +43,7 @@ export function outroPanel() {
     `</div>`;
   const bgColor = (l, k, def) => color(l, 'outro.bg.' + k, o.bg?.[k] || def);
   return (
-    `<h3>${T('outro.head')}</h3>` +
+    foldOnPhone('outro', T('outro.head'), T('unit.sec', { n: num(outroSeconds(o), 1) })) +
     field(T('outro.title'), o.title, 'outro.title') +
     field(T('outro.sub'), o.subtitle, 'outro.subtitle') +
     `<p class="note">${T('outro.empty')}</p>${field(T('outro.note'), o.note, 'outro.note')}` +

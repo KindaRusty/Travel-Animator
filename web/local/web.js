@@ -80,6 +80,8 @@ export function prepareWeb(registration) {
       return true;
     },
     keep,
+    /** Whether the largest map picture is on this device already. */
+    hasMaps: async () => !!(await caches.match('/assets/half/earth16k.webp', { ignoreSearch: true })),
     megabytes: MEGABYTES,
     exporting,
     /** Changes to the new version: every open tab loads again. False when another tab is in the middle of something. */
@@ -140,6 +142,6 @@ addEventListener('beforeinstallprompt', e => {
 export function afterStart() {
   watchVersions();
   // Whatever loaded before the worker took over is kept too, so the next visit needs no network. Map pictures and the
-  // rest are kept when they are first used.
-  setTimeout(() => keep('core').catch(() => {}), 3000);
+  // rest are kept when they are first used. Not at once: somebody's first project needs the network more.
+  setTimeout(() => keep('core').catch(() => {}), 12000);
 }

@@ -17,7 +17,7 @@
     <script type="importmap">
       { "imports": { "three": "/node_modules/three/build/three.module.js" } }
     </script>
-    <script src="/node_modules/topojson-client/dist/topojson-client.min.js"></script>
+    <script defer src="/node_modules/topojson-client/dist/topojson-client.min.js"></script>
   </head>
   <body>
     <!-- Everything outside the editor; web/home/ draws the page into <main>. -->
@@ -113,6 +113,11 @@
           </div>
         </div>
       </section>
+    </div>
+    <!-- The shape of the first page, until web/app.js shows one of the two above. -->
+    <div id="start" aria-hidden="true">
+      <div class="logo"><img src="/web/icon.svg" alt="" width="32" height="32" />Travel Animator</div>
+      <div class="shapes"><i></i><b></b><b></b><b></b></div>
     </div>
     <div id="toast" role="status" popover="manual" hidden></div>
     <div id="update" role="status" hidden></div>

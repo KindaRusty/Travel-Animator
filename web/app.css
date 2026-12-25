@@ -532,6 +532,12 @@ header .seg {
   position: relative;
   flex: none;
 }
+/* Fingers need more than what is seen. */
+.sw::before {
+  content: '';
+  position: absolute;
+  inset: -9px -8px;
+}
 .sw::after {
   content: '';
   position: absolute;
@@ -921,6 +927,11 @@ input[type='range']:focus-visible::-moz-range-thumb {
   pointer-events: auto;
   cursor: ew-resize;
   touch-action: none;
+}
+#knob::after {
+  content: '';
+  position: absolute;
+  inset: 0 -6px -6px;
 }
 #knob::before {
   content: '';

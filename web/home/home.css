@@ -607,6 +607,51 @@
 }
 
 /* Between a phone and a full window: a narrow menu, icons above their names. */
+/* While the app loads: where the menu, the first card and the ways to begin will be. Not shown when that is quick. */
+#start {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  display: grid;
+  grid-template: 1fr / 232px minmax(0, 1fr);
+  opacity: 0;
+  animation: 0.2s 0.25s forwards arrive;
+}
+@keyframes arrive {
+  to {
+    opacity: 1;
+  }
+}
+:is(#home, #editor):not([hidden]) ~ #start {
+  display: none;
+}
+#start .logo {
+  align-self: start;
+  height: 100%;
+  align-items: start;
+  padding: 20px 22px;
+  line-height: 32px;
+  border-right: 1px solid var(--line);
+}
+.shapes {
+  align-content: start;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 40px 16px;
+  max-width: 1320px;
+  padding: 28px max(3vw, 20px);
+}
+.shapes > * {
+  height: 150px;
+  background: var(--soft);
+  border-radius: calc(14px * var(--round));
+}
+.shapes i {
+  grid-column: 1 / -1;
+  height: 330px;
+  background: var(--mark);
+}
+
 @media (max-width: 1000px) {
   #home {
     grid-template-columns: 104px minmax(0, 1fr);
@@ -655,6 +700,23 @@
 }
 /* Phones: name and settings on top, the pages in a bar at the bottom. */
 @media (max-width: 620px) {
+  #start {
+    grid-template: auto 1fr / minmax(0, 1fr);
+  }
+  #start .logo {
+    height: auto;
+    padding: 14px 16px;
+    border: 0;
+  }
+  .shapes {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 16px;
+    padding: 4px 16px;
+  }
+  .shapes i {
+    height: 416px;
+    margin-bottom: 30px;
+  }
   #home {
     grid-template: auto 1fr / minmax(0, 1fr) auto;
   }

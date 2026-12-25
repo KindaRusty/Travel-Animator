@@ -1,5 +1,4 @@
 // The flat map of the place and bend dialogs, and routes drawn on it.
-import { loadWorld } from '/web/engine/geo.js';
 import { ISLANDS } from '/web/islands.js';
 import { uiLang, locale, mark, apply } from '/web/i18n.js';
 import { api, clamp } from '../base.js';
@@ -20,7 +19,8 @@ const shapes = {};
  * to build, so each polygon gets its own when it is first seen.
  */
 const loadShapes = res =>
-  (shapes[res] ||= loadWorld(res)
+  (shapes[res] ||= import('/web/engine/geo.js')
+    .then(({ loadWorld }) => loadWorld(res))
     .then(all =>
       all
         .flatMap(({ geometry: g }) => (!g ? [] : g.type === 'Polygon' ? [g.coordinates] : g.coordinates))

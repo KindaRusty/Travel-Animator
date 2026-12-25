@@ -4,6 +4,7 @@ import {
   color,
   field,
   fold,
+  foldOnPhone,
   press,
   slider,
   stayOf,
@@ -41,7 +42,8 @@ import { videoButtons } from '/web/studio/files/exported.js';
 import { titlesFor } from '/web/studio/trip/titles.js';
 import { TUNES } from '/web/tunes.js';
 
-const FIT = [15, 30, 60]; // Seconds, as short video apps count them.
+const SHOWN = ['intro', 'date', 'counters', 'flags', 'cities', 'outro'], // Parts of the video to switch off.
+  FIT = [15, 30, 60]; // Seconds, as short video apps count them.
 const panels = {
   trip() {
     if (state.sel < 0)
@@ -159,10 +161,12 @@ const panels = {
       `</div><div class="tools">` +
       `<button class="btn" data-act="palette" data-icon="palette">${T('pal.btn')}</button>` +
       `<button class="btn" data-act="colors">${T('st.reset')}</button></div>` +
-      `<h3>${T('st.show')}</h3>` +
-      ['intro', 'date', 'counters', 'flags', 'cities', 'outro']
-        .map(k => toggle(T('show.' + k), state.project.show[k], 'show', k))
-        .join('') +
+      foldOnPhone(
+        'show',
+        T('st.show'),
+        `${SHOWN.filter(k => state.project.show[k]).length}/${SHOWN.length}`,
+      ) +
+      SHOWN.map(k => toggle(T('show.' + k), state.project.show[k], 'show', k)).join('') +
       `${state.project.show.outro ? outroPanel() : ''}`
     );
   },
@@ -181,7 +185,7 @@ const panels = {
           `<button class="btn wide" data-act="captions" data-icon="caption">${T('cap.btn')}</button>` +
           `<p class="note" style="margin-top:6px">${T('cap.help', { example: esc(captionSample()) })}</p>`
         : '') +
-      `<h3>${T('text.fonts')}</h3><div class="fonts">` +
+      `${foldOnPhone('fonts', T('text.fonts'), state.project.style.font)}<div class="fonts">` +
       [...FONTS, ...state.project.fonts]
         .map(
           f =>
@@ -368,8 +372,10 @@ const FOLDS = 'studio.open'; // Sections the user has unfolded.
 const unfolded = new Set((localStorage.getItem(FOLDS) || '').split(',').filter(Boolean));
 /** Turns the heading of a section into a button that opens and closes it. */
 function foldable(section, h3) {
-  const { fold: id, now } = h3.dataset,
-    button = document.createElement('button');
+  const { fold: id, now, phone } = h3.dataset;
+  if (phone !== undefined && !matchMedia('(max-width: 620px)').matches)
+    return h3.removeAttribute('data-fold');
+  const button = document.createElement('button');
   button.className = 'fold';
   button.innerHTML = `<span>${h3.innerHTML}</span><small>${esc(now)}</small>`;
   h3.replaceChildren(button);

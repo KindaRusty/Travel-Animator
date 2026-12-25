@@ -46,8 +46,11 @@ function starField() {
     }),
   );
 }
-/** Builds the renderer, the globe and the sky. `quality` 1 is an export, less is the preview. */
-export async function createScene(film, quality) {
+/**
+ * Builds the renderer, the globe and the sky. `quality` 1 is an export, less is the preview. `rough` = with a small
+ * picture of the globe, which the sharp ones replace once a project is there.
+ */
+export async function createScene(film, quality, rough = false) {
   // A phone exports inside the page, and an entry-level graphics chip (textures up to 4096) draws the globe there
   // without the extra size: a third faster, and its map pictures are no finer than that anyway.
   const inPage = !!outer && outer !== window,
@@ -96,9 +99,10 @@ export async function createScene(film, quality) {
   // The preview, and the version without a server, take the pictures at half the size.
   const folder = preview || outer ? '/assets/half/' : '/assets/',
     sun = { value: new THREE.Vector3() };
-  const globePicture = lite
-    ? mapPicture('/assets/earth4k.jpg', Math.min(chip, 4096))
-    : mapPicture(folder + 'earth16k.jpg', chip);
+  const globePicture =
+    lite || rough
+      ? mapPicture('/assets/earth4k.jpg', Math.min(chip, 4096))
+      : mapPicture(folder + 'earth16k.jpg', chip);
   /** One sharp part of the map, lying on the globe. */
   const sharpPart = async (name, box) => {
     const map = sent(new THREE.Texture(await mapPicture(`${folder}${name}.jpg`, chip))),
@@ -114,7 +118,7 @@ export async function createScene(film, quality) {
     scene.add(mesh);
     return { mesh, looks: { night: mesh.material } };
   };
-  const firstPart = sharpPart('region', SHARP_PARTS.region);
+  const firstPart = rough ? null : sharpPart('region', SHARP_PARTS.region);
   const globeMap = new THREE.Texture(await globePicture);
   globeMap.wrapS = THREE.RepeatWrapping;
   const earth = new THREE.Mesh(
@@ -137,14 +141,42 @@ export async function createScene(film, quality) {
     }),
   );
   scene.add(halo);
-  const parts = { region: await firstPart };
+  const parts = rough ? {} : { region: await firstPart };
+  let begin,
+    line = new Promise(ok => (begin = ok));
+  /**
+   * Runs jobs one after the other behind the drawing, which is then renewed; the first waits for a project, which needs
+   * the network for itself until then. One that fails leaves things as they are.
+   */
+  const later = job =>
+    (line = line
+      .then(job)
+      .then(() => film.onFrame?.())
+      .catch(e => console.warn('map', e)));
   let dressed = ['night'];
   /** Loads the sharp parts of the map that a trip through these points needs. */
   async function sharpenMap(points) {
-    for (const [name, [west, south, east, north]] of Object.entries(SHARP_PARTS))
-      if (!parts[name] && points.some(q => q.lon > west && q.lon < east && q.lat > south && q.lat < north))
-        parts[name] = await sharpPart(name, SHARP_PARTS[name]);
-    dress(...dressed);
+    const load = async () => {
+      for (const [name, [west, south, east, north]] of Object.entries(SHARP_PARTS))
+        if (!parts[name] && points.some(q => q.lon > west && q.lon < east && q.lat > south && q.lat < north))
+          parts[name] = await sharpPart(name, SHARP_PARTS[name]);
+      dress(...dressed);
+    };
+    if (!rough) return load();
+    later(load);
+    if (!lite) later(sharpenGlobe);
+    begin();
+  }
+  let sharp = !rough;
+  async function sharpenGlobe() {
+    if (sharp) return;
+    const map = sent(new THREE.Texture(await mapPicture(folder + 'earth16k.jpg', chip))),
+      { map: shown } = earth.material.uniforms; // One object for all looks.
+    map.wrapS = THREE.RepeatWrapping;
+    gl.initTexture(map);
+    shown.value.dispose();
+    shown.value = map;
+    sharp = true;
   }
   const globeLooks = { night: { earth: earth.material, halo: halo.material } };
   /** The surface of the globe, or of a sharp part of it, in the colors of a look. */
@@ -232,7 +264,9 @@ export async function createScene(film, quality) {
   // Shaders are built and pictures sent now, not when the first frame is due.
   dress('night');
   await gl.compileAsync(scene, cam);
-  if (preview) for (const m of [earth, parts.region.mesh]) gl.initTexture(m.material.uniforms.map.value);
+  if (preview)
+    for (const m of [earth, ...Object.values(parts).map(part => part.mesh)])
+      gl.initTexture(m.material.uniforms.map.value);
   return {
     gl,
     scene,
@@ -242,6 +276,7 @@ export async function createScene(film, quality) {
     lightSize,
     frameMap,
     sharpenMap,
+    later,
     preview,
     sun,
     superSample,

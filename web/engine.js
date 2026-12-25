@@ -82,15 +82,18 @@ function emptyFilm(canvas, quality) {
   };
 }
 
-/** Builds the renderer on canvas `out`; the returned object draws one project frame by frame. */
-export async function createEngine(out, { quality = 1 } = {}) {
+/**
+ * Builds the renderer on canvas `out`; the returned object draws one project frame by frame. `rough` = begin with small
+ * map files, and change to the sharp ones as they arrive: for a preview whose files come over the network.
+ */
+export async function createEngine(out, { quality = 1, rough = false } = {}) {
   const film = emptyFilm(out, quality),
     [parts, world, worldFlat] = await Promise.all([
-      createScene(film, quality),
-      loadWorld('10m'),
+      createScene(film, quality, rough),
+      rough ? null : loadWorld('10m'),
       loadWorld('50m'),
     ]);
-  Object.assign(film, { world, worldFlat });
+  Object.assign(film, { world: world || worldFlat, worldFlat });
   // Each part takes what it needs from the ones before it.
   for (const part of [
     countryShapes,
@@ -129,6 +132,12 @@ export async function createEngine(out, { quality = 1 } = {}) {
     parts.frameMap();
   }
   setQuality(quality);
+  let bordersCame = null;
+  if (rough)
+    parts.later(async () => {
+      film.world = await loadWorld('10m');
+      bordersCame?.();
+    });
   const context = gl.getContext(),
     names = context.getExtension('WEBGL_debug_renderer_info');
   return {
@@ -147,6 +156,10 @@ export async function createEngine(out, { quality = 1 } = {}) {
     swatches: swatchPictures(film, parts),
     onFrame: f => {
       film.onFrame = f;
+    },
+    /** `f` is called when finer borders are there: they show once the project is set again. */
+    onBorders: f => {
+      bordersCame = f;
     },
     gpu: [names && context.getParameter(names.UNMASKED_RENDERER_WEBGL), gl.capabilities.maxTextureSize],
     // For tests
