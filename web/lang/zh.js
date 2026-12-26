@@ -681,6 +681,10 @@ export default {
   'cap.none': '没有需要补写的：照片都已有说明，或拍摄时间未知。',
   'ver.web': '新版本已就绪。你的项目不受影响。',
   'ver.reload': '打开新版本',
+  'web.about': '在浏览器里制作旅行地图视频',
+  'web.aboutText':
+    '把旅程变成带动态地图的视频。选好照片，应用会读取拍摄地点和时间，按地点整理，并在 3D 地球上画出路线。配上音乐，选择主题，即可导出适合抖音、Reels、Shorts 和 YouTube 的 MP4。免费开源，无水印，无需账号，照片只留在你的设备上。',
+  'web.aboutMore': '查看用法和示例',
   'web.old':
     '此浏览器无法运行本应用。请使用最新版 Chrome、Edge，或 Safari 26 及以上版本，并且不要使用无痕窗口。({error})',
   'web.oldPhone': '请在 Play 商店更新“Android System WebView”，然后重新打开应用。({error})',

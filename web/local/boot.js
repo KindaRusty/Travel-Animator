@@ -57,9 +57,17 @@ try {
   if (onWeb) afterStart();
 } catch (e) {
   console.error(e);
-  const { t } = await import('/web/i18n.js'),
-    said = document.createElement('p');
+  const { t, uiLang } = await import('/web/i18n.js'),
+    make = (tag, key, more) => Object.assign(document.createElement(tag), { textContent: t(key, more) }),
+    box = document.createElement('main');
   document.body.className = 'sorry';
-  said.textContent = t(onWeb ? 'web.old' : 'web.oldPhone', { error: e.message });
-  document.body.replaceChildren(said);
+  // Search engines read the website without a service worker, so this is the page they list: it says what the app is.
+  if (onWeb) {
+    const more = make('a', 'web.aboutMore');
+    more.href = uiLang() === 'en' ? '/' : `/${uiLang()}/`;
+    more.className = 'btn';
+    box.append(make('h1', 'web.about'), make('p', 'web.aboutText'), more);
+  }
+  box.append(make('p', onWeb ? 'web.old' : 'web.oldPhone', { error: e.message }));
+  document.body.replaceChildren(box);
 }

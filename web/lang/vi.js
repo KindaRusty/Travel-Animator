@@ -689,6 +689,10 @@ export default {
   'cap.none': 'Không có gì để viết: ảnh nào cũng có chú thích rồi, hoặc không rõ giờ chụp.',
   'ver.web': 'Đã có bản mới. Dự án của bạn vẫn giữ nguyên.',
   'ver.reload': 'Mở bản mới',
+  'web.about': 'Làm video bản đồ du lịch ngay trên trình duyệt',
+  'web.aboutText':
+    'Biến chuyến đi thành video có bản đồ chuyển động. Bạn chọn ảnh, app đọc nơi và giờ chụp, xếp thành từng điểm đến rồi vẽ đường đi trên quả địa cầu 3D. Thêm nhạc, chọn bộ kiểu và xuất MP4 cho TikTok, Reels, Shorts hay YouTube. Miễn phí, mã nguồn mở, không logo, không cần tài khoản, ảnh ở lại trên máy của bạn.',
+  'web.aboutMore': 'Xem cách làm và ví dụ',
   'web.old':
     'Trình duyệt này chưa chạy được app. Hãy dùng Chrome, Edge bản mới nhất hoặc Safari 26 trở lên, và không mở cửa sổ ẩn danh. ({error})',
   'web.oldPhone': 'Hãy cập nhật “Android System WebView” trong Play Store rồi mở lại app. ({error})',

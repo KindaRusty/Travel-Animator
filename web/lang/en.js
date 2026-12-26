@@ -722,6 +722,10 @@ export default {
   'cap.none': 'Nothing to write: every photo has a caption, or its time is unknown.',
   'ver.web': 'A new version is ready. Your projects stay as they are.',
   'ver.reload': 'Load the new version',
+  'web.about': 'Travel map video maker in your browser',
+  'web.aboutText':
+    'Turn a trip into a video with an animated map. Pick your photos and the app reads where and when they were taken, sorts them into places and draws the route on a 3D globe. Add music, choose a theme, and export an MP4 for TikTok, Reels, Shorts or YouTube. It is free and open source, without a watermark or an account, and your photos stay on your device.',
+  'web.aboutMore': 'How it works, with examples',
   'web.old':
     'This browser cannot run the studio. Use the newest Chrome or Edge, or Safari 26 and later, not in a private window. ({error})',
   'web.oldPhone': 'Update “Android System WebView” in the Play Store, then open the app again. ({error})',
