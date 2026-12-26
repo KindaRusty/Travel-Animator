@@ -2,6 +2,7 @@
 import { CAP, SIDE, TOP, CARDS } from '/web/engine/layout.js';
 import { clamp, easeBack, easeIO, easeOut, lerp, mix, ramp, rgba, smooth, sramp } from '/web/engine/math.js';
 import { LOW, MID, place } from '/web/engine/stage.js';
+import { showsWhole } from '/web/shared.js';
 
 const MIN_FS = 19;
 
@@ -106,6 +107,37 @@ export function photoCards(film, { project, paint }) {
       ih = img.height * k;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(img, x + w / 2 - iw / 2, y + h / 2 - ih / 2, iw, ih);
+  }
+  const tiny = document.createElement('canvas');
+  /** Fills the picture with a blurred, darker copy of a photo: shrunk to a few points and stretched again. */
+  function backdrop(img, zoom) {
+    const { ctx, theme } = film,
+      { width, height } = film.stage;
+    tiny.width = 32;
+    tiny.height = Math.round((32 * height) / width);
+    const g = tiny.getContext('2d'),
+      k = Math.max(tiny.width / img.width, tiny.height / img.height);
+    g.imageSmoothingQuality = 'high';
+    g.drawImage(
+      img,
+      (tiny.width - img.width * k) / 2,
+      (tiny.height - img.height * k) / 2,
+      img.width * k,
+      img.height * k,
+    );
+    // A little larger: stretched, the outermost points fade out.
+    cover(tiny, -width / 2, -height / 2, width, height, zoom * 1.1);
+    ctx.fillStyle = `rgba(${theme.scrim},.35)`;
+    ctx.fillRect(-width / 2, -height / 2, width, height);
+  }
+  /** Where a photo shown whole stands: a tall one beside the texts of a wide video, a wide one between them. */
+  function wholeAt(img) {
+    const { width, height, cards, top, bottom } = film.stage,
+      k = Math.min(width / img.width, height / img.height),
+      [w, h] = [img.width * k, img.height * k];
+    return w < width
+      ? [MID + cards.x - w / 2, 0, w, h]
+      : [0, clamp((top + bottom - h) / 2, 0, height - h), w, h];
   }
   /**
    * One photo in the chosen frame, centered at (x, y). flip: width left while turning; back: the reverse side
@@ -321,6 +353,7 @@ export function photoCards(film, { project, paint }) {
       out = easeIO(ramp(t, run.out, run.out + 0.5));
     let last = run.from;
     for (let i = run.from; i <= run.to; i++) if (t >= leg.pops[i]) last = i;
+    const whole = []; // Drawn above the shade, which is for the texts.
     for (let i = Math.max(run.from, last - 1); i <= last; i++) {
       const c = leg.b.cards[i];
       if (!c) continue;
@@ -344,7 +377,18 @@ export function photoCards(film, { project, paint }) {
         ctx.beginPath();
         ctx.rect(-CX, -CY, width, height);
         ctx.clip();
-        cover(c.img, -CX, -CY, width, height, 1 + age * 0.018);
+        const zoom = 1 + age * 0.018;
+        if (showsWhole(c.img.width, c.img.height, [width, height])) {
+          backdrop(c.img, zoom);
+          const [px, py, pw, ph] = wholeAt(c.img),
+            // The next one comes in above the shade as well: this one makes room.
+            leaving = i < last ? 1 - ramp(t, leg.pops[last], leg.pops[last] + 0.25) : 1;
+          whole.push([
+            ctx.getTransform(),
+            ctx.globalAlpha * leaving,
+            () => ctx.drawImage(c.img, px - CX, py - CY, pw, ph),
+          ]);
+        } else cover(c.img, -CX, -CY, width, height, zoom);
       }
       ctx.restore();
     }
@@ -361,6 +405,14 @@ export function photoCards(film, { project, paint }) {
     band(top - 100, topShade + 40, 0.92, 0);
     band(1100 + low.y, 1300 + low.y, 0, 0.8);
     band(1300 + low.y, height, 0.8, 0.96);
+    for (const [transform, alpha, draw] of whole) {
+      ctx.save();
+      ctx.setTransform(transform);
+      ctx.globalAlpha = alpha;
+      ctx.imageSmoothingQuality = 'high';
+      draw();
+      ctx.restore();
+    }
     const c = leg.b.cards[last];
     ctx.save();
     ctx.globalAlpha =

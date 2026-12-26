@@ -3,6 +3,24 @@
 // of the editor, a page, or the name of a way to begin. A new release puts its entry on top (docs/RELEASING.md).
 export const NEWS = [
   {
+    version: '1.4.5',
+    date: '2026-12-27',
+    items: [
+      {
+        en: 'Full screen photos: a tall photo or clip in a wide video is shown whole and sharp on a blurred background, no longer enlarged and cut',
+        vi: 'Ảnh tràn màn hình: ảnh hay video dọc đặt trong khung ngang giờ hiện trọn và nét trên nền mờ, không còn bị phóng to và cắt mất',
+        ja: '全画面の写真：横長の動画に入れた縦長の写真や動画が、拡大されて切れることなく、ぼかした背景の上に全体がくっきり表示されます',
+        zh: '全屏照片：横屏视频里的竖屏照片和视频，现在会完整清晰地显示在模糊背景上，不再被放大和裁掉',
+      },
+      {
+        en: 'The same for wide photos in a tall video',
+        vi: 'Ảnh chụp ngang trong video dọc cũng vậy',
+        ja: '縦長の動画に入れた横長の写真も同じです',
+        zh: '竖屏视频里的横向照片也一样',
+      },
+    ],
+  },
+  {
     version: '1.4.4',
     date: '2026-12-25',
     items: [

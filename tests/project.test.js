@@ -14,6 +14,8 @@ import {
   timing,
   countColumns,
   clipOK,
+  coverSide,
+  showsWhole,
   MAX_STAY,
   LOOKS,
   useLook,
@@ -380,6 +382,18 @@ test('full screen frame: one at a time, photos at least 1.5 s, videos play their
   assert.equal(long.stay, 6);
   assert.ok(long.pops[1] - long.pops[0] > 2.5); // Spare time goes to the photos.
   assert.deepEqual(timing(media, null, false), timing(media, null, false, 'rounded'));
+});
+
+test('full screen: a photo that would lose more than half of itself is shown whole', () => {
+  const [tall, feed, wide] = ['tall', 'feed', 'wide'].map(f => FORMATS[f].size);
+  assert.ok(showsWhole(1080, 1920, wide) && showsWhole(1920, 1080, tall) && showsWhole(3000, 4000, wide));
+  for (const size of [tall, feed]) assert.ok(!showsWhole(1080, 1920, size));
+  for (const size of [feed, wide]) assert.ok(!showsWhole(4000, 3000, size));
+  // As many points as are seen, and no more: a clip shown whole needs fewer than one that fills the picture.
+  const clip = { w: 2160, h: 3840 };
+  assert.equal(coverSide(clip, tall), 1920);
+  assert.equal(coverSide(clip, wide), 1100);
+  assert.equal(coverSide({ ...clip, crop: [0, 0.4, 1, 0.7] }, wide), 3413);
 });
 
 test('a photo can have a frame of its own; full screen ones wait for the cards before them', () => {

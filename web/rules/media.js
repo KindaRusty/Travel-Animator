@@ -13,12 +13,22 @@ export const CLIP_SIZES = { x: { side: 1100, fps: 30 }, t: { side: 480, fps: 15 
 // 1920 x 16/9: a landscape video covering the portrait frame.
 export const MAX_COVER_SIDE = 3413;
 /**
- * Long side to extract so the chosen part of a video covers the picture of the video (full screen frame, export only);
- * never above the source size.
+ * Whether a full screen photo of w x h is shown whole, on a blurred copy of itself: filling the picture would cut off
+ * more than half of it, as with a tall photo in a wide video.
  */
-export function coverSide({ w, h, crop }, [width, height]) {
+export function showsWhole(w, h, [width, height]) {
+  const k = (w * height) / (h * width);
+  return Math.min(k, 1 / k) < 0.5;
+}
+/**
+ * Long side to extract so the chosen part of a video is as sharp as the picture of the video (full screen frame, export
+ * only); never above the source size.
+ */
+export function coverSide({ w, h, crop }, size) {
   const [x0, y0, x1, y1] = crop || [0, 0, 1, 1],
-    k = Math.min(1, Math.max(width / ((x1 - x0) * w), height / ((y1 - y0) * h)));
+    part = [(x1 - x0) * w, (y1 - y0) * h],
+    fit = showsWhole(...part, size) ? Math.min : Math.max,
+    k = Math.min(1, fit(size[0] / part[0], size[1] / part[1]));
   return Math.round(Math.min(MAX_COVER_SIDE, Math.max(CLIP_SIZES.x.side, Math.max(w, h) * k || 0)));
 }
 /** Full screen, one after another: a photo 1.5 s or more, a video its whole range; spare time to photos. */
