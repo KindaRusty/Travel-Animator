@@ -3,6 +3,42 @@
 // of the editor, a page, or the name of a way to begin. A new release puts its entry on top (docs/RELEASING.md).
 export const NEWS = [
   {
+    version: '1.4.6',
+    date: '2026-12-27',
+    items: [
+      {
+        en: 'Sharp close-up maps in many more places: Singapore, Malaysia and the south of Thailand, most of Europe, and both coasts of the United States',
+        vi: 'Bản đồ nét khi nhìn gần ở nhiều nơi hơn: Singapore, Malaysia, miền nam Thái Lan, phần lớn châu Âu và hai bờ nước Mỹ',
+        ja: '近くで見てもくっきりした地図が広がりました：シンガポール、マレーシア、タイ南部、ヨーロッパの大部分、アメリカの東海岸と西海岸',
+        zh: '更多地方的近景地图变清晰：新加坡、马来西亚、泰国南部、欧洲大部分地区，以及美国东西海岸',
+      },
+      {
+        en: 'Windows: the app needs far less memory, and playing the preview takes about half the power',
+        vi: 'Windows: ứng dụng tốn ít bộ nhớ hơn hẳn, phát xem trước chỉ tốn khoảng một nửa điện so với trước',
+        ja: 'Windows：メモリの使用量が大きく減り、プレビュー再生の消費電力も約半分になりました',
+        zh: 'Windows：占用内存大幅减少，播放预览的耗电约为原来的一半',
+      },
+      {
+        en: 'Android: less memory, photos are added faster, and more phones export with their video chip, which is easier on the processor',
+        vi: 'Android: tốn ít bộ nhớ hơn, thêm ảnh nhanh hơn, và nhiều máy hơn xuất video bằng chip video nên đỡ nặng máy',
+        ja: 'Android：メモリの使用量が減り、写真の追加が速くなりました。動画専用チップで書き出せる機種も増え、本体への負担が軽くなります',
+        zh: 'Android：占用内存更少，添加照片更快；更多手机可用视频芯片导出，处理器负担更轻',
+      },
+      {
+        en: 'To try out, in Settings under “Experimental features”: a video straight from your photos, “Guess where”, holding the video to change it, photos that go to their places in a planned trip, and one video of several trips',
+        vi: 'Để dùng thử, bật trong Cài đặt > “Chức năng thử nghiệm”: ảnh thành video ngay, “Đoán xem ở đâu”, giữ vào video để sửa, ảnh tự về đúng nơi trong hành trình có sẵn, và một video ghép từ nhiều chuyến',
+        ja: 'お試し機能（設定の「試験中の機能」でオン）：写真からすぐに動画、「どこか当てよう」、動画を長押しして編集、計画済みの旅に写真を自動で振り分け、複数の旅を1本の動画に',
+        zh: '可在设置的“试验功能”中试用：照片直接变成视频、“猜猜在哪里”、长按视频即可修改、照片自动归入已计划的行程，以及把多次旅行合成一个视频',
+      },
+      {
+        en: 'The computer no longer falls asleep during an export, and flights over the far north are a clean arc on the flat map',
+        vi: 'Máy tính không còn tự ngủ khi đang xuất video, và chuyến bay qua vùng cực bắc hiện thành một vòng cung gọn trên bản đồ phẳng',
+        ja: '書き出し中にパソコンがスリープしなくなりました。北極近くを通る便は、平面の地図できれいな弧になります',
+        zh: '导出时电脑不再自动休眠；经过北极附近的航班在平面地图上显示为一条平滑的弧线',
+      },
+    ],
+  },
+  {
     version: '1.4.5',
     date: '2026-12-27',
     items: [
