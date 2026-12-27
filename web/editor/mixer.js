@@ -25,7 +25,9 @@ function mixer() {
   });
   ctx.createMediaElementSource(snd).connect(split);
   limit.connect(level).connect(ctx.destination);
-  snd.onpause = () => snd.paused && ctx.suspend(); // Silence costs power too.
+  // Silence costs power too: it runs only while it plays.
+  ctx.suspend();
+  snd.onpause = () => snd.paused && ctx.suspend();
   return (desk = { ctx, volumes, level: level.gain });
 }
 /** Turns to the volumes of a project, 0 to 100 each. */

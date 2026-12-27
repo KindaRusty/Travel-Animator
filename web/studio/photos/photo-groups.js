@@ -7,6 +7,8 @@ export const far = (a, b) => {
     Math.cos(a.lat * RAD) * Math.cos(b.lat * RAD) * Math.sin(((b.lon - a.lon) * RAD) / 2) ** 2;
   return 12742 * Math.asin(Math.sqrt(h));
 };
+/** Kilometres within which two spots with the same name are one town. */
+export const ONE_TOWN = 30;
 const HOUR = 3600e3;
 /** Number of the day of a trip: it ends at four in the morning, not at midnight. */
 const dayOf = t => Math.floor((t - 4 * HOUR) / (24 * HOUR));

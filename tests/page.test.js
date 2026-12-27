@@ -6,7 +6,7 @@ import path from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { openChrome, closeChrome } from '../server/chrome.js';
 import { FFMPEG } from '../server/process.js';
-import { startServer, tempDir } from './helpers.js';
+import { startServer, tempDir, exif, withExif } from './helpers.js';
 import en from '../web/lang/en.js';
 
 let S, browser, page, tmp, photo;
@@ -189,6 +189,128 @@ test(
   },
 );
 
+test('a preview that rests lets go of the globe and comes back by itself', { timeout: 240000 }, async () => {
+  const { id } = (
+    await S.api('/api/projects', 'POST', {
+      name: 'Resting',
+      place: { id: 'n-a', name: { vi: 'Da Nang' }, code: 'VN', lat: 16.07, lon: 108.21 },
+    })
+  ).body;
+  const { identifier } = await page.evaluateOnNewDocument(() => {
+    const own = HTMLCanvasElement.prototype.getContext;
+    window.chips = [];
+    HTMLCanvasElement.prototype.getContext = function (kind, ...more) {
+      const c = own.call(this, kind, ...more);
+      if (kind === 'webgl2') window.chips.push(c);
+      return c;
+    };
+  });
+  await page.goto(S.base);
+  // The first page does without the globe.
+  await page.waitForSelector('#page button');
+  assert.equal(await page.evaluate(async () => (await import('/web/editor/state.js')).state.engine), null);
+  await page.evaluate(id => (location.hash = '/' + id), id);
+  await page.waitForSelector('#editor:not([hidden]) #wait[hidden]', { timeout: 240000 });
+  const picture = () =>
+    page.evaluate(() => {
+      const c = document.createElement('canvas');
+      c.width = c.height = 64;
+      c.getContext('2d').drawImage(document.querySelector('#out'), 0, 0, 64, 64);
+      return Array.from(c.getContext('2d').getImageData(0, 0, 64, 64).data);
+    });
+  const near = (a, b) => a.reduce((sum, v, i) => sum + Math.abs(v - b[i]), 0) / a.length < 1.5;
+  const first = await picture();
+  assert.ok(Math.max(...first.filter((_, i) => i % 4 < 3)) > 60, 'something is drawn');
+  const asleep = () =>
+    page.evaluate(async () => {
+      (await import('/web/editor/preview.js')).rest();
+      return !(await import('/web/editor/state.js')).state.engine;
+    });
+  const awake = () =>
+    page.waitForFunction(
+      async () => {
+        const { state } = await import('/web/editor/state.js'),
+          { working } = await import('/web/editor/preview.js');
+        return state.engine && !working;
+      },
+      { timeout: 60000 },
+    );
+  assert.ok(await asleep());
+  assert.ok(near(first, await picture()), 'the last picture stays');
+  await page.evaluate(async () => (await import('/web/editor/preview.js')).seek('keep'));
+  await awake();
+  assert.ok(near(first, await picture()), 'the same picture again');
+  // The graphics chip drops everything, as after a driver update: the preview starts anew.
+  await page.evaluate(() => window.chips.at(-1).getExtension('WEBGL_lose_context').loseContext());
+  await page.waitForFunction(() => window.chips.length > 2, { timeout: 60000 });
+  await awake();
+  assert.ok(near(first, await picture()), 'the same picture after the loss');
+  assert.ok(await asleep());
+  await click('#panel [data-act=add]');
+  await choosePlace('ha noi');
+  await awake();
+  assert.equal((await stored()).stops.length, 1);
+  await page.removeScriptToEvaluateOnNewDocument(identifier);
+});
+
+test('the pictures in the style choices follow every change', { timeout: 240000 }, async () => {
+  const place = (id, name, lat, lon) => ({ id, name: { en: name, vi: name }, code: 'VN', lat, lon }),
+    { id } = (
+      await S.api('/api/projects', 'POST', { name: 'Choices', place: place('n-a', 'Hanoi', 21, 105.8) })
+    ).body,
+    p = (await S.api('/api/projects/' + id)).body;
+  p.places['n-b'] = place('n-b', 'Hue', 16.5, 107.6);
+  p.stops = [{ id: 's1', to: 'n-b', by: 'plane', date: '', stay: null, media: [] }];
+  p.stamp = { shape: 'round', ink: 'red' };
+  assert.equal((await S.api('/api/projects/' + id, 'PUT', p)).status, 200);
+  await page.goto(`${S.base}/#/${id}/style`);
+  await page.waitForSelector('#editor:not([hidden]) #wait[hidden]', { timeout: 240000 });
+  const stamp = () => page.$eval('#panel [data-sw="stamps.round"]', im => im.src),
+    change = async (what, value) => {
+      await page.$eval(`#panel [data-act=${what}][data-v="${value}"]`, b => b.click());
+      await page.waitForFunction(
+        async () => {
+          const { again, working } = await import('/web/editor/preview.js');
+          return again === null && !working && document.querySelector('#panel [data-sw="stamps.round"]').src;
+        },
+        { timeout: 60000 },
+      );
+      return stamp();
+    };
+  if (!(await stamp())) await page.$eval('#panel [data-fold=stamp] button', b => b.click());
+  const red = await stamp();
+  assert.match(red, /^(data|blob):/);
+  assert.notEqual(await change('ink', 'blue'), red);
+  assert.equal(await change('ink', 'red'), red);
+  // Changed while it plays: they are there again when it stops.
+  await click('#pp');
+  await page.waitForFunction(async () => (await import('/web/editor/state.js')).state.playing);
+  await page.$eval('#panel [data-act=ink][data-v=blue]', b => b.click());
+  await new Promise(r => setTimeout(r, 1500));
+  await click('#pp');
+  await page.waitForFunction(() => document.querySelector('#panel [data-sw="stamps.round"]').src, {
+    timeout: 60000,
+  });
+  assert.notEqual(await stamp(), red);
+  // Leaving while it plays, with these choices on screen.
+  await page.waitForFunction(async () => {
+    const { state } = await import('/web/editor/state.js');
+    if (!state.playing) (await import('/web/editor/preview.js')).setPlay(true);
+    return state.playing && document.querySelector('#panel [data-sw]');
+  });
+  await page.evaluate(() => (location.hash = ''));
+  await page.waitForSelector('#home:not([hidden]) #page button', { timeout: 10000 });
+  await page.goto(`${S.base}/#/${id}`);
+  await page.waitForSelector('#editor:not([hidden]) #wait[hidden]', { timeout: 60000 });
+  // A dialog of the project does not outlive it.
+  await click('header .gear');
+  await page.waitForSelector('#dlg[open]');
+  await page.goBack();
+  await page.waitForSelector('#home:not([hidden]) #page button', { timeout: 10000 });
+  assert.equal(await page.$('#dlg[open] .gear, #dlg[open] #vl2'), null);
+  await page.goForward();
+  await page.waitForSelector('#editor:not([hidden]) #wait[hidden]', { timeout: 60000 });
+});
 test('closing the tab during a save asks for confirmation', { timeout: 120000 }, async () => {
   const asks = () =>
     page.evaluate(() => {
@@ -304,7 +426,8 @@ test('settings: one or two video languages', { timeout: 120000 }, async () => {
   await click('header .gear');
   await page.select('#vl2', 'ja');
   await click('#dlg [data-close]');
-  assert.equal(await toggle(), 2);
+  // Names of the places in the new language are looked up first.
+  await page.waitForFunction(() => document.querySelector('#lang').children.length === 2, { timeout: 10000 });
   await click('#lang [data-v=ja]');
   assert.equal(await fields(), 'title.ja');
   assert.deepEqual((await stored()).export.langs, [first, 'ja']);
@@ -423,3 +546,95 @@ test('a project from photos, then through a file into a second one', { timeout: 
     assert.equal((await fetch(`${S.base}/projects/${second}/media/${s.media[0].file}`)).status, 200);
   assert.deepEqual(errors, []);
 });
+
+test(
+  'being tried out: photos that know their place open as a video at once',
+  { timeout: 300000 },
+  async () => {
+    await page.goto(S.base);
+    // The trip before: the next one starts there too, and may look like it.
+    const before = await S.api('/api/projects', 'POST', {
+      name: 'Before',
+      place: { id: 'n-b', name: { vi: 'Hanoi' }, code: 'VN', lat: 21.03, lon: 105.85 },
+    });
+    const old = (await S.api('/api/projects/' + before.body.id)).body;
+    old.places['n-c'] = { id: 'n-c', name: { vi: 'Hue' }, code: 'VN', lat: 16.46, lon: 107.59 };
+    old.stops = [{ id: 's-c', to: 'n-c', by: 'plane', date: '', stay: null, media: [] }];
+    old.audio.music = 'none';
+    old.style.country = '#123456';
+    await S.api('/api/projects/' + before.body.id, 'PUT', old);
+    await page.evaluate(() => localStorage.setItem('studio.trying', '1'));
+    await page.reload();
+    await page.waitForSelector('#newphotos');
+    const files = [
+      ['2026:10:01 10:00:00', [16, 28, 0], [107, 35, 0]],
+      ['2026:10:04 10:00:00', [10, 46, 0], [106, 42, 0]],
+    ].map(([date, lat, lon], i) => {
+      const to = path.join(tmp, `placed${i}.jpg`);
+      execFileSync(FFMPEG, [
+        '-v',
+        'error',
+        '-f',
+        'lavfi',
+        '-i',
+        'testsrc2=size=900x1200',
+        '-frames:v',
+        '1',
+        '-y',
+        to,
+      ]);
+      fs.writeFileSync(to, withExif(fs.readFileSync(to), exif({ date, lat, lon })));
+      return to;
+    });
+    const [chooser] = await Promise.all([page.waitForFileChooser(), click('#newphotos')]);
+    await chooser.accept(files);
+    await page.waitForSelector('#editor.watch #wait[hidden]', { timeout: 120000 });
+    const now = () =>
+      page.evaluate(async () => {
+        const { state } = await import('/web/editor/state.js');
+        return {
+          playing: state.playing,
+          look: state.project.style.photo,
+          music: state.project.audio.music,
+          color: state.project.style.country,
+          title: state.project.title[state.lang],
+        };
+      });
+    await page.waitForFunction(async () => (await import('/web/editor/state.js')).state.playing);
+    const first = await now();
+    assert.match(first.title, /4/, 'the trip took 4 days');
+    assert.equal(await page.$eval('#route', e => e.checkVisibility()), false);
+    await click('[data-act=watchlook][data-v=last]');
+    const last = await now();
+    assert.deepEqual([last.music, last.color], ['none', '#123456']);
+    await click('[data-act=watchlook][data-v=cinema]');
+    const cinema = await now();
+    assert.deepEqual([cinema.music, cinema.look], ['calm', 'film']);
+    assert.notEqual(cinema.color, '#123456', 'nothing is left of the look before');
+    await click('[data-act=change]');
+    await page.waitForSelector('#editor:not(.watch)');
+    assert.equal(await page.$eval('#route', e => e.checkVisibility()), true);
+    assert.equal((await stored()).stops.length, 2);
+    // Holding the video on a photo of the second place leads to that photo.
+    await click('[data-tab=music]');
+    await page.evaluate(async () => {
+      const { state } = await import('/web/editor/state.js'),
+        { seek } = await import('/web/editor/preview.js');
+      seek(state.events.legs[1].t2 - 0.6);
+    });
+    const { x, y, width, height } = await (await page.$('#out')).boundingBox();
+    await page.mouse.move(x + width / 2, y + height * 0.45);
+    await page.mouse.down();
+    await page.waitForSelector('#spot');
+    await page.mouse.up();
+    assert.deepEqual(
+      await page.evaluate(async () => {
+        const { state } = await import('/web/editor/state.js');
+        return [state.tab, state.sel];
+      }),
+      ['trip', 1],
+    );
+    await page.evaluate(() => localStorage.removeItem('studio.trying'));
+    assert.deepEqual(errors, []);
+  },
+);

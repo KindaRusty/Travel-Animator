@@ -47,8 +47,8 @@ function starField() {
   );
 }
 /**
- * Builds the renderer, the globe and the sky. `quality` 1 is an export, less is the preview. `rough` = with a small
- * picture of the globe, which the sharp ones replace once a project is there.
+ * Builds the renderer, the globe and the sky. `quality` 1 is an export, less is the preview. `rough` = the first
+ * picture does not wait for the sharp maps.
  */
 export async function createScene(film, quality, rough = false) {
   // A phone exports inside the page, and an entry-level graphics chip (textures up to 4096) draws the globe there
@@ -82,30 +82,32 @@ export async function createScene(film, quality, rough = false) {
   const lite = window.LITE || outer?.LITE,
     preview = quality < 1,
     chip = gl.capabilities.maxTextureSize;
-  // The export page of the Windows version draws once and closes, so once a map picture is on the graphics
-  // card its copy in memory (0.3 to 0.5 GB each) can go. Elsewhere it stays: a lost WebGL context needs it.
-  const upload = tex => {
-    if (preview || inPage) return;
-    gl.initTexture(tex);
-    tex.image.close();
-  };
-  const sent = tex => {
+  /** Sends a map picture to the graphics chip. Its copy in memory, 80 to 500 MB, is not needed after that. */
+  const sent = (bitmap, around = false) => {
+    const tex = new THREE.Texture(bitmap);
+    if (around) tex.wrapS = THREE.RepeatWrapping;
     tex.flipY = false;
     tex.anisotropy = 16;
     tex.needsUpdate = true;
-    upload(tex);
+    gl.initTexture(tex);
+    bitmap.close();
     return tex;
   };
+  // So nothing can be drawn again when the chip loses its pictures, as after a driver update: the preview starts anew,
+  // an export ends with an error (web/engine.js).
+  const lose = () => film.onLost();
+  gl.domElement.addEventListener('webglcontextlost', lose);
   // The preview, and the version without a server, take the pictures at half the size.
   const folder = preview || outer ? '/assets/half/' : '/assets/',
     sun = { value: new THREE.Vector3() };
   const globePicture =
-    lite || rough
+    // A preview gets a sharper one when the trip needs that (sharpenMap).
+    preview || lite
       ? mapPicture('/assets/earth4k.webp', Math.min(chip, 4096))
       : mapPicture(folder + 'earth16k.webp', chip);
   /** One sharp part of the map, lying on the globe. */
   const sharpPart = async (name, box) => {
-    const map = sent(new THREE.Texture(await mapPicture(`${folder}${name}.webp`, chip))),
+    const map = sent(await mapPicture(`${folder}${name}.webp`, chip)),
       mesh = new THREE.Mesh(
         patchGeometry(...box, 1.0003, 128),
         new THREE.ShaderMaterial({
@@ -118,13 +120,12 @@ export async function createScene(film, quality, rough = false) {
     scene.add(mesh);
     return { mesh, looks: { night: mesh.material } };
   };
-  const firstPart = rough ? null : sharpPart('region', SHARP_PARTS.region);
-  const globeMap = new THREE.Texture(await globePicture);
-  globeMap.wrapS = THREE.RepeatWrapping;
+  const globeMap = sent(await globePicture, true);
   const earth = new THREE.Mesh(
-    new THREE.SphereGeometry(1, 384, 192),
+    // The preview is no larger than 0.6 of the video: a quarter of the corners looks the same.
+    preview ? new THREE.SphereGeometry(1, 192, 96) : new THREE.SphereGeometry(1, 384, 192),
     new THREE.ShaderMaterial({
-      uniforms: { map: { value: sent(globeMap) }, sun },
+      uniforms: { map: { value: globeMap }, sun },
       ...nightSurface(false),
     }),
   );
@@ -141,39 +142,45 @@ export async function createScene(film, quality, rough = false) {
     }),
   );
   scene.add(halo);
-  const parts = rough ? {} : { region: await firstPart };
+  // A preview loads only the parts its trip touches (sharpenMap). Never two maps at a time: opened, they are 850 MB.
+  const parts = preview ? {} : { region: await sharpPart('region', SHARP_PARTS.region) };
   let begin,
+    closed = false,
     line = new Promise(ok => (begin = ok));
   /**
-   * Runs jobs one after the other behind the drawing, which is then renewed; the first waits for a project, which needs
-   * the network for itself until then. One that fails leaves things as they are.
+   * Runs jobs one after the other behind the drawing, which is then renewed; the first waits until a project is
+   * ready to be seen, which needs the network and the chip for itself until then. One that fails leaves things as they are.
    */
   const later = job =>
     (line = line
-      .then(job)
-      .then(() => film.onFrame?.())
+      .then(() => {
+        if (closed) return;
+        return Promise.resolve(job()).then(() => film.onFrame?.());
+      })
       .catch(e => console.warn('map', e)));
   let dressed = ['night'];
   /** Loads the sharp parts of the map that a trip through these points needs. */
   async function sharpenMap(points) {
+    const has =
+      ([west, south, east, north]) =>
+      q =>
+        q.lon > west && q.lon < east && q.lat > south && q.lat < north;
     const load = async () => {
-      for (const [name, [west, south, east, north]] of Object.entries(SHARP_PARTS))
-        if (!parts[name] && points.some(q => q.lon > west && q.lon < east && q.lat > south && q.lat < north))
-          parts[name] = await sharpPart(name, SHARP_PARTS[name]);
+      for (const [name, box] of Object.entries(SHARP_PARTS))
+        if (!parts[name] && points.some(has(box))) parts[name] = await sharpPart(name, box);
       dress(...dressed);
     };
-    if (!rough) return load();
+    // From far away the small picture of the globe is as good, and it takes 130 MB less.
+    const near = !lite && !points.every(q => Object.values(SHARP_PARTS).some(box => has(box)(q)));
+    if (!rough) return load().then(() => near && sharpenGlobe());
     later(load);
-    if (!lite) later(sharpenGlobe);
-    begin();
+    if (near) later(sharpenGlobe);
   }
-  let sharp = !rough;
+  let sharp = !preview;
   async function sharpenGlobe() {
     if (sharp) return;
-    const map = sent(new THREE.Texture(await mapPicture(folder + 'earth16k.webp', chip))),
+    const map = sent(await mapPicture(folder + 'earth16k.webp', chip), true),
       { map: shown } = earth.material.uniforms; // One object for all looks.
-    map.wrapS = THREE.RepeatWrapping;
-    gl.initTexture(map);
     shown.value.dispose();
     shown.value = map;
     sharp = true;
@@ -261,13 +268,18 @@ export async function createScene(film, quality, rough = false) {
     scene.background = sky(id);
     stars.visible = THEMES[id].stars;
   }
-  // Shaders are built and pictures sent now, not when the first frame is due.
+  // Shaders are built now, not when the first frame is due.
   dress('night');
   await gl.compileAsync(scene, cam);
-  if (preview)
-    for (const m of [earth, ...Object.values(parts).map(part => part.mesh)])
-      gl.initTexture(m.material.uniforms.map.value);
+  /** Gives everything back to the graphics chip at once; the browser would take its time. */
+  function closeScene() {
+    closed = true;
+    gl.domElement.removeEventListener('webglcontextlost', lose);
+    gl.dispose();
+    gl.forceContextLoss();
+  }
   return {
+    closeScene,
     gl,
     scene,
     cam,
@@ -277,6 +289,7 @@ export async function createScene(film, quality, rough = false) {
     frameMap,
     sharpenMap,
     later,
+    begin: () => begin(),
     preview,
     sun,
     superSample,

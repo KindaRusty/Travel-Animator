@@ -1,7 +1,7 @@
 // The pages outside the editor: the menu, and which page is shown. The address says it: "#projects", or nothing for the
 // first page; "#/name" is a project in the editor (web/app.js).
 import { stopPolling } from '/web/editor/export-job.js';
-import { bootEarly, setPlay } from '/web/editor/preview.js';
+import { bootEarly, restLater, setPlay } from '/web/editor/preview.js';
 import { state } from '/web/editor/state.js';
 import { dashboard } from '/web/home/dashboard.js';
 import { newsPage, tellNews } from '/web/home/news.js';
@@ -17,7 +17,10 @@ const PAGES = {
   projects: projectsPage,
   videos: videosPage,
   trash: trashPage,
-  map: async (...a) => (await import('/web/studio/trip/my-map.js')).mapPage(...a),
+  map: async (box, list) =>
+    (await import('/web/studio/trip/my-map.js')).mapPage(box, list, async (...a) =>
+      (await import('/web/editor/from-trips.js')).projectFromTrips(...a),
+    ),
   guide: async (...a) => (await import('/web/home/guide.js')).guidePage(...a),
   news: newsPage,
 };
@@ -31,7 +34,9 @@ export async function home() {
     me = ++turn,
     arrived = $('#home').hidden || $('#home').dataset.page !== name;
   state.project = null;
+  $('#editor').inert = true; // It is there a moment longer than its project.
   setPlay(false);
+  restLater();
   stopPolling();
   const all = await api('/api/projects');
   if (me !== turn) return;
@@ -47,6 +52,11 @@ export async function home() {
   $('#page').replaceWith(box);
   if (arrived) scrollTo(0, 0);
   await PAGES[name](box, all);
-  bootEarly();
   if (name === 'home' && me === turn && !state.project) await tellNews(all);
 }
+// The globe takes a second and half a gigabyte: it is made ready when the pointer or the finger is on its way to a project.
+for (const kind of ['pointerover', 'focusin'])
+  $('#home').addEventListener(
+    kind,
+    e => e.target.closest?.('#page :is(a[href^="#/"], [data-open], .starts button, #sample)') && bootEarly(),
+  );

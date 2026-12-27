@@ -50,7 +50,7 @@ export function placeMarkers(film, { project, flag }) {
       ctx.roundRect(1, -TALL, 58, 44.5, 7);
       ctx.fill();
       ctx.restore();
-      flag(code, 4, -TALL + 3, 51);
+      if (code) flag(code, 4, -TALL + 3, 51);
     },
   };
   function dot(ctx, x, y) {

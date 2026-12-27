@@ -441,21 +441,28 @@ export function mix(ev, { musicVol: MV, sfxVol: SV, builtin, tune, song }) {
 
   // Master: soft clip, one level, fade in and out.
   const under = i => (CV > 0 ? low[i] : 1),
-    master = (mv, sv, cv) =>
-      [0, 1].map(s =>
-        wave(N, (_, i) => {
-          const bed = ((music[s][i] + drums[s][i]) * mv + amb[s][i] * sv) * under(i);
-          return Math.tanh((bed + sfx[s][i] * sv + voice[s][i] * cv * 0.8) * 1.25);
-        }),
-      ),
-    full = master(1, 1, 1),
-    // The loudest moment at full volume decides the level, so a lower volume is really heard as one.
-    gain = 0.89 / max(1e-6, peak(full[0]), peak(full[1])),
+    sum = (s, i, mv, sv, cv) => {
+      const bed = ((music[s][i] + drums[s][i]) * mv + amb[s][i] * sv) * under(i);
+      return Math.tanh((bed + sfx[s][i] * sv + voice[s][i] * cv * 0.8) * 1.25);
+    };
+  // The loudest moment at full volume decides the level, so a lower volume is really heard as one.
+  let loudest = 1e-6;
+  for (const s of [0, 1])
+    for (let i = 0; i < N; i++) loudest = max(loudest, abs(Math.fround(sum(s, i, 1, 1, 1))));
+  const gain = 0.89 / loudest,
     fi = 0.25 * SR,
     fo = 1.3 * SR,
-    faded = (channels, g) =>
-      channels.map(c => c.map((v, i) => v * g * min(1, i / fi) * min(1, (N - 1 - i) / fo) ** 1.5));
-  if (!ev.layers) return faded(MV === 1 && SV === 1 && CV === 1 ? full : master(MV, SV, CV), gain);
+    // In place: two minutes of layers are 138 MB.
+    faded = (channels, g) => {
+      for (const c of channels)
+        for (let i = 0; i < N; i++) c[i] = c[i] * g * min(1, i / fi) * min(1, (N - 1 - i) / fo) ** 1.5;
+      return channels;
+    };
+  if (!ev.layers)
+    return faded(
+      [0, 1].map(s => wave(N, (_, i) => sum(s, i, MV, SV, CV))),
+      gain,
+    );
   const layers = [
     s => i => (music[s][i] + drums[s][i]) * under(i),
     s => i => amb[s][i] * under(i) + sfx[s][i],

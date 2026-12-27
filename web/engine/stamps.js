@@ -134,7 +134,7 @@ export function passportStamps(film) {
   /** Draws the stamp of a leg at time `t`: it comes down after the arrival and leaves with the photos. */
   function stamp(leg, t) {
     if (!film.trip.stamp) return;
-    const hit = leg.t1 + STAMP_AT,
+    const hit = leg.stampAt,
       fall = ramp(t, hit - FALL, hit),
       leave = sramp(t, leg.t2 - 0.1, leg.t2 + 0.3);
     if (fall <= 0 || leave >= 1) return;

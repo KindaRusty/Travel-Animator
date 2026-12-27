@@ -51,14 +51,22 @@ const loadFrame = url =>
 
 /** Loads the photos and videos of the stops; `film.photoCache` keeps what was loaded. */
 export function mediaLoader(film) {
+  // The version without a server hands over its frames directly, see web/local/media.js.
+  const direct = outer?.clipFrame;
   // crop / blur are [left, top, right, bottom] as fractions of the original photo.
   async function loadPhoto(q) {
-    const max = (q.frame || film.frameKind) === 'full' ? 2600 : 1100,
+    // The preview is at most 0.6 of the size of the video, and so are its photos.
+    const max = ((q.frame || film.frameKind) === 'full' ? 2600 : 1100) * (film.detail === 't' ? 0.6 : 1),
       even = film.trip.style.exposure === 'auto',
       key = JSON.stringify([film.trip.id, q.file, q.crop, q.blur, max, even]);
     let c = film.photoCache.get(key);
     if (!c) {
-      const im = await loadImg(`/projects/${film.trip.id}/media/${q.file}`);
+      // Ten large photos opened at once take a phone 300 MB; its own server keeps smaller ones. They are too coarse for
+      // a part of a photo or a full screen.
+      const small = direct && film.detail === 't' && !q.crop && max < 1100;
+      const im = await loadImg(
+        `/projects/${film.trip.id}/${small ? `thumb/${q.file}?big` : `media/${q.file}`}`,
+      );
       c = frameCanvas(q, im.naturalWidth, im.naturalHeight, max);
       develop(c, im, q);
       if (even) tone(c);
@@ -92,11 +100,10 @@ export function mediaLoader(film) {
     queue.push(e);
     return e;
   }
-  // The version without a server hands over its frames directly, see web/local/media.js.
-  const direct = outer?.clipFrame;
   const picture = url =>
     direct
       ? direct(url).catch(err => {
+          if (!store.has(url)) throw err; // Nobody waits for it any more.
           console.warn('Video frame through a JPEG:', err.message);
           return loadFrame(url);
         })
@@ -224,6 +231,13 @@ export function mediaLoader(film) {
       film.photoCache.delete(key);
     }
   }
+  /** Lets go of every photo and video frame. */
+  function closeMedia() {
+    for (const e of store.values()) e.bmp?.close();
+    store.clear();
+    queue = [];
+    film.photoCache.clear();
+  }
   /** Loads the pictures and video cards of one stop. */
   async function loadPhotos(stop) {
     const got = await Promise.all(
@@ -232,6 +246,7 @@ export function mediaLoader(film) {
           return {
             ...(isVideo(q) ? await videoCard(q) : { img: await loadPhoto(q) }),
             text: tx(q.caption) || stop.city,
+            named: !tx(q.caption), // By its place, which may still be a riddle.
             thumb: q.thumb,
             frame: q.frame || film.frameKind,
             id: q.id,
@@ -252,5 +267,5 @@ export function mediaLoader(film) {
     return got.filter(Boolean);
   }
   const tx = o => textIn(o, film.lang);
-  return { keepWindow, playing, tx, loadPhotos, freePhotos, prepare, paint };
+  return { keepWindow, playing, tx, loadPhotos, freePhotos, closeMedia, prepare, paint };
 }

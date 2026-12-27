@@ -8,13 +8,15 @@ import { CJK, loadImg, useFont } from '/web/engine/files.js';
 import { arcColor, colorsOf } from '/web/engine/colors.js';
 import { arcPos, ISLAND_DOTS, legBetween, SEG, slerp, toVec } from '/web/engine/geo.js';
 import { layout } from '/web/engine/layout.js';
+import { lerp } from '/web/engine/math.js';
 import { STAMP_AT } from '/web/engine/stamps.js';
 import { THEMES } from '/web/engine/themes.js';
 import { ISLANDS } from '/web/islands.js';
 import { VIDEO_TEXT } from '/web/lang/video.js';
 import { enterOf, frameOf, FULL_FADE, LIGHTS, LOOKS, outroSeconds, timing } from '/web/shared.js';
 
-const FLAGS = '/node_modules/flag-icons/flags/4x3/';
+const FLAGS = '/node_modules/flag-icons/flags/4x3/',
+  TELL = 0.6; // Part of the stay after which a hidden name is told.
 
 /** Reads projects into `film`. */
 export function projectReader(film, parts) {
@@ -27,6 +29,7 @@ export function projectReader(film, parts) {
       lightSize,
       superSample,
       sharpenMap,
+      begin,
       buildCountry,
       findCountry,
     } = parts,
@@ -59,6 +62,7 @@ export function projectReader(film, parts) {
     }
     dress(look, film.light !== 'day');
     film.trip = project;
+    film.still = false;
     // Pictures of the project that was open before.
     for (const key of film.photoCache.keys())
       if (JSON.parse(key)[0] !== project.id) film.photoCache.delete(key);
@@ -142,6 +146,9 @@ export function projectReader(film, parts) {
       if (beat) toBeat(leg, beat, leg.t2 - planned);
       leg.out = leg.t2 - 0.15;
       leg.runs = fullRuns(leg);
+      // "Guess where": the name of a new place comes only after some of its photos.
+      leg.told = show.guess && !stops.slice(0, i).some(q => q.to === b.to) ? lerp(leg.t1, leg.t2, TELL) : 0;
+      leg.stampAt = Math.max(leg.t1 + STAMP_AT, leg.told);
       km += leg.km;
       at = leg.t2;
       film.legs.push(leg);
@@ -161,10 +168,12 @@ export function projectReader(film, parts) {
     film.abroad = [...new Set(stops.filter(s => s.code !== home).map(s => s.code))];
     film.places = new Set(stops.map(s => s.to).filter(c => c !== base)).size;
     const route = q => [q.a.to, q.b.to].sort().join();
-    let n = 0;
+    let n = 0,
+      part; // Of a video made of several projects, web/studio/trip/year-video.js.
     for (const leg of legs) {
       if (leg.a.to === base) n++;
-      leg.trip = Math.max(1, n);
+      part = leg.b.part ?? part;
+      leg.trip = part ?? Math.max(1, n);
       leg.next = legs.find(q => q.i > leg.i && q.by === leg.by && route(q) === route(leg));
     }
   }
@@ -253,6 +262,7 @@ export function projectReader(film, parts) {
     placeTags();
     buildMap();
     film.stamps.clear();
+    begin();
     return info();
   }
 
@@ -278,7 +288,7 @@ export function projectReader(film, parts) {
         t2: leg.t2,
         by: leg.by,
         pops: leg.pops,
-        ...(stamped && { stamp: leg.t1 + STAMP_AT }),
+        ...(stamped && { stamp: leg.stampAt }),
         ...ambient(leg.b.sound),
       })),
       clips: film.legs.flatMap(leg =>

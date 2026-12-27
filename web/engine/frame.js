@@ -4,11 +4,15 @@ import { arcPos } from '/web/engine/geo.js';
 import { clamp, lerp, overlap, ramp, sramp, flyEase } from '/web/engine/math.js';
 import { markerRoom } from '/web/engine/pins.js';
 
+/** Where a leg goes, as the viewer knows it at time `t`: a name that is still to be guessed has no flag either. */
+const asShown = (leg, t) => (t < leg.told ? { ...leg.b, city: '?', code: '' } : leg.b);
+
 /** Puts the other parts together into frames. */
 export function frameDrawing(
   film,
   {
     placeCamera,
+    preview,
     gl,
     scene,
     cam,
@@ -20,7 +24,7 @@ export function frameDrawing(
     stamp,
     label,
     hud,
-    arc,
+    arcs,
     covered,
     vehicleBoxes,
     pill,
@@ -28,6 +32,8 @@ export function frameDrawing(
     VEHICLES,
     photos,
     outro,
+    hidesAll,
+    settled,
     pillWidth,
     project,
   },
@@ -35,6 +41,16 @@ export function frameDrawing(
   /** Draws the frame at time `t`. */
   function draw(t) {
     const { legs, ctx, stops, introEnd } = film;
+    // The last seconds are one picture. A preview may still wait for a frame of a video in it.
+    if (!preview && film.still && settled(t)) return;
+    film.still = settled(t);
+    film.drawn = null;
+    ctx.restore();
+    ctx.save(); // Drawing state of the previous frame must not leak into this one.
+    ctx.setTransform(film.renderScale, 0, 0, film.renderScale, 0, 0);
+    ctx.globalAlpha = 1;
+    ctx.imageSmoothingQuality = 'high';
+    if (hidesAll(t)) return outro(t);
     placeCamera(t);
     for (const c of film.countries) {
       let o = 0;
@@ -60,25 +76,21 @@ export function frameDrawing(
       }
     }
     gl.render(scene, cam);
-    film.drawn = null;
-    ctx.restore();
-    ctx.save(); // Drawing state of the previous frame must not leak into this one.
-    ctx.setTransform(film.renderScale, 0, 0, film.renderScale, 0, 0);
-    ctx.globalAlpha = 1;
-    ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(gl.domElement, 0, 0, film.stage.width, film.stage.height);
+    // The same picture as on `ctx` so far. Reading that one back makes phones wait, so the preview does without.
+    const globe = preview ? gl.domElement : ctx.canvas;
     bg.filter = 'none';
     // Underlay with the current frame: the blurred edges are transparent and would show the previous one.
-    bg.drawImage(ctx.canvas, 0, 0, bl.width, bl.height);
-    bg.filter = 'blur(9px)';
-    bg.drawImage(ctx.canvas, 0, 0, bl.width, bl.height);
+    bg.drawImage(globe, 0, 0, bl.width, bl.height);
+    bg.filter = preview ? 'blur(4.5px)' : 'blur(9px)';
+    bg.drawImage(globe, 0, 0, bl.width, bl.height);
     ctx.save();
     ctx.globalCompositeOperation = 'screen';
     ctx.globalAlpha = film.theme.bloom;
     ctx.drawImage(bl, 0, 0, film.stage.width, film.stage.height);
     ctx.restore();
     const world2d = 1 - sramp(t, film.outroStart, film.outroStart + 0.5 / film.outroPace);
-    islandLabels();
+    islandLabels(t);
     shade(t);
     if (film.empty) {
       const a = sramp(t, 0.3, 0.9);
@@ -88,14 +100,15 @@ export function frameDrawing(
       return;
     }
     if (world2d > 0) {
-      for (const leg of legs)
-        arc(
+      arcs(
+        legs.map(leg => [
           leg,
           flyEase(ramp(t, leg.t0, leg.t1)),
           lerp(1, 0.5, sramp(t, leg.t2, leg.t2 + 0.8)) *
             world2d *
             (leg.next ? 1 - sramp(t, leg.next.t0, leg.next.t0 + 0.3) : 1),
-        );
+        ]),
+      );
       const ride = cur ? sramp(t, cur.t0, cur.t0 + 0.25) * (1 - sramp(t, cur.t1 - 0.05, cur.t1 + 0.25)) : 0;
       const first =
         t < legs[0].t1
@@ -104,7 +117,7 @@ export function frameDrawing(
       const tags = legs
         .filter(leg => t >= leg.t0 && t <= leg.t2 + 0.8)
         .map(leg => ({
-          L: leg,
+          s: asShown(leg, t),
           a:
             sramp(t, leg.t0 + leg.fly * 0.5, leg.t0 + leg.fly * 0.72) *
             (1 - sramp(t, leg.t2 + 0.2, leg.t2 + 0.5)) *
@@ -114,10 +127,7 @@ export function frameDrawing(
         }));
       const blocks = []; // What covers small names: the vehicle and the name plates.
       if (ride > 0) for (const box of vehicleBoxes(cur, kp)) blocks.push({ box, a: ride });
-      for (const [s, a, below] of [
-        [stops[0], first, legs[0].from],
-        ...tags.map(q => [q.L.b, q.a, q.below]),
-      ]) {
+      for (const [s, a, below] of [[stops[0], first, legs[0].from], ...tags.map(q => [q.s, q.a, q.below])]) {
         const box = pill(s, a, below);
         if (box) blocks.push({ box, a });
       }
@@ -137,12 +147,12 @@ export function frameDrawing(
           sramp(t, leg.t0 + leg.fly * 0.5, leg.t0 + leg.fly * 0.72) *
           (1 - sramp(t, leg.t2 + 0.2, leg.t2 + 0.6)) *
           world2d;
-        pin(leg.b, t, a, t >= leg.t1);
+        pin(asShown(leg, t), t, a, t >= leg.t1);
       }
       if (cur && film.hidden !== 'vehicle') VEHICLES[cur.by](cur, kp, ride);
       for (const leg of legs) photos(leg, t);
       for (const leg of legs) stamp(leg, t);
-      for (const q of tags) label(q.L.b, q.a, q.below);
+      for (const q of tags) label(q.s, q.a, q.below);
     }
     hud(t);
     outro(t);

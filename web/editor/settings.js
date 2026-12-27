@@ -1,12 +1,14 @@
 // Languages of the video, and the settings window.
 import { relang } from '/web/app.js';
 import { LOOK, lookOfPage, useStyle } from '/web/editor/page-look.js';
+import { draw } from '/web/editor/panels.js';
 import { LANGS_KEY, pairNow, state, update } from '/web/editor/state.js';
 import { LANGS, mark, setLang, t as T, uiLang } from '/web/i18n.js';
 import { VIDEO_TEXT } from '/web/lang/video.js';
 import { VIDEO_LANGS, videoLangs } from '/web/shared.js';
 import { missingNames } from '/web/studio/trip/place-names.js';
 import { $, $$, dialog } from '/web/studio/base.js';
+import { trying } from '/web/studio/trying.js';
 import { updates } from '/web/studio/updates.js';
 import { webSettings, wireWebSettings } from '/web/studio/web-page.js';
 
@@ -80,6 +82,9 @@ export async function settings() {
           `<p class="note"${mark('ver.now', { v: updates.version })}></p><p>` +
           `<button class="btn" id="checknow"${mark('ver.check')}></button></p>`
         : '') +
+      `<div class="row"><span${mark('set.trying')}></span>` +
+      `<button class="sw" id="trying" role="switch" aria-checked="${trying.on}"${mark('set.trying', null, 'i18n-label')}></button></div>` +
+      `<p class="note"${mark('set.tryingNote')}></p>` +
       (window.WEB ? webSettings() : '') +
       `<div class="foot">` +
       (state.project
@@ -126,6 +131,11 @@ export async function settings() {
             pressed();
           }),
       );
+      d.querySelector('#trying').onclick = e => {
+        trying.on = !trying.on;
+        e.currentTarget.setAttribute('aria-checked', trying.on);
+        if (state.project) draw();
+      };
       if (updates.version) {
         d.querySelector('#auto').onclick = e => {
           updates.auto = !updates.auto;

@@ -50,8 +50,13 @@ const KEYS = [
     'keys.tabs',
     key => openTab(TABS[key - 1]),
   ],
-  [['ctrl+z'], ['Ctrl', 'Z'], 'keys.undo', () => step(state.undo, state.redo)],
-  [['ctrl+y', 'ctrl+shift+z'], ['Ctrl', 'Y'], 'keys.redo', () => step(state.redo, state.undo)],
+  [['ctrl+z'], ['Ctrl', 'Z'], 'keys.undo', () => state.tab !== 'watch' && step(state.undo, state.redo)],
+  [
+    ['ctrl+y', 'ctrl+shift+z'],
+    ['Ctrl', 'Y'],
+    'keys.redo',
+    () => state.tab !== 'watch' && step(state.redo, state.undo),
+  ],
   [['ctrl+s'], ['Ctrl', 'S'], 'keys.save', async () => (await save()) && say('save.saved', {}, 2000)],
   [['?', 'shift+?'], ['?'], 'keys.show', () => showKeys()],
 ];

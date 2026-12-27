@@ -68,8 +68,7 @@ export const exportActs = {
   async fit(v) {
     const pid = state.project.id;
     // The length is known only when the last edit is in the preview.
-    while (state.engine && state.project && (working || again !== null))
-      await new Promise(r => setTimeout(r, 50));
+    while (state.project && (working || again !== null)) await new Promise(r => setTimeout(r, 50));
     if (!state.events || state.project?.id !== pid) return;
     // An ending that an earlier fit shortened gets its own length back first.
     const own = fitted.id === pid && state.project.outro?.duration === fitted.now ? fitted.own : null,

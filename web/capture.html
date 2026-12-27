@@ -49,6 +49,8 @@
       window.vehicleAt = engine.vehicleAt;
       window.hide = engine.hide;
       window.GPU = engine.gpu;
+      // Whoever opened this page calls it before closing: the memory is free at once.
+      window.finish = engine.dispose;
       engine.renderAt(0);
       window.READY = true;
       if (send)
@@ -57,7 +59,7 @@
           draw: window.draw,
           events: window.EVENTS,
           gpu: engine.gpu[0],
-        });
+        }).finally(engine.dispose);
     </script>
   </body>
 </html>

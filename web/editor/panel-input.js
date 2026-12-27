@@ -94,7 +94,7 @@ $('#panel').oninput = e => {
   if (path[0] === 'cap')
     return update(
       () => {
-        stop().media[state.pic].caption[path[1]] = v;
+        (stop().media[state.pic].caption ??= {})[path[1]] = v;
       },
       { key: b + state.sel + '.' + state.pic, panel: false },
     );

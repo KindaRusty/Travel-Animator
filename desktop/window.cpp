@@ -87,7 +87,8 @@ static bool StartServer(int port, const fs::path& exeDir) {
     PROCESS_INFORMATION pi{};
     std::wstring cmd = L"\"" + (in / L"node.exe").wstring() + L"\" server.js";
     const std::wstring app = (in / L"app").wstring();
-    const BOOL ok = CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, TRUE, CREATE_NO_WINDOW | CREATE_SUSPENDED, nullptr,
+    // DETACHED_PROCESS: no console at all. CREATE_NO_WINDOW would start a conhost.exe beside it.
+    const BOOL ok = CreateProcessW(nullptr, cmd.data(), nullptr, nullptr, TRUE, DETACHED_PROCESS | CREATE_SUSPENDED, nullptr,
                                    app.c_str(), &si, &pi);
     if (log != INVALID_HANDLE_VALUE) CloseHandle(log);
     if (!ok) return false;

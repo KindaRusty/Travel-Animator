@@ -1,5 +1,7 @@
 // Reads and writes just enough of the MP4 format: writes H.264 + AAC files, finds the picture and sound
 // tracks of an uploaded video.
+import { fault } from '../shared.js';
+
 const text = s => Uint8Array.from(s, c => c.charCodeAt(0));
 const u16 = (...v) => Uint8Array.from(v.flatMap(x => [(x >> 8) & 255, x & 255]));
 const u32 = (...v) => {
@@ -23,7 +25,9 @@ const box = (name, ...parts) => {
 };
 const full = (name, flags, ...parts) => box(name, u32(flags), ...parts);
 const zeros = n => new Uint8Array(n);
-const MATRIX = u32(0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000);
+const MATRIX = u32(0x10000, 0, 0, 0, 0x10000, 0, 0, 0, 0x40000000),
+  /** A quarter to the right, for pictures `height` high. */
+  UPRIGHT = height => u32(0, 0x10000, 0, 0xffff0000, 0, 0, height * 65536, 0, 0x40000000);
 
 /** Length-prefixed MPEG-4 descriptor. */
 const descriptor = (tag, ...parts) => {
@@ -56,15 +60,20 @@ function nalUnits(d) {
   if (from >= 0) out.push(d.subarray(from));
   return out;
 }
-/** Collects encoded chunks and builds the file; the header comes first so players can start at once. */
+/**
+ * Collects encoded chunks and builds the file; the header comes first so players can start at once. With `lying` set,
+ * the pictures were turned a quarter to the left, and players turn them back, as with a video filmed on a phone.
+ */
 export class Mp4Writer {
   constructor({ width, height, fps, sampleRate }) {
     Object.assign(this, { width, height, fps, sampleRate });
+    this.lying = false;
     this.parts = [];
     this.pending = [];
     this.pendingBytes = 0;
     this.bytes = 0;
     this.colors = [1, 1, 1]; // BT.709
+    this.wholeRange = false; // Brightness from 0 to 255 instead of 16 to 235: phones differ.
     this.video = { sizes: [], offsets: [], keys: [], config: null };
     this.audio = { sizes: [], offsets: [], config: null };
   }
@@ -73,6 +82,10 @@ export class Mp4Writer {
     chunk.copyTo(data);
     const space = track === this.video && meta?.decoderConfig?.colorSpace;
     if (space?.matrix === 'smpte170m') this.colors = [6, 6, 6];
+    if (space?.fullRange) this.wholeRange = true;
+    // Some chips make the picture a little smaller; players then enlarge it to the size of the track.
+    if (track === this.video && meta?.decoderConfig?.codedWidth)
+      this.coded = [meta.decoderConfig.codedWidth, meta.decoderConfig.codedHeight];
     const config = meta?.decoderConfig?.description;
     if (config && !track.config)
       track.config = ArrayBuffer.isView(config)
@@ -126,7 +139,7 @@ export class Mp4Writer {
   addAudio(chunk, meta) {
     this.push(this.audio, chunk, meta);
   }
-  #track(id, track, { scale, step, entry, handler, media, w = 0, h = 0, volume = 0 }) {
+  #track(id, track, { scale, step, entry, handler, media, w = 0, h = 0, matrix = MATRIX, volume = 0 }) {
     const n = track.sizes.length,
       ms = Math.round((n * step * 1000) / scale);
     return base =>
@@ -137,7 +150,7 @@ export class Mp4Writer {
           3,
           u32(0, 0, id, 0, ms, 0, 0),
           u16(0, id - 1, volume, 0),
-          MATRIX,
+          matrix,
           u32(w * 65536, h * 65536),
         ),
         box(
@@ -164,8 +177,10 @@ export class Mp4Writer {
   /** The finished file. */
   finish() {
     this.flush();
-    const { width, height, video, audio, fps, sampleRate } = this;
-    if (!video.config || !audio.config) throw new Error('mp4: missing codec configuration');
+    const { video, audio, fps, sampleRate, lying } = this,
+      [width, height] = lying ? [this.height, this.width] : [this.width, this.height];
+    if (!video.config || !audio.config)
+      throw Object.assign(fault('e.encode', { error: 'no codec configuration' }), { encoder: true });
     const tracks = [
       this.#track(1, video, {
         scale: fps * 512,
@@ -174,18 +189,19 @@ export class Mp4Writer {
         media: full('vmhd', 1, zeros(8)),
         w: width,
         h: height,
+        ...(lying && { matrix: UPRIGHT(height) }),
         entry: box(
           'avc1',
           zeros(6),
           u16(1),
           zeros(16),
-          u16(width, height),
+          u16(...(this.coded || [width, height])),
           u32(0x480000, 0x480000, 0),
           u16(1),
           zeros(32),
           u16(24, 0xffff),
           box('avcC', video.config),
-          box('colr', text('nclx'), u16(...this.colors), zeros(1)),
+          box('colr', text('nclx'), u16(...this.colors), Uint8Array.of(this.wholeRange ? 0x80 : 0)),
         ),
       }),
       this.#track(2, audio, {

@@ -43,13 +43,13 @@ export async function pollJob() {
     state.exportsInfo = r;
     drawFor(r.job);
     const on = r.job && ['queued', 'running'].includes(r.job.status);
-    if (state.tab === 'export') {
+    if (state.tab === 'export' || state.tab === 'watch') {
       if (on && before === r.job.status && $('#job .bar')) $('#job').innerHTML = jobHtml();
       else draw();
     }
     if (!on) {
       if (r.job && ['queued', 'running'].includes(was) && r.job.status === 'done')
-        say('job.finished', {}, 8000);
+        if (state.tab !== 'watch') say('job.finished', {}, 8000);
       return;
     }
     await new Promise(q => setTimeout(q, 900));

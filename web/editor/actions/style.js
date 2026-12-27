@@ -6,18 +6,21 @@ import { draw } from '/web/editor/panels.js';
 import { seek, setPlay } from '/web/editor/preview.js';
 import { state, update } from '/web/editor/state.js';
 import { thumbOf } from '/web/editor/timeline.js';
-import { enterOf, FONTS, isVideo, lookOf, MAX_OUTRO_PHOTOS, problem, useLook } from '/web/shared.js';
+import { enterOf, isVideo, lookOf, MAX_OUTRO_PHOTOS, problem, useLook } from '/web/shared.js';
 import { dialog, say } from '/web/studio/base.js';
 import { measure, moodsFor, useMood } from '/web/studio/photos/mood.js';
 import { dropStyle, keepStyle, myStyles, wearStyle } from '/web/studio/my-styles.js';
 import { colorsFrom, hues } from '/web/studio/photos/palette.js';
 
 /** Pixels of all photos, made small so that every one counts the same. */
-async function photoColors() {
-  const data = [];
-  for (const { m } of allMedia().slice(0, 60)) {
+export async function photoColors() {
+  const data = [],
+    addresses = allMedia()
+      .slice(0, 60)
+      .map(({ m }) => thumbOf(m)); // All now: the project may be closed meanwhile.
+  for (const address of addresses) {
     const im = new Image();
-    im.src = thumbOf(m);
+    im.src = address;
     await im.decode().catch(() => {});
     if (!im.naturalWidth) continue;
     const g = new OffscreenCanvas(32, 32).getContext('2d', { willReadFrequently: true });
@@ -65,14 +68,13 @@ export const styleActs = {
     say('mine.done', { name });
   },
   wearstyle(name) {
-    const kept = myStyles().find(s => s.name === name),
-      builtin = FONTS.some(f => f.name === kept?.style.font);
+    const kept = myStyles().find(s => s.name === name);
     if (!kept) return;
     // A later version may have dropped something the style needs.
     const trial = structuredClone(state.project);
-    wearStyle(trial, kept, builtin);
+    wearStyle(trial, kept);
     if (problem(trial) && !problem(state.project)) return say('mine.old');
-    update(p => wearStyle(p, kept, builtin), { at: 'photo' });
+    update(p => wearStyle(p, kept), { at: 'photo' });
   },
   dropstyle(name) {
     dropStyle(name);

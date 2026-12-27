@@ -56,7 +56,7 @@ after(async () => {
 });
 
 /** Creates a project and opens the drawing page; `errors` collects page errors. */
-async function open([start, stops]) {
+async function open([start, stops], show = {}, prepare = () => {}) {
   const place = k => {
     const [name, code, lat, lon] = PLACES[k];
     return { id: k, name: { vi: name, en: name }, code, lat, lon };
@@ -66,6 +66,7 @@ async function open([start, stops]) {
   p.places = Object.fromEntries([start, ...stops.map(s => s.to)].map(k => [k, place(k)]));
   p.start = start;
   p.stops = stops;
+  Object.assign(p.show, show);
   assert.equal((await srv.api('/api/projects/' + p.id, 'PUT', p)).status, 200);
   const page = await browser.newPage(),
     errors = [],
@@ -76,6 +77,7 @@ async function open([start, stops]) {
       }),
     );
   crash.catch(() => {});
+  await prepare(page);
   await page.goto(`${srv.base}/web/capture.html?src=${encodeURIComponent('/api/projects/' + p.id)}&lang=vi`);
   await Promise.race([page.waitForFunction('window.READY === true', { timeout: 200000 }), crash]);
   return { page, errors, ev: await page.evaluate(() => window.EVENTS) };
@@ -391,3 +393,65 @@ test('every format has its size and shows the vehicle; the tall one stays the sa
   assert.deepEqual(errors, []);
   await page.close();
 });
+
+test(
+  '"Guess where" hides the name of a new place until later, and never in the numbers',
+  { timeout: 200000 },
+  async () => {
+    const { page, errors, ev } = await open(SEVEN, { guess: true });
+    const words = t =>
+      page.evaluate(t => {
+        const said = [],
+          own = CanvasRenderingContext2D.prototype.fillText;
+        CanvasRenderingContext2D.prototype.fillText = function (s, ...at) {
+          said.push(s);
+          return own.call(this, s, ...at);
+        };
+        window.frame(t, 0.1);
+        CanvasRenderingContext2D.prototype.fillText = own;
+        return said;
+      }, t);
+    const place = PLACES.han[0],
+      [L] = ev.legs,
+      early = await words(L.t1 + (L.t2 - L.t1) * 0.4),
+      late = await words(L.t1 + (L.t2 - L.t1) * 0.8);
+    assert.ok(early.includes('?') && !early.some(s => s.includes(place)), early.join());
+    assert.ok(late.includes(place) && !late.includes('?'), late.join());
+    assert.deepEqual(errors, []);
+    await page.close();
+  },
+);
+test(
+  'which map of the globe is opened: the large one only where it is needed',
+  { timeout: 300000 },
+  async () => {
+    const globes = async (trip, start) => {
+      const got = [],
+        { page } = await open(trip, {}, async p => {
+          await p.evaluateOnNewDocument(start);
+          p.on('request', r => got.push(/assets\/(.*earth\w+)\.webp/.exec(r.url())?.[1]));
+        });
+      // The same trip once more as a preview.
+      const forVideo = got.splice(0).filter(Boolean);
+      await page.evaluate(async () => {
+        const { createEngine } = await import('/web/engine.js'),
+          src = new URLSearchParams(location.search).get('src'),
+          engine = await createEngine(document.createElement('canvas'), { quality: 0.6 });
+        await engine.setProject(await (await fetch(src)).json(), 'vi');
+        engine.dispose();
+      });
+      await page.close();
+      return { forVideo, forPreview: got.filter(Boolean) };
+    };
+    const home = ['han', [S('hue', 'train')]],
+      abroad = ['han', [S('par', 'plane')]];
+    assert.deepEqual(await globes(home, () => {}), { forVideo: ['earth16k'], forPreview: ['earth4k'] });
+    // The sharp parts of the map end before Europe.
+    assert.deepEqual((await globes(abroad, () => {})).forPreview, ['earth4k', 'half/earth16k']);
+    // Phones with little memory would be closed by the system.
+    assert.deepEqual(await globes(abroad, () => (window.LITE = true)), {
+      forVideo: ['earth4k'],
+      forPreview: ['earth4k'],
+    });
+  },
+);

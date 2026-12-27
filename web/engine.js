@@ -7,9 +7,11 @@ import { countryShapes } from '/web/engine/countries.js';
 import { drawingTools } from '/web/engine/draw.js';
 import { endingScreen } from '/web/engine/ending.js';
 import { frameDrawing } from '/web/engine/frame.js';
+import { fail } from '/web/engine/files.js';
 import { loadWorld } from '/web/engine/geo.js';
 import { mapTexts } from '/web/engine/hud.js';
 import { clamp, KEEP } from '/web/engine/math.js';
+import { pointedAt } from '/web/engine/pointed.js';
 import { PAGE, STAGES } from '/web/engine/stage.js';
 import { mediaLoader } from '/web/engine/media.js';
 import { placeMarkers } from '/web/engine/pins.js';
@@ -76,6 +78,9 @@ function emptyFilm(canvas, quality) {
     flags: {},
     photoCache: new Map(),
     onFrame: null, // Called when a video frame arrives.
+    still: false, // The picture on `out` is that of the ending, which moves no more.
+    lost: false, // The graphics chip has dropped its pictures.
+    onLost: null, // Called when that happens.
     // For tests: skips one layer, and tells the heading a vehicle was drawn with.
     hidden: '',
     drawn: null,
@@ -83,16 +88,30 @@ function emptyFilm(canvas, quality) {
 }
 
 /**
- * Builds the renderer on canvas `out`; the returned object draws one project frame by frame. `rough` = begin with small
- * map files, and change to the sharp ones as they arrive: for a preview whose files come over the network.
+ * Builds the renderer on canvas `out`; the returned object draws one project frame by frame. `rough` = the first picture
+ * does not wait for the sharp maps and the fine borders: for a preview on a phone or on the website. `format` = that
+ * of the first project, which spares a change of size.
  */
-export async function createEngine(out, { quality = 1, rough = false } = {}) {
-  const film = emptyFilm(out, quality),
+export async function createEngine(out, { quality = 1, rough = false, format = 'tall' } = {}) {
+  let tellLost = null;
+  const film = emptyFilm(out, quality);
+  film.stage = STAGES[format];
+  film.onLost = () => {
+    film.lost = true;
+    tellLost?.();
+  };
+  const scene = createScene(film, quality, rough),
     [parts, world, worldFlat] = await Promise.all([
-      createScene(film, quality, rough),
+      scene,
       rough ? null : loadWorld('10m'),
       loadWorld('50m'),
-    ]);
+    ]).catch(e => {
+      scene.then(
+        s => s.closeScene(),
+        () => {},
+      ); // Browsers allow only a few globes.
+      throw e;
+    });
   Object.assign(film, { world: world || worldFlat, worldFlat });
   // Each part takes what it needs from the ones before it.
   for (const part of [
@@ -115,6 +134,8 @@ export async function createEngine(out, { quality = 1, rough = false } = {}) {
   /** Draws the frame at time `t`. */
   function renderAt(t) {
     if (!film.trip) return;
+    // Never a black picture in a video.
+    if (film.lost && quality === 1) throw fail('e.encode', { error: 'the graphics chip was reset' });
     t = clamp(t, 0, film.duration);
     draw(t);
     keepWindow(t, playing(t));
@@ -124,6 +145,7 @@ export async function createEngine(out, { quality = 1, rough = false } = {}) {
     const { width, height } = film.stage,
       fine = superSample() * q;
     film.renderScale = q;
+    film.still = false;
     out.width = Math.round(width * q);
     out.height = Math.round(height * q);
     gl.setSize(width * fine, height * fine, false);
@@ -157,6 +179,30 @@ export async function createEngine(out, { quality = 1, rough = false } = {}) {
     onFrame: f => {
       film.onFrame = f;
     },
+    /** `f` is called when the pictures of the globe are gone: only a new engine can draw them again. */
+    onLost: f => {
+      tellLost = f;
+      if (film.lost) f(); // Before anybody listened.
+    },
+    /** Ends this engine and frees its memory. The canvas keeps its last picture. */
+    dispose() {
+      film.trip = film.onFrame = tellLost = bordersCame = null;
+      parts.closeMedia();
+      parts.closeScene();
+      // The canvas stays in the page, and through its shadows it would hold the photos and the borders.
+      for (const k of ['shadowBlur', 'shadowOffsetY']) delete film.ctx[k];
+      Object.assign(film, {
+        stops: [],
+        legs: [],
+        countries: [],
+        thumbs: [],
+        bgImage: null,
+        world: null,
+        worldFlat: null,
+      });
+      film.stamps.clear();
+    },
+    pointed: pointedAt(film),
     /** `f` is called when finer borders are there: they show once the project is set again. */
     onBorders: f => {
       bordersCame = f;
@@ -166,6 +212,7 @@ export async function createEngine(out, { quality = 1, rough = false } = {}) {
     vehicleAt: parts.vehicleAt,
     hide: v => {
       film.hidden = v || '';
+      film.still = false;
     },
   };
 }

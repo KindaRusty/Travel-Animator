@@ -8,6 +8,7 @@ import { THEMES } from '/web/engine/themes.js';
 import { locale, t as T, uiLang } from '/web/i18n.js';
 import { LOOKS, textIn } from '/web/shared.js';
 import { ART } from '../art.js';
+import { trying } from '../trying.js';
 import { api, esc, guard, say } from '../base.js';
 import { country } from './maps.js';
 import { missingNames } from './place-names.js';
@@ -83,7 +84,8 @@ function filmOf(projects, year, look, world, worldFlat) {
 async function trips(list) {
   // A project that cannot be read is left out; its card tells the reason when it is opened.
   const read = await Promise.allSettled(list.map(p => api('/api/projects/' + p.id))),
-    projects = read.map(r => r.value).filter(p => p?.stops.length),
+    // One made of the others (web/editor/from-trips.js) would count them twice.
+    projects = read.map(r => r.value).filter(p => p?.stops.length && !p.joined),
     off = new Set(JSON.parse(localStorage.getItem(OUT) || '[]'));
   for (const id of off) if (!projects.some(p => p.id === id)) off.delete(id);
   if (off.size === projects.length) off.clear();
@@ -99,7 +101,7 @@ export async function totals(list) {
 let look = 'night',
   year = null; // null = all of them.
 /** The page with the map of all projects; trips can be left out, and the picture saved. */
-export async function mapPage(box, list) {
+export async function mapPage(box, list, makeVideo) {
   const head = `<div class="pagehead"><h1>${T('mymap.title')}</h1></div>`;
   box.innerHTML = head + `<p class="note">${T('globe.loading')}</p>`;
   const { projects, off } = await trips(list);
@@ -156,7 +158,11 @@ export async function mapPage(box, list) {
     ['a4', 'phone']
       .map(k => `<button class="btn" data-save="${k}" data-icon="download">${T('poster.' + k)}</button>`)
       .join('') +
-    `</div></div></div>`;
+    `</div>` +
+    (trying.on && projects.length > 1
+      ? `<button class="btn wide" id="mapvideo" data-icon="play">${T('mymap.video')}</button>`
+      : '') +
+    `</div></div>`;
   const paint = () => {
     localStorage.setItem(OUT, JSON.stringify([...off]));
     // Shrunk here: browsers shrink a large canvas on the page roughly.
@@ -197,6 +203,13 @@ export async function mapPage(box, list) {
     if (!off.delete(id) && chosen().length > 1) off.add(id); // One trip has to stay.
     paint();
   };
+  const video = box.querySelector('#mapvideo');
+  if (video)
+    video.onclick = guard(async () => {
+      const from = chosen(),
+        times = new Set(from.map(yearOf)); // One year for all of them, or none to speak of.
+      await makeVideo(from, times.size === 1 ? [...times][0] : null);
+    });
   for (const b of box.querySelectorAll('[data-save]'))
     b.onclick = guard(async () => {
       const what = b.dataset.save,

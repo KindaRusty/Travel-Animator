@@ -1,6 +1,6 @@
 // Choices of look, photo frame, entrance, marker and stamp, with real pictures.
 import { allMedia, fold, foldOnPhone, press, toggle } from '/web/editor/controls.js';
-import { show, working } from '/web/editor/preview.js';
+import { again, show, wake, working } from '/web/editor/preview.js';
 import { state } from '/web/editor/state.js';
 import { t as T } from '/web/i18n.js';
 import {
@@ -95,9 +95,9 @@ export function lookPanel() {
 }
 const SHAPES = ['none', ...Object.keys(STAMPS)];
 const swatchCache = new Map();
-/** Puts real thumbnails into the style choices. */
+/** Puts real thumbnails into the style choices that can be seen: drawing them takes a phone most of a second. */
 export function fillSwatches() {
-  if (!$('#panel [data-sw]') || !state.engine || !state.events || working || state.playing) return;
+  if (!state.project || !state.events || !$$('#panel [data-sw]').some(im => im.offsetParent)) return;
   const key = JSON.stringify([
     state.project.id,
     state.project.style,
@@ -108,6 +108,9 @@ export function fillSwatches() {
   ]);
   let sw = swatchCache.get(key);
   if (!sw) {
+    // The engine still has the project from before the edit, or something else to do; it calls again.
+    if (working || again !== null || state.playing) return;
+    if (!state.engine) return wake(); // It calls again.
     sw = state.engine.swatches({
       frames: Object.keys(FRAMES),
       pins: Object.keys(PINS),

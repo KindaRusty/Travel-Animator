@@ -46,7 +46,7 @@ export const uploadNote = (key, vars, k) => {
 };
 export const looksVideo = f => /^video\//.test(f.type) || /\.(mp4|mov|m4v)$/i.test(f.name);
 /** Converts if needed, checks and uploads one file; returns the media entry for the project. */
-export async function uploadOne(f, label, pid, signal) {
+async function uploadOne(f, label, pid, signal) {
   const video = looksVideo(f);
   uploadNote('up.preparing', { name: label }, 0);
   let body = f;
@@ -55,6 +55,9 @@ export async function uploadOne(f, label, pid, signal) {
     if (f.size > 500 * 2 ** 20) throw fault('up.videoBig');
   } else {
     body = await toJpeg(f);
+  }
+  // The server inside the page opens every photo anyway.
+  if (!video && !window.WEB && !window.TA) {
     const probe = await createImageBitmap(body, { resizeWidth: 32 }).catch(() => {
       throw fault('up.badImage');
     });
@@ -81,4 +84,30 @@ export async function uploadOne(f, label, pid, signal) {
   if (!video) return item;
   const clip = { start: 0, len: Math.min(4, r.dur), sound: false };
   return { ...item, kind: 'video', dur: r.dur, w: r.w, h: r.h, hasAudio: r.hasAudio, clip };
+}
+/**
+ * Uploads several files, two photos at a time but videos one by one. Resolves with the media entries, in the order of the
+ * files and with gaps where `failed(file, error)` was called.
+ */
+export async function uploadAll(files, pid, signal, failed) {
+  const got = [];
+  let next = 0,
+    videos = Promise.resolve();
+  const lane = async () => {
+    while (next < files.length && !signal.aborted) {
+      const k = next++,
+        f = files[k],
+        go = () => signal.aborted || uploadOne(f, `${f.name} (${k + 1}/${files.length})`, pid, signal);
+      try {
+        const item = await (looksVideo(f) ? (videos = videos.catch(() => {}).then(go)) : go());
+        if (item !== true) got[k] = item;
+      } catch (e) {
+        if (e.name === 'AbortError') return;
+        console.warn(f.name, e);
+        failed(f, e);
+      }
+    }
+  };
+  await Promise.all(window.LITE ? [lane()] : [lane(), lane()]); // LITE: little memory, web/local/boot.js.
+  return got;
 }

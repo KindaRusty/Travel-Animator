@@ -5,56 +5,15 @@ import assert from 'node:assert/strict';
 import { photoInfo, dateInName, readExif } from '../web/studio/photos/photo-info.js';
 import { measure, best } from '../web/studio/photos/photo-pick.js';
 import { groupPhotos, joinSame, far, likelyWay } from '../web/studio/photos/photo-groups.js';
+import { joinTrips } from '../web/studio/trip/year-video.js';
+import { intoPlan, placeOn } from '../web/studio/photos/to-plan.js';
 import { fitLength } from '../web/studio/trip/fit-length.js';
 import { hues, colorsFrom } from '../web/studio/photos/palette.js';
 import { zip, unzip, crc32 } from '../web/studio/files/zip.js';
-import { pacer, LEVELS } from '../web/studio/pace.js';
+import { pacer, pictureClock, soundClock, LEVELS } from '../web/studio/pace.js';
 import { newProject, problem, timing } from '../web/shared.js';
+import { exif } from './helpers.js';
 
-/** An Exif block with a date and a place, in either byte order. */
-function exif({
-  date = '2026:10:03 09:15:30',
-  lat = [21, 1, 42.6],
-  lon = [105, 51, 15.1],
-  south,
-  west,
-  little,
-}) {
-  const d = new DataView(new ArrayBuffer(400)),
-    u16 = (at, v) => d.setUint16(at, v, little),
-    u32 = (at, v) => d.setUint32(at, v, little),
-    str = (at, s) => [...s].forEach((c, i) => d.setUint8(at + i, c.charCodeAt(0)));
-  const entry = (at, tag, type, count, value) => {
-    u16(at, tag);
-    u16(at + 2, type);
-    u32(at + 4, count);
-    if (type === 2 && count <= 4) str(at + 8, value);
-    else u32(at + 8, value);
-  };
-  str(0, little ? 'II' : 'MM');
-  u16(2, 42);
-  u32(4, 8);
-  u16(8, 2);
-  entry(10, 0x8769, 4, 1, 60);
-  entry(22, 0x8825, 4, 1, 100);
-  u16(60, 1);
-  entry(62, 0x9003, 2, 20, 200);
-  str(200, date);
-  u16(100, 4);
-  entry(102, 1, 2, 2, south ? 'S' : 'N');
-  entry(114, 2, 5, 3, 240);
-  entry(126, 3, 2, 2, west ? 'W' : 'E');
-  entry(138, 4, 5, 3, 280);
-  for (const [at, list] of [
-    [240, lat],
-    [280, lon],
-  ])
-    list.forEach((v, i) => {
-      u32(at + i * 8, Math.round(v * 100));
-      u32(at + i * 8 + 4, 100);
-    });
-  return new Uint8Array(d.buffer);
-}
 const jpeg = block => {
   const head = new Uint8Array([0xff, 0xd8, 0xff, 0xe1, (block.length + 8) >> 8, (block.length + 8) & 255]);
   return new Blob([head, 'Exif\0\0', block, new Uint8Array([0xff, 0xda, 0, 2])]);
@@ -276,6 +235,28 @@ test('a project file opens again; a file that is not one says so', async () => {
   if (cut) await assert.rejects(cut.get('media/\u1ea3nh.jpg').blob());
 });
 
+test('the picture runs evenly beside a sound whose time moves in steps', () => {
+  const clock = soundClock(),
+    screen = 1 / 90,
+    late = 0.12; // The sound begins a little after the picture.
+  let time = 0,
+    most = 0;
+  const seen = new Set();
+  for (let now = screen; now < 10; now += screen) {
+    const sound = Math.floor(Math.max(0, now - late) / 0.17) * 0.17,
+      next = clock(time, screen, sound);
+    if (now > 1) {
+      assert.ok(next >= time - 0.03, 'it does not jump back');
+      most = Math.max(most, Math.abs(next - (now - late)));
+    }
+    time = next;
+    seen.add(Math.floor(time * 30));
+  }
+  assert.ok(most < 0.09, `it stays with the sound: ${most}`);
+  assert.ok(seen.size > 285, `every picture is shown: ${seen.size} of 300`);
+  assert.equal(clock(3, screen, 8), 8, 'far apart: at once');
+  assert.ok(Math.abs(clock(3, screen, null) - 3 - screen) < 1e-9);
+});
 test('the preview gets coarser on a slow machine, finer on a fast one, and does not flicker', () => {
   const play = (p, seconds, n) => Array.from({ length: n }, () => p.frame(seconds)).filter(v => v !== null);
   const slow = pacer(0);
@@ -288,6 +269,133 @@ test('the preview gets coarser on a slow machine, finer on a fast one, and does 
   assert.deepEqual(play(between, 0.05, 10), [2]);
   assert.deepEqual(play(between, 1 / 60, 500), [], 'the level that was too slow is not tried again');
   assert.deepEqual(play(pacer(0), 1 / 60, 500), []);
+  assert.deepEqual(play(pacer(1), 1 / 30, 90), [0], 'the rate of the video is enough');
   assert.equal(pacer(NaN).level, 0);
   assert.equal(pacer(99).level, LEVELS.length - 1);
+});
+test('on every screen the preview draws 30 evenly spaced pictures per second', () => {
+  for (const rate of [60, 90, 120, 144]) {
+    const due = pictureClock(),
+      drawn = [];
+    let before = 5;
+    for (let i = 1; i <= rate * 10; i++) {
+      const now = 5 + i / rate + Math.sin(i * 7.3) * 0.0001; // No screen is quite even.
+      if (due(now, now - before)) drawn.push(now);
+      before = now;
+    }
+    assert.ok(Math.abs(drawn.length - 300) <= 2, `${rate}: ${drawn.length}`);
+    for (let i = 1; i < drawn.length; i++) {
+      const gap = drawn[i] - drawn[i - 1];
+      assert.ok(Math.abs(gap - 1 / 30) < 0.9 / rate, `${rate}: ${gap}`);
+    }
+  }
+});
+test('several trips become one, in the order of their dates', () => {
+  const town = (id, code, lat, lon) => ({ id, name: { en: id }, code, lat, lon }),
+    hanoi = town('hanoi', 'VN', 21.03, 105.85),
+    trip = (name, start, stops) => ({
+      ...newProject(name, start, ['en']),
+      places: Object.fromEntries([start, ...stops.map(s => s.at)].map(p => [p.id, p])),
+      stops: stops.map(({ at, date = '', photos = 1, by = 'train' }) => ({
+        to: at.id,
+        by,
+        date,
+        media: Array.from({ length: photos }, (_, i) => ({ file: `i-${i}.jpg` })),
+      })),
+    });
+  const hue = town('hue', 'VN', 16.46, 107.6),
+    paris = town('paris', 'FR', 48.86, 2.35),
+    lyon = town('lyon', 'FR', 45.76, 4.84),
+    // The start of this one has another id and lies a little off, but it is the same town.
+    autumn = trip('Autumn', { ...hanoi, id: 'other', lat: 21.05 }, [{ at: hue, date: '2026-10-01' }]),
+    spring = trip('Spring', hanoi, [
+      { at: hue, date: '2026-02-01' },
+      { at: hanoi, date: '2026-02-03', photos: 0 },
+    ]),
+    summer = trip('Summer', paris, [{ at: lyon, date: '2026-07-01' }]);
+  const { start, legs, trips } = joinTrips([autumn, spring, summer]);
+  assert.equal(start, hanoi);
+  // To Paris and home again nobody wrote down a way: it is flown, without photos.
+  assert.deepEqual(
+    legs.map(l => [l.place.name.en, l.by, l.pictures.length]),
+    [
+      ['hue', 'train', 1],
+      ['hanoi', 'train', 0],
+      ['paris', 'plane', 0],
+      ['lyon', 'train', 1],
+      ['hanoi', 'plane', 0],
+      ['hue', 'train', 1],
+    ],
+  );
+  assert.deepEqual(
+    trips.map(p => p.name),
+    ['Spring', 'Summer', 'Autumn'],
+  );
+  assert.deepEqual(
+    legs.map(l => l.part),
+    [1, 1, 2, 2, 3, 3],
+  );
+  const long = trip(
+    'Long',
+    hanoi,
+    Array.from({ length: 50 }, (_, i) => ({ at: town(`t${i}`, 'VN', 10 + i / 5, 106), photos: i % 5 })),
+  );
+  const short = joinTrips([long]).legs;
+  assert.equal(short.length, 30);
+  assert.equal(short.at(-1).place.id, 't49');
+  // Paris is left out: from Hanoi to Lyon it is no train any more.
+  const [few] = joinTrips([
+    trip('Few', hanoi, [
+      { at: paris, date: '2026-01-01', by: 'plane' },
+      ...Array.from({ length: 30 }, (_, i) => ({ at: i % 2 ? hue : lyon, photos: 3 })),
+    ]),
+  ]).legs;
+  assert.deepEqual([few.place, few.by], [lyon, 'plane']);
+});
+test('photos find their stops in a trip that was planned before', () => {
+  const at = (lat, lon) => ({ lat, lon }),
+    hanoi = at(21.03, 105.85),
+    hue = at(16.46, 107.59),
+    danang = at(16.07, 108.21),
+    hoian = at(15.88, 108.33),
+    nhatrang = at(12.24, 109.19),
+    plan = (...stops) => ({
+      start: hanoi,
+      stops: stops.map(([place, d]) => ({ place, date: d ? on(d) : '' })),
+    }),
+    on = d => `2026-04-${String(d).padStart(2, '0')}`,
+    where = (p, ...groups) =>
+      intoPlan(
+        groups.map(([place, d]) => ({ place, date: d ? on(d) : '' })),
+        p,
+      ).map(s => (s.home ? 'home' : s.stop >= 0 ? s.stop : `new ${s.at}`));
+  const trip = plan([hue, 1], [danang, 3], [hue, 6], [hanoi, 8]);
+  assert.deepEqual(where(trip, [hanoi, 1], [hue, 2], [danang, 4], [hue, 6], [hanoi, 8]), [
+    'home',
+    0,
+    1,
+    2,
+    3,
+  ]);
+  assert.deepEqual(where(trip, [hue, 5]), [0], 'the second visit has not begun');
+  assert.deepEqual(where(trip, [danang, 0]), [1]);
+  assert.deepEqual(where(plan([danang, 3], [hoian, 4]), [hoian, 3]), [1], 'the town next to it');
+  assert.deepEqual(where(plan([danang, 3], [hoian, 0]), [hoian, 5]), [1]);
+  // The way home, when only one of the two days is known.
+  assert.deepEqual(where(plan([hue, 1], [hanoi, 0]), [hanoi, 8]), [1]);
+  assert.deepEqual(where(plan([hue, 0], [hanoi, 8]), [hanoi, 1], [hanoi, 8]), ['home', 1]);
+  // Photos from before the trip, when somebody wants them after all.
+  assert.equal(intoPlan([{ place: hanoi, date: on(1) }], trip)[0].at, 0);
+  // New places go where the day says, or between the stops around them.
+  assert.deepEqual(where(trip, [nhatrang, 4], [hue, 6]), ['new 2', 2]);
+  assert.deepEqual(where(trip, [nhatrang, 7]), ['new 3']);
+  assert.deepEqual(where(trip, [nhatrang, 9]), ['new 4']);
+  const open = plan([hue, 0], [danang, 0], [hanoi, 0]);
+  assert.deepEqual(where(open, [hue, 0], [nhatrang, 0], [danang, 0]), [0, 'new 1', 1]);
+  assert.deepEqual(where(open, [nhatrang, 0], [danang, 0]), ['new 1', 1]);
+  const { stops } = trip;
+  assert.equal(placeOn(on(4), stops), danang);
+  assert.equal(placeOn('2026-03-20', stops), null);
+  assert.equal(placeOn('2026-09-01', stops), null, 'long after the trip');
+  assert.equal(placeOn('', stops), null);
 });

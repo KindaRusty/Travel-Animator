@@ -175,11 +175,18 @@ export function endingScreen(
     }
     return plan;
   }
+  const OPAQUE = 1.2, // On the clock of the ending, `u` below: its background is there,
+    SETTLED = 3.2; // and the last of 6 photos has arrived.
+  const clockAt = t => (t - film.outroStart) * film.outroPace;
+  /** Whether nothing below the ending can be seen any more. */
+  const hidesAll = t => !film.bgImage && clockAt(t) >= OPAQUE;
+  /** Whether nothing in the ending moves any more. */
+  const settled = t => hidesAll(t) && clockAt(t) >= SETTLED;
   /** Draws the ending screen. */
   function outro(t) {
     const { outroOptions, bgImage, theme, ctx, legs, colors } = film,
       { width, height } = film.stage;
-    const u = (t - film.outroStart) * film.outroPace;
+    const u = clockAt(t);
     if (u <= 0.5) return;
     const type = outroOptions.bg?.type || 'auto',
       ca = outroOptions.bg?.a || '#10233f',
@@ -198,7 +205,7 @@ export function endingScreen(
         ? '#ffffff'
         : undefined
       : theme.outro.ink || '#14161c';
-    const b = sramp(u, 0.5, 1.2);
+    const b = sramp(u, 0.5, OPAQUE);
     ctx.save();
     ctx.globalAlpha = b;
     if (bgImage) {
@@ -370,5 +377,5 @@ export function endingScreen(
       });
     ctx.restore();
   }
-  return { outro, buildMap };
+  return { outro, hidesAll, settled, buildMap };
 }

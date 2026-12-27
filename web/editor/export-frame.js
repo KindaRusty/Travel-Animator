@@ -1,15 +1,29 @@
 // Draws an export inside the app: a hidden frame with web/capture.html, which sends its pictures to the server. The
 // server asks for it with `draw` in the job (server/page-drawing.js) and does without it when nothing arrives.
+import { restNow } from '/web/editor/preview.js';
 import { api } from '/web/studio/base.js';
 
 let frame = null,
-  drawing = null;
+  drawing = null,
+  awake = null; // The computer does not go to sleep meanwhile.
+const letSleep = () => {
+  awake?.then(lock => lock?.release());
+  awake = null;
+};
+const stayAwake = () => {
+  letSleep();
+  awake = navigator.wakeLock?.request('screen').catch(() => null);
+};
+// Browsers take the lock back whenever the page is hidden.
+document.addEventListener('visibilitychange', () => frame && !document.hidden && stayAwake());
 function stop() {
   frame?.remove();
+  letSleep();
   frame = drawing = null;
 }
 function open(job, i) {
   stop();
+  restNow(); // Two globes at once take a gigabyte. The preview comes back when it is needed.
   drawing = `${job.id}/${i}`;
   frame = document.createElement('iframe');
   // Not display:none: browsers may stop drawing in such a frame.
@@ -26,6 +40,7 @@ function open(job, i) {
   });
   frame.src = `${location.protocol}//${host}/web/capture.html?${query}`;
   document.body.append(frame);
+  stayAwake();
 }
 let following = null;
 /** Follows a job until it ends, also when another project is opened meanwhile. */

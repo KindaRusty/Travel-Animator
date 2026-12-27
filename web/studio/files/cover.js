@@ -19,6 +19,7 @@ async function withPage(id, lang, draw) {
     }
     return await draw(page);
   } finally {
+    frame.contentWindow?.finish?.();
     frame.remove();
   }
 }

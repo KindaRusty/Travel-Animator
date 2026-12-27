@@ -1,12 +1,14 @@
 // The studio page: puts the parts of web/editor/ together, opens projects, and handles the top bar and shortcuts.
+import '/web/editor/hold.js';
 import '/web/editor/panel-input.js';
 import '/web/editor/scrub.js';
 import '/web/editor/shortcuts.js';
 import { pollJob } from '/web/editor/export-job.js';
 import { LOOK, useStyle } from '/web/editor/page-look.js';
 import { draw, TABS } from '/web/editor/panels.js';
-import { boot, rebuild, refresh, setPlay } from '/web/editor/preview.js';
+import { boot, bootEarly, rebuild, refresh, setPlay } from '/web/editor/preview.js';
 import { dirty, nothingToSave, save, status } from '/web/editor/save.js';
+import { firstLook, watchTap } from '/web/editor/watch.js';
 import { langs } from '/web/editor/settings.js';
 import { split } from '/web/editor/split.js';
 import { openState, state, step, update } from '/web/editor/state.js';
@@ -15,6 +17,7 @@ import { home } from '/web/home/home.js';
 import { apply, LANGS, locale, mark, setLang, t as T, uiLang } from '/web/i18n.js';
 import { $, $$, api, dialog, guard, say, toastText } from '/web/studio/base.js';
 import { upText } from '/web/studio/photos/upload.js';
+import { trying } from '/web/studio/trying.js';
 
 $('#name').oninput = e => {
   if (e.target.value.trim())
@@ -42,6 +45,7 @@ $('#lang').onclick = e => {
 };
 // Phones: a tap on the video enlarges it over the settings, a second tap goes back.
 $('#phone').onclick = () => {
+  if (state.tab === 'watch') return watchTap();
   if (matchMedia('(max-width: 620px)').matches) $('#editor').classList.toggle('big');
 };
 $('#export').onclick = () => {
@@ -56,6 +60,7 @@ $('#back').onclick = guard(async () => {
 });
 $('#saved').onclick = guard(async () => {
   await save();
+  if (!state.project) return;
   const times = await api(`/api/projects/${state.project.id}/history`);
   const v = await dialog(
     `<div class="in"><h2${mark('hist.title')}></h2>` +
@@ -81,11 +86,21 @@ $('#saved').onclick = guard(async () => {
   }
 });
 
-/** Opens one project in the editor, at a tab of the side panel when one is named. */
+/** Opens one project in the editor, at a tab of the side panel when one is named; "watch" is a new trip as a video. */
 async function edit(id, tab) {
   setPlay(false);
-  openState(await api('/api/projects/' + id));
-  if (TABS.includes(tab)) state.tab = tab;
+  bootEarly();
+  $('#editor').inert = true;
+  try {
+    const project = await api('/api/projects/' + id);
+    setPlay(false); // It may have been started again meanwhile.
+    openState(project);
+  } finally {
+    $('#editor').inert = !state.project;
+  }
+  const watch = tab === 'watch' && trying.on;
+  $('#editor').classList.remove('big');
+  if (watch || TABS.includes(tab)) state.tab = tab;
   clearTimeline();
   nothingToSave();
   $('#home').hidden = true;
@@ -100,8 +115,11 @@ async function edit(id, tab) {
   $('#wait').hidden = false;
   $('#pp').disabled = true;
   pollJob();
+  if (watch) await firstLook();
   await boot();
-  if (state.project?.id === id) await rebuild('sel');
+  if (state.project?.id !== id) return;
+  await rebuild(watch ? 0 : 'sel');
+  if (watch && state.project?.id === id && state.tab === 'watch') setPlay(true);
 }
 /**
  * Changes the page language: redraws text in place, leaving the project, playback, uploads and export alone.
@@ -142,6 +160,8 @@ const route = guard(async () => {
   // "#/name" or "#/name/style"; without the slash it is a page of web/home/.
   const [page, id, tab] = location.hash.slice(1).split('/');
   if (tab) history.replaceState(null, '', '#/' + id);
+  // Left with the back button while a dialog of the project was open: it has nothing to work on any more.
+  if (state.project && $('#dlg').open) $('#dlg').close();
   if (dirty && state.project) await save();
   try {
     await (!page && id ? edit(id, tab) : home());

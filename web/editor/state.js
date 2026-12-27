@@ -75,6 +75,7 @@ export function update(fn, { key = '', at = 'sel', panel = true, video = true } 
   fn(state.project);
   if (state.project === was) {
     const after = legEnds();
+    if (String([...after]) !== String([...ends])) delete was.sample; // It is somebody's own trip now.
     for (const s of state.project.stops)
       if (ends.has(s.id) && ends.get(s.id) !== after.get(s.id)) delete s.via;
   } // A changed origin or destination no longer matches the bent route.
@@ -97,11 +98,12 @@ function changed({ at = 'sel', panel = true, video = true } = {}) {
     if (id !== state.project.start && !state.project.stops.some(s => s.to === id))
       delete state.project.places[id];
   tidyOutro();
+  // Before the panel, which draws no thumbnails while the engine is behind.
+  if (video) refresh(at);
+  else retune();
   if (panel) draw();
   else buttons();
   saveSoon();
-  if (video) refresh(at);
-  else retune();
   track();
 }
 /** Removing a photo or leg also removes it from the photos chosen for the ending screen. */

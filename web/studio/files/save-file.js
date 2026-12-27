@@ -53,8 +53,8 @@ export async function sharePicture(name, blob) {
     if (!window.TA.shareSaved(await saveToPhone(name, blob, 'image/jpeg'), name)) throw fault('e.gallery');
     return;
   }
-  // Closing the share menu is no error.
+  // Closing the share menu is no error, nor is a second press while it opens.
   await navigator.share(sharing(name, blob)).catch(e => {
-    if (e.name !== 'AbortError') throw e;
+    if (!['AbortError', 'InvalidStateError'].includes(e.name)) throw e;
   });
 }

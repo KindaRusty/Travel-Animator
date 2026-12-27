@@ -10,7 +10,7 @@ import { $, $$, clamp, guard } from '/web/studio/base.js';
 // Dragging anywhere scrubs; a click without dragging works as before. At most one draw per browser frame.
 const route0 = $('#route'),
   xIn = clientX => clientX - $('#track').getBoundingClientRect().left;
-const ready = () => state.events && state.engine && !working && knots.length > 1;
+const ready = () => state.events && !working && knots.length > 1;
 let scrub = null,
   skipClick = false;
 /** Seeks to the time under horizontal position `x`. */

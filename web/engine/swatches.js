@@ -148,7 +148,7 @@ export function swatchPictures(
     }
     film.theme = theme;
     film.colors = colors;
-    dress(Object.hasOwn(LOOKS, film.trip.style.look) ? film.trip.style.look : 'night');
+    dress(Object.hasOwn(LOOKS, film.trip.style.look) ? film.trip.style.look : 'night', film.light !== 'day');
     for (const id of pins) out.pins[id] = picture(ctx => pinPicture(ctx, id, at.code));
     for (const id of stamps) out.stamps[id] = picture(ctx => shapePicture(ctx, id));
     for (const id of frames) out.frames[id] = picture(ctx => framePicture(ctx, id, at.cards[0], at.city));

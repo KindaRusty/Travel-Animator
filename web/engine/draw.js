@@ -15,6 +15,7 @@ export function drawingTools(film, { cam, preview, inPage, project }) {
   for (const k of ['shadowBlur', 'shadowOffsetY']) {
     const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, k);
     Object.defineProperty(film.ctx, k, {
+      configurable: true, // The preview may start again on the same canvas.
       get() {
         return d.get.call(this) / film.renderScale;
       },
@@ -65,18 +66,49 @@ export function drawingTools(film, { cam, preview, inPage, project }) {
       ? [left, top, right - left, bottom - top]
       : [0, 0, film.stage.width, film.stage.height];
   }
-  /** Draws the flight arc of a leg up to fraction `k`. */
-  function arc(leg, k, a) {
-    const { ctx } = film;
-    if (k <= 0 || a <= 0 || film.hidden === 'line') return;
+  /** The points of a leg up to fraction `k`, and where they are on screen; null behind the globe. */
+  function lineOf(leg, k) {
     const n = k * SEG,
       N = Math.floor(n),
       pts = leg.pts.slice(0, N + 1);
     if (n > N) pts.push({ v: arcPos(leg, k), c: leg.pts[N].c });
-    const spots = pts.map(q => (visible(q.v) ? project(q.v) : null)),
-      area = lineArea(spots);
-    if (!area) return; // Nothing of this line is on screen.
-    lg.clearRect(...area);
+    return { leg, pts, spots: pts.map(q => (visible(q.v) ? project(q.v) : null)) };
+  }
+  /** Draws the lines [leg, fraction, opacity]. */
+  function arcs(list) {
+    if (film.hidden === 'line') return;
+    list = list.filter(([, k, a]) => k > 0 && a > 0);
+    if (!preview) {
+      for (const [leg, k, a] of list) {
+        const line = lineOf(leg, k),
+          area = lineArea(line.spots);
+        if (!area) continue; // Nothing of this line is on screen.
+        lg.clearRect(...area);
+        trace(line);
+        glow(area, a);
+      }
+      return;
+    }
+    // The glow is most of the work, so the preview makes one for all lines of the same opacity: the present one, and
+    // those behind it.
+    const shades = new Map();
+    for (const [leg, k, a] of list) {
+      const shade = a.toFixed(2);
+      if (!shades.has(shade)) shades.set(shade, []);
+      shades.get(shade).push(lineOf(leg, k));
+    }
+    for (const [a, all] of shades) {
+      const lines = all.filter(line => lineArea(line.spots)),
+        area = lines.length && lineArea(lines.flatMap(line => line.spots));
+      if (!area) continue;
+      lg.clearRect(...area);
+      lines.forEach(trace);
+      glow(area, +a);
+    }
+  }
+  const FEWER = 4; // Pieces of a line that the preview draws as one.
+  /** Draws a line on the layer. */
+  function trace({ leg, pts, spots }) {
     lg.lineCap = 'round';
     const kind = leg.way.line,
       rail = kind === 'rail',
@@ -85,7 +117,20 @@ export function drawingTools(film, { cam, preview, inPage, project }) {
     let prev = null,
       line = [];
     for (const [i, p] of spots.entries()) {
-      if (solid && p && prev) {
+      if (solid && preview) {
+        // One color, or that of the piece.
+        if (i % FEWER === 0 && i < spots.length - 1) {
+          lg.strokeStyle =
+            kind === 'arc' ? pts[Math.min(i + 2, pts.length - 1)].c : lineColor(film.colors, kind);
+          lg.beginPath();
+          let on = false;
+          for (const q of spots.slice(i, i + FEWER + 1)) {
+            if (q) on ? lg.lineTo(q.x, q.y) : lg.moveTo(q.x, q.y);
+            on = !!q;
+          }
+          lg.stroke();
+        }
+      } else if (solid && p && prev) {
         lg.strokeStyle = kind === 'arc' ? pts[i].c : lineColor(film.colors, kind);
         lg.beginPath();
         lg.moveTo(prev.x, prev.y);
@@ -113,7 +158,11 @@ export function drawingTools(film, { cam, preview, inPage, project }) {
       stroke('#14222e', 3, [16, 12], 'butt'); // Center line.
     else if (kind === 'sea') stroke(film.colors.sea, 7, [30, 20], 'butt');
     else if (kind === 'walk') stroke(film.colors.road, 11, [0.1, 22], 'round'); // Dots.
-    const [x, y, w, h] = area,
+  }
+  /** Puts the layer on the picture, with its glow. */
+  function glow(area, a) {
+    const { ctx } = film,
+      [x, y, w, h] = area,
       from = area.map(v => v * film.renderScale),
       small = area.map(v => v / 4);
     sg.clearRect(...small);
@@ -188,7 +237,7 @@ export function drawingTools(film, { cam, preview, inPage, project }) {
     ctx.drawImage(film.flags[code], x, y, w, h);
     ctx.restore();
   }
-  const pillWidth = s => measure(s.city, 38, 600) + 48 + (film.show.flags ? 56 : 0);
+  const pillWidth = s => measure(s.city, 38, 600) + 48 + (film.show.flags && s.code ? 56 : 0);
   /** Draws a rounded name tag. */
   function pill(s, a, below = 0) {
     // Box of the name plate, or null when it is not shown.
@@ -207,7 +256,7 @@ export function drawingTools(film, { cam, preview, inPage, project }) {
     const q = pill(s, a, below);
     if (!q) return;
     const [x, y] = q,
-      fl = film.show.flags ? 56 : 0,
+      fl = film.show.flags && s.code ? 56 : 0,
       w = q[2] - x,
       h = PILL;
     ctx.save();
@@ -219,20 +268,23 @@ export function drawingTools(film, { cam, preview, inPage, project }) {
     ctx.roundRect(x, y, w, h, 34);
     ctx.fill();
     ctx.stroke();
-    if (film.show.flags) flag(s.code, x + 24, y + 19, 40);
+    if (fl) flag(s.code, x + 24, y + 19, 40);
     text(s.city, x + 24 + fl, y + 48, 38, 600, { align: 'left', shadow: 0, color: theme.pill.ink });
     ctx.restore();
   }
   /** Lines are drawn no finer than the picture they end up in. */
   function sizeLayer(width, height) {
-    // The glow is drawn at a quarter of the size.
-    for (const c of [bl, soft]) {
-      c.width = Math.ceil(film.stage.width / 4);
-      c.height = Math.ceil(film.stage.height / 4);
+    // The glow is drawn at a quarter of the size, that of the globe in the preview at an eighth.
+    for (const [c, part] of [
+      [bl, preview ? 8 : 4],
+      [soft, 4],
+    ]) {
+      c.width = Math.ceil(film.stage.width / part);
+      c.height = Math.ceil(film.stage.height / part);
     }
     layer.width = width;
     layer.height = height;
     lg.setTransform(film.renderScale, 0, 0, film.renderScale, 0, 0);
   }
-  return { bg, bl, sizeLayer, label, arc, pill, pillWidth, measure, text, visible, flag };
+  return { bg, bl, sizeLayer, label, arcs, pill, pillWidth, measure, text, visible, flag };
 }

@@ -29,11 +29,13 @@ const paint = (source, w, h, quality, turn) => {
   drawTurned(c, source, turn);
   return jpeg(c, quality);
 };
-/** A smaller JPEG copy, turned upright. */
-export async function shrink(blob, side, quality = 0.85) {
+/** A smaller JPEG copy of an opened picture. */
+export const smaller = (im, side, quality = 0.85) => paint(im, ...fit(im.width, im.height, side), quality);
+/** The same of a file, turned upright. */
+export async function shrink(blob, side, quality) {
   const im = await createImageBitmap(blob);
   try {
-    return await paint(im, ...fit(im.width, im.height, side), quality);
+    return await smaller(im, side, quality);
   } finally {
     im.close();
   }
@@ -300,6 +302,16 @@ export function closeReaders() {
     }
 }
 
+/** Lets go of the frames of the preview. */
+export function forgetFrames() {
+  for (const [k, r] of readers)
+    if (k.startsWith('t,')) {
+      r.close(fault('e.noFrame'));
+      readers.delete(k);
+    }
+  for (const [k, set] of sets) if (set.size === 't') sets.delete(k); // An export needs its own.
+}
+
 // Frames of the ranges used lately, kept in memory; phones decode one video at a time.
 const sets = new Map();
 let turn = Promise.resolve();
@@ -311,7 +323,7 @@ export function frame(key, load, clip, size, n, own) {
     id = [key, clip.start, clip.len, size, side].join();
   let set = sets.get(id);
   if (!set) {
-    set = { bytes: 0, frames: [] };
+    set = { size, bytes: 0, frames: [] };
     for (let i = 0; i < count; i++) {
       const slot = {};
       slot.done = new Promise((ok, no) => Object.assign(slot, { ok, no }));

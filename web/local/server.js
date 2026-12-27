@@ -1,6 +1,7 @@
 // The studio's server inside the page, for the Android app: same addresses and answers as server/.
 // Requests arrive from web/local/sw.js; files live in the browser's private storage.
 import {
+  formatOf,
   problemInfo,
   fault,
   note,
@@ -190,7 +191,10 @@ async function duplicateProject(from, name) {
 }
 
 // ───────── files ─────────
-const MAX_PHOTO = 3200;
+const MAX_PHOTO = 3200,
+  THUMB = 420,
+  LARGE = 6e5, // Bytes; the preview opens smaller photos themselves.
+  BIG_THUMB = 1100; // Enough for the preview (web/engine/media.js) and for the poster of a video.
 async function upload(id, kind, body, signal) {
   await load(id);
   const rules = uploadKind(kind);
@@ -207,16 +211,22 @@ async function upload(id, kind, body, signal) {
       throw bad('e.badAudio');
     });
   }
+  const thumbs = [];
   if (kind === 'image') {
-    // Phone cameras make 12 to 200 megapixels; keep what the video can use.
     const im = await createImageBitmap(body).catch(() => {
       throw bad('e.format');
     });
-    const side = Math.max(im.width, im.height);
-    im.close();
-    if (side > MAX_PHOTO) {
-      body = await media.shrink(body, MAX_PHOTO, 0.92);
-      ext = 'jpg';
+    try {
+      // Phone cameras make 12 to 200 megapixels; keep what the video can use.
+      if (Math.max(im.width, im.height) > MAX_PHOTO) {
+        body = await media.smaller(im, MAX_PHOTO, 0.92);
+        ext = 'jpg';
+      }
+      // Opening a large photo again takes a phone most of a second.
+      thumbs.push([false, await media.smaller(im, THUMB)]);
+      if (isLarge('.' + ext, body)) thumbs.push([true, await media.smaller(im, BIG_THUMB)]);
+    } finally {
+      im.close();
     }
   }
   if (kind === 'video') {
@@ -227,8 +237,16 @@ async function upload(id, kind, body, signal) {
   }
   const file = `${kind[0]}-${uid().replaceAll('-', '').slice(0, 12)}.${ext}`;
   await write(at(id, 'media', file), body);
+  try {
+    for (const [big, made] of thumbs) await write(thumbAt(id, file, big), made);
+  } catch (e) {
+    console.warn('small photo', e); // thumbnail() makes it again.
+  }
   if (signal.aborted) {
     await remove(at(id, 'media', file));
+    for (const [big] of thumbs) await remove(thumbAt(id, file, big));
+    // The project may have been deleted meanwhile: these files made its folder anew.
+    if (!(await read(at(id, 'project.json')))) await remove(at(id));
     return {};
   }
   return { file, ...info };
@@ -240,21 +258,34 @@ async function mediaFile(id, file) {
   if (!found) throw bad('e.noFile', 404);
   return found;
 }
+/** Whether the preview gets a smaller copy of a photo. Other files than JPEG may be transparent in places. */
+const isLarge = (file, { size }) => size > LARGE && /\.jpe?g$/.test(file);
+/** Where the small picture of a photo is kept, or of the frame of a video at `start`. */
+const thumbAt = (id, file, big, start = null) =>
+  at(id, 'thumb', `${file}${start === null ? '' : '-' + Math.round(start * 10)}${big ? '-big' : ''}.jpg`);
 async function thumbnail(id, file, query) {
   const start = +query.get('s') || 0,
     big = query.has('big'),
-    cached = at(
-      id,
-      'thumb',
-      `${file}${isClip(file) ? `-${Math.round(start * 10)}${big ? '-big' : ''}` : ''}.jpg`,
-    );
+    side = big ? BIG_THUMB : THUMB,
+    cached = thumbAt(id, file, big, isClip(file) ? start : null);
   const old = await read(cached);
   if (old) return old;
   const src = await mediaFile(id, file);
-  const made = isClip(file) ? await media.poster(src, start, big ? 1100 : 420) : await media.shrink(src, 420);
+  if (big && !isClip(file)) {
+    if (!isLarge(file, src)) return src;
+    // A photo from before these were kept: itself for now, so that nobody waits, and the small one for the next time.
+    spare = spare.then(quiet).then(async () => {
+      if (!(await read(cached))) await write(cached, await media.shrink(src, side));
+    });
+    spare = spare.catch(e => console.warn('small photo', e));
+    return src;
+  }
+  const made = isClip(file) ? await media.poster(src, start, side) : await media.shrink(src, side);
   await write(cached, made);
   return made;
 }
+let spare = Promise.resolve();
+const quiet = () => new Promise(ok => setTimeout(ok, 1500));
 /** Faces in a photo, found by Android or by the browser: [left, top, right, bottom] fractions of the upright picture. */
 async function findFaces(id, file) {
   if (isClip(file || '')) throw bad('e.noPhoto', 404);
@@ -288,6 +319,7 @@ function frameRequest(id, file, query) {
   if (!clipOK(clip)) throw bad('e.badClip');
   return [`${id}/${file}`, () => mediaFile(id, file), clip, size, n, side];
 }
+addEventListener('studio:rest', media.forgetFrames); // The preview rests: web/editor/preview.js.
 /** For the drawing page of an export: a frame by its address, as a picture instead of a JPEG. */
 window.clipFrame = async address => {
   const url = new URL(address, location.origin),
@@ -296,7 +328,7 @@ window.clipFrame = async address => {
 };
 
 // ───────── sound ─────────
-let worker;
+let worker, idle;
 const asked = new Map();
 /** Runs one job of web/mix.js in its worker; resolves with [left, right]. */
 function sound(job, args) {
@@ -306,6 +338,13 @@ function sound(job, args) {
       const { ok, no } = asked.get(id);
       asked.delete(id);
       pcm ? ok(pcm) : no(new Error(error));
+      // Its notes and noises are kept for the next job, but not forever.
+      clearTimeout(idle);
+      idle = setTimeout(() => {
+        if (asked.size) return;
+        worker.terminate();
+        worker = null;
+      }, 30000);
     };
   }
   return new Promise((ok, no) => {
@@ -327,17 +366,11 @@ function ambience(kind) {
   return loops.get(kind);
 }
 const mixes = new Map();
-/** The soundtrack of a timeline, or its `layers`; the 2 latest are kept. */
+/** The soundtrack of a timeline, or its `layers`. The page keeps those as a file; of the others the last one stays here. */
 async function mixAudio(project, events, layers = false) {
   const s = project.audio,
-    // Layers are the same at every volume.
-    key = JSON.stringify([
-      project.id,
-      events,
-      layers ? { ...s, musicVol: 0, sfxVol: 0, clipVol: s.clipVol !== 0 } : s,
-      layers,
-    ]);
-  if (!mixes.has(key)) {
+    key = JSON.stringify([project.id, events, s]);
+  if (layers || !mixes.has(key)) {
     const work = (async () => {
       const own = f => mediaFile(project.id, f).then(async b => media.decode(await b.arrayBuffer()));
       const clips = [];
@@ -369,9 +402,10 @@ async function mixAudio(project, events, layers = false) {
         },
       ]);
     })();
+    if (layers) return work; // 138 MB for two minutes.
+    mixes.clear();
     mixes.set(key, work);
     work.catch(() => mixes.delete(key));
-    for (const k of [...mixes.keys()].slice(0, -2)) mixes.delete(k);
   }
   return mixes.get(key);
 }
@@ -412,6 +446,7 @@ async function startJob(id, { langs, quality }) {
         const { file, duration } = await renderVideo({
           src: `/api/jobs/${job.id}/project`,
           lang: item.lang,
+          size: formatOf(project).size,
           quality,
           audio: ev => mixAudio(project, ev),
           signal: job.stop.signal,

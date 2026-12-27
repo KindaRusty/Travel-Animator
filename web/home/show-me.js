@@ -103,7 +103,7 @@ export async function showMe(entry, all) {
 
 let off = () => {};
 /** Lights the first visible element of `press` with `words` beside it, until the next press or key. */
-async function light(press, words) {
+export async function light(press, words) {
   off();
   const start = performance.now(),
     // There, but not on a screen as small as this one.

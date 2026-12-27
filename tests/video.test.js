@@ -179,3 +179,37 @@ test('phone app: finds every picture of a turned video for the decoder', { timeo
   // Whatever it cannot read is left to the video player.
   assert.equal(await pictureTrack(new Blob(['not a video at all'])), null);
 });
+test('a video encoded on its side tells players to turn it back', async () => {
+  const { Mp4Writer, pictureTrack } = await import('../web/local/mp4.js'),
+    piece = (n, type = 'key') => ({
+      byteLength: n,
+      type,
+      copyTo: to => to.fill(7),
+    }),
+    made = async (lying, colorSpace, coded) => {
+      const out = new Mp4Writer({ width: 1080, height: 1920, fps: 30, sampleRate: 48000 });
+      out.lying = lying;
+      out.addVideo(piece(40), {
+        decoderConfig: { description: Uint8Array.of(1, 100, 0, 40, 255, 224, 0), colorSpace, ...coded },
+      });
+      out.addVideo(piece(9, 'delta'));
+      out.addAudio(piece(5), { decoderConfig: { description: Uint8Array.of(17, 144) } });
+      const file = out.finish(),
+        text = Buffer.from(await file.arrayBuffer()).toString('latin1');
+      return { ...(await pictureTrack(file)), range: text.charCodeAt(text.indexOf('nclx') + 10) >> 7 };
+    };
+  const upright = await made(false),
+    turned = await made(true, { fullRange: true }),
+    smaller = await made(true, {}, { codedWidth: 1920, codedHeight: 1072 });
+  assert.deepEqual([upright.turn, upright.config.codedWidth, upright.config.codedHeight], [0, 1080, 1920]);
+  assert.deepEqual([turned.turn, turned.config.codedWidth, turned.config.codedHeight], [90, 1920, 1080]);
+  assert.deepEqual([upright.range, turned.range], [0, 1]);
+  assert.equal(smaller.config.codedHeight, 1072); // Some chips round the size down.
+  assert.deepEqual(
+    turned.samples.map(q => [q.size, q.key]),
+    [
+      [40, true],
+      [9, false],
+    ],
+  );
+});

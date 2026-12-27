@@ -1,10 +1,12 @@
 // A finished trip to look at and to play with, for people who have none yet. Its pictures are drawn here, so there is
 // nothing to load and nobody to ask.
 import { openMade } from '/web/editor/photos.js';
+import { bootEarly } from '/web/editor/preview.js';
 import { pairNow } from '/web/editor/state.js';
 import { addLegs } from '/web/editor/stops.js';
 import { HANOI, LEGS, TITLE } from '/web/lang/sample.js';
 import { api, say, uid } from '/web/studio/base.js';
+import { canvas, jpeg } from '/web/studio/photos/jpeg.js';
 
 const WIDTH = 1200,
   HEIGHT = 900;
@@ -102,20 +104,20 @@ const PICTURES = {
 /** A drawing as a JPEG file. */
 async function photograph(name) {
   const picture = new Image(WIDTH, HEIGHT),
-    canvas = document.createElement('canvas');
+    [c, g] = canvas(WIDTH, HEIGHT);
   picture.src =
     'data:image/svg+xml,' +
     encodeURIComponent(
       `<svg xmlns="http://www.w3.org/2000/svg" width="${WIDTH}" height="${HEIGHT}" viewBox="0 0 120 90">${PICTURES[name]}</svg>`,
     );
   await picture.decode();
-  Object.assign(canvas, { width: WIDTH, height: HEIGHT });
-  canvas.getContext('2d').drawImage(picture, 0, 0);
-  return new Promise(ok => canvas.toBlob(ok, 'image/jpeg', 0.92));
+  g.drawImage(picture, 0, 0);
+  return jpeg(c, 0.92);
 }
 /** Makes the trip as a project like any other and opens it. */
 export async function sampleTrip() {
   say('sample.making', {}, 60000);
+  bootEarly();
   const langs = pairNow(),
     place = { ...HANOI, id: 'n-' + uid().slice(0, 8) },
     { id } = await api('/api/projects', 'POST', { name: TITLE[langs[0]], langs, place });
@@ -144,7 +146,7 @@ export async function sampleTrip() {
     }
     const p = await api('/api/projects/' + id);
     addLegs(p, legs, false);
-    Object.assign(p, { title: TITLE, stamp: { shape: 'round', ink: 'red' } });
+    Object.assign(p, { sample: true, title: TITLE, stamp: { shape: 'round', ink: 'red' } });
     p.style.pin = 'pin';
     await api('/api/projects/' + id, 'PUT', p);
   } catch (e) {

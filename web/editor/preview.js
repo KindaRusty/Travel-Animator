@@ -7,9 +7,9 @@ import { state, stop } from '/web/editor/state.js';
 import { fillSwatches } from '/web/editor/style-panel.js';
 import { head, marksel, ruler } from '/web/editor/timeline.js';
 import { errorText, t as T } from '/web/i18n.js';
-import { FORMATS, formatOf, frameOf } from '/web/shared.js';
+import { formatId, FORMATS, formatOf, frameOf } from '/web/shared.js';
 import { $, clamp, list, say } from '/web/studio/base.js';
-import { LEVELS, pacer } from '/web/studio/pace.js';
+import { LEVELS, pacer, pictureClock, soundClock } from '/web/studio/pace.js';
 
 /** Where to go after the next rebuild (null: no edit waits), and whether one is running. */
 export let again = null,
@@ -19,9 +19,11 @@ let refT,
 /** Rebuilds the preview soon, then jumps to `at`; with 'keep' it goes on playing. */
 export function refresh(at) {
   const played = at === 'keep' && (state.playing || goOn);
+  hurry = false;
+  again = at;
   setPlay(false);
   goOn = played;
-  again = at;
+  again = at; // Once more: stopping may have asked for another rebuild.
   clearTimeout(refT);
   refT = setTimeout(work, 180);
 }
@@ -32,36 +34,59 @@ export function rebuild(at) {
 }
 /** Rebuilds the preview until no newer edit is waiting. */
 export async function work() {
-  if (working || !state.engine || !state.project) return;
+  if (working) return;
   working = true;
-  try {
-    while (again !== null) {
-      const at = again;
-      again = null;
-      const p = structuredClone(state.project);
-      const [width, height] = formatOf(p).size;
-      state.events = await state.engine.setProject(p, state.lang);
-      $('#phone').style.setProperty('--shape', width / height);
-      $('#editor').dataset.shape = formatOf(p) === FORMATS.tall ? '' : width > height ? 'wide' : 'feed';
-      $('#safe').disabled = formatOf(p) !== FORMATS.tall; // The marks are those of tall videos.
-      if (!state.project) break;
-      ruler();
-      seek(at);
-      warnMissing();
-      fillSwatches();
+  let failed = null,
+    lost = 0;
+  while (again !== null && state.project) {
+    const at = again;
+    again = null;
+    failed = null;
+    try {
+      // The graphics chip was reset meanwhile: once more, with a new engine.
+      if ((await build(at)) || again !== null) continue;
+      if (lost++) throw new Error('graphics context lost');
+      again = at;
+    } catch (e) {
+      console.error(e);
+      failed = e; // A newer edit, or another project, may still work.
     }
-  } catch (e) {
-    console.error(e);
-    say('preview.failed', { error: () => errorText(e) });
-  } finally {
-    working = false;
   }
-  if (state.project) {
-    $('#wait').hidden = true;
-    $('#pp').disabled = !state.project.stops.length;
-    if (state.tab === 'export' || state.tab === 'text') draw();
-    if (goOn && state.events) setPlay(true);
+  working = false;
+  restLater();
+  if (!state.project) return void (again = null);
+  if (failed) {
+    goOn = false;
+    say('preview.failed', { error: () => errorText(failed) });
+    if (!state.engine) text('#wait', 'globe.failed');
   }
+  if (state.engine) $('#wait').hidden = true;
+  $('#pp').disabled = !state.project.stops.length;
+  if (state.tab === 'export' || state.tab === 'text') draw();
+  if (goOn && state.events) setPlay(true);
+  else if (!failed) fillSwatches();
+}
+/** One rebuild; false when its engine was lost on the way. */
+async function build(at) {
+  await boot(); // It may be resting.
+  if (!state.project) return true;
+  const p = structuredClone(state.project),
+    format = formatOf(p),
+    [width, height] = format.size,
+    { engine } = state;
+  const events = await engine?.setProject(p, state.lang).catch(e => {
+    if (state.engine === engine) throw e;
+  });
+  if (!events || state.engine !== engine) return false;
+  if (!state.project) return true;
+  state.events = events;
+  $('#phone').style.setProperty('--shape', width / height);
+  $('#editor').dataset.shape = format === FORMATS.tall ? '' : width > height ? 'wide' : 'feed';
+  $('#safe').disabled = format !== FORMATS.tall; // The marks are those of tall videos.
+  ruler();
+  seek(at);
+  warnMissing();
+  return true;
 }
 let told = '';
 /** Reports photos or videos that could not be loaded, once per change. */
@@ -140,7 +165,10 @@ export function seek(at) {
 }
 /** Draws the frame at the playhead and updates the timeline head. */
 export function show() {
-  state.engine.renderAt(state.time);
+  if (state.engine) {
+    state.engine.renderAt(state.time);
+    restLater();
+  } else wake();
   head();
 }
 // Speed of the preview (studio/pace.js): the level this machine can play at is remembered for the next time.
@@ -159,42 +187,109 @@ export const boot = () =>
     text('#wait', 'globe.failed');
     throw e;
   }));
-/** Prepares the globe while the first page is on screen, so that a project opens at once. */
+/** Prepares the globe when somebody is about to open a project: it saves them a second. */
 export function bootEarly() {
   // Not on phones with little memory, and not for people who save data.
   if (starting || window.LITE || navigator.connection?.saveData) return;
-  setTimeout(() => boot().catch(e => console.warn(e)), 300);
+  boot().then(restLater, e => console.warn(e));
+}
+// The globe and the photos take half a gigabyte, so a preview that nobody uses lets go of them. Its last picture stays
+// on screen, and it starts again by itself.
+const STILL = 180000, // A project is open, but nothing moves.
+  AWAY = 20000; // Another page, or the window is out of sight.
+let restT,
+  hurry = false; // An export needs the memory.
+export function restLater() {
+  clearTimeout(restT);
+  restT = setTimeout(rest, hurry ? 1000 : state.project && !document.hidden ? STILL : AWAY);
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) setPlay(false); // Nobody sees it, and the sound would go on.
+  if (state.engine) restLater();
+});
+export function rest() {
+  clearTimeout(restT);
+  if (!state.engine) return;
+  if (working || state.playing || again !== null) return restLater();
+  state.engine.dispose();
+  state.engine = starting = null;
+  hurry = false;
+  dispatchEvent(new Event('studio:rest')); // web/local/ holds frames of videos for it.
+}
+/** Rests for an export as soon as it can, unless somebody goes on editing. */
+export function restNow() {
+  hurry = !!starting;
+  rest();
+}
+addEventListener('studio:drawing', restNow); // web/local/export.js draws a video.
+/** Starts a resting preview again. */
+export function wake() {
+  if (state.engine || working || !state.project) return;
+  again ??= 'keep';
+  work();
 }
 async function startEngine() {
   text('#wait', 'globe.loading');
   const { createEngine } = await import('/web/engine.js'), // With the 3D library, which the first page does without.
-    rough = !!window.WEB && !(await window.WEB.hasMaps()),
-    engine = (state.engine = await createEngine($('#out'), { quality: LEVELS[0], rough }));
+    // Small maps first: they come over the network, or a phone needs a second longer to unpack the sharp ones.
+    rough = !!window.TA || (!!window.WEB && !(await window.WEB.hasMaps())),
+    out = $('#out'),
+    before = state.project && out.width ? await createImageBitmap(out).catch(() => null) : null,
+    engine = await createEngine(out, {
+      quality: LEVELS[0],
+      rough,
+      format: state.project ? formatId(state.project) : undefined,
+    });
+  if (before) {
+    // After a rest: what was on screen stays until the new picture is there.
+    out.getContext('2d').drawImage(before, 0, 0, out.width, out.height);
+    before.close();
+  }
+  state.engine = engine;
+  engine.onLost(() => {
+    // The computer slept, or its graphics driver was renewed.
+    const played = state.playing;
+    if (state.engine === engine) state.engine = starting = null;
+    engine.dispose();
+    setPlay(false);
+    goOn = played;
+    wake();
+  });
   let due = 0;
-  state.engine.onFrame(() => {
+  engine.onFrame(() => {
     if (!state.playing && !due)
       due = requestAnimationFrame(() => {
         due = 0;
-        if (!working) state.engine.renderAt(state.time); // A rebuild draws when it is done.
+        if (!working) state.engine?.renderAt(state.time); // A rebuild draws when it is done.
       });
   }); // Draw again when a video frame arrives late.
   engine.onBorders(() => {
     if (state.playing) finer = true;
-    else if (again === null) refresh('keep');
+    else if (state.project && again === null) refresh('keep');
   });
-  if (/Basic Render|SwiftShader|llvmpipe/i.test(state.engine.gpu[0] || '')) {
+  if (/Basic Render|SwiftShader|llvmpipe/i.test(engine.gpu[0] || '')) {
     weak = true;
     sharpness();
     text('#hint', 'globe.nogpu');
   }
 }
 let playId = 0,
-  last = 0; // Time of the frame before.
+  last = 0, // When the clock was read, and when a picture was drawn, the last time.
+  drawn = 0,
+  due = pictureClock(),
+  clock = soundClock();
 /** Starts or pauses the preview. */
 export function setPlay(on) {
   goOn = false;
   if (on) ear.pause();
   if (on === state.playing) return;
+  if (on && document.hidden) return;
+  if (on) hurry = false;
+  if (on && (!state.engine || !state.events || working || again !== null)) {
+    goOn = true; // work() starts it.
+    if (!state.engine) $('#wait').hidden = false;
+    return wake();
+  }
   state.playing = on;
   text('#pp', on ? 'play.stop' : 'play.play');
   $('#pp').dataset.icon = on ? 'stop' : 'play';
@@ -205,10 +300,13 @@ export function setPlay(on) {
     if (finer) refresh('keep');
     else if (state.events) show(); // Once more, sharp.
     finer = false;
+    fillSwatches();
     return;
   }
   if (state.time >= state.events.duration - 0.2) state.time = 0;
-  last = performance.now();
+  last = drawn = performance.now();
+  due = pictureClock();
+  clock = soundClock();
   pace.start();
   requestAnimationFrame(tick);
   joinSound();
@@ -222,6 +320,7 @@ async function joinSound() {
     const other = await making;
     if (!dirty) status('save.saved');
     if (id === playId && state.playing && (other || snd.paused)) await playFrom(state.time);
+    if (!state.playing) snd.pause(); // Stopped before it began.
   } catch (e) {
     if (!['AbortError', 'NotAllowedError'].includes(e.name))
       say('sound.failed', { error: () => errorText(e) });
@@ -240,8 +339,12 @@ function tick(now) {
   if (!state.playing) return;
   const dt = (now - last) / 1000;
   last = now;
-  state.time = !snd.paused && snd.readyState > 2 ? snd.currentTime : state.time + Math.min(dt, 0.5);
-  if (pace.frame(dt) !== null) {
+  state.time = clock(state.time, dt, !snd.paused && snd.readyState > 2 ? snd.currentTime : null);
+  // Screens show 60 to 144 pictures per second, the video has 30.
+  if (!due(now / 1000, dt) && state.time < state.events.duration - 0.04) return requestAnimationFrame(tick);
+  const since = (now - drawn) / 1000;
+  drawn = now;
+  if (pace.frame(since) !== null) {
     sharpness(true);
     localStorage.setItem(PACE, pace.level);
   }

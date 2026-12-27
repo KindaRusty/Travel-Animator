@@ -122,6 +122,7 @@ function checkStop(stop, places) {
   if (stop.via != null && !viaOK(stop.via)) return ['p.via'];
   if (stop.date && !/^\d{4}-\d\d-\d\d$/.test(stop.date)) return ['p.date'];
   if (stop.stay != null && !(stop.stay >= 1 && stop.stay <= MAX_STAY)) return ['p.stay', { max: MAX_STAY }];
+  if (!has(stop.part, v => Number.isInteger(v) && v > 0 && v <= MAX_STOPS)) return ['p.stops'];
   return checkMedia(stop.media);
 }
 
@@ -198,6 +199,8 @@ function check(p) {
     return ['p.font'];
   if (![p.title, p.subtitle].every(o => o === undefined || isObj(o))) return ['p.name'];
   if (p.trips !== undefined && !Array.isArray(p.trips)) return ['p.stops'];
+  if (![p.joined, p.sample, p.show?.guess].every(v => has(v, b => typeof b === 'boolean')))
+    return ['p.audio'];
   if (!has(p.stamp, stampOK)) return ['p.look'];
   if (!has(p.export?.format, v => Object.hasOwn(FORMATS, v))) return ['p.look'];
   return checkAudio(p) || (has(p.outro, outroOK) ? null : ['p.outro']);

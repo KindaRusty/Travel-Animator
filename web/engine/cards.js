@@ -343,6 +343,8 @@ export function photoCards(film, { project, paint }) {
         );
     return k;
   }
+  /** Words of a photo at time `t`: none while the name of the place is to be guessed. */
+  const wordsOf = (leg, c, t) => (c.named && t < leg.told ? '' : c.text);
   /** Full screen photos and videos shown one after another, `run.from` to `run.to` of a stop. */
   function fullPhotos(leg, run, t) {
     const { ctx, theme } = film,
@@ -422,7 +424,9 @@ export function photoCards(film, { project, paint }) {
     ctx.fillStyle = film.colors.text;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    twoLines(c.text, 940).forEach((s, i, a) => ctx.fillText(s, MID, 1530 + (i - (a.length - 1) / 2) * 64));
+    twoLines(wordsOf(leg, c, t), 940).forEach((s, i, a) =>
+      ctx.fillText(s, MID, 1530 + (i - (a.length - 1) / 2) * 64),
+    );
     ctx.restore();
   }
   /** Photo cards of a stop. */
@@ -448,6 +452,7 @@ export function photoCards(film, { project, paint }) {
         Math.max(0.02, m.sc * (1 - out * 0.97)) * k,
         {
           a: m.a * (1 - ramp(out, 0.8, 1)),
+          caption: wordsOf(leg, c, t),
           zoom: 1 + age * 0.018,
           expose: film.enterKind === 'pop' ? Math.pow(1 - clamp(age / 0.55), 1.6) : 0,
           flip: m.flip,

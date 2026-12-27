@@ -4,8 +4,12 @@ export const VIDEO_TEXT = {
     num: 'vi-VN',
     subtitle: 'Nhật ký di chuyển',
     trip: 'Chuyến',
+    // A video of several trips (web/studio/trip/year-video.js).
+    year: 'Năm {year} của tôi',
+    allTrips: 'Những chuyến đi của tôi',
     places: 'ĐIỂM ĐẾN',
     arrived: 'ĐÃ ĐẾN', // On a passport stamp.
+    guess: 'Đoán xem ở đâu?', // While the name of a place is hidden.
     other: 'KHÁC',
     km: 'KI-LÔ-MÉT',
     counts: {
@@ -45,8 +49,11 @@ export const VIDEO_TEXT = {
     num: 'en-US',
     subtitle: 'Travel log',
     trip: 'Trip',
+    year: 'My {year}',
+    allTrips: 'My travels',
     places: 'DESTINATIONS',
     arrived: 'ARRIVED', // On a passport stamp.
+    guess: 'Where is this?', // While the name of a place is hidden.
     other: 'OTHER',
     km: 'KILOMETRES',
     counts: {
@@ -87,8 +94,11 @@ export const VIDEO_TEXT = {
     num: 'ja-JP',
     subtitle: '旅の記録',
     trip: '旅',
+    year: '{year}年の旅',
+    allTrips: 'わたしの旅',
     places: '訪問地',
     arrived: '到着', // On a passport stamp.
+    guess: 'ここはどこ？', // While the name of a place is hidden.
     other: 'その他',
     km: 'キロメートル',
     counts: {
@@ -126,8 +136,11 @@ export const VIDEO_TEXT = {
     num: 'zh-CN',
     subtitle: '旅行日志',
     trip: '行程',
+    year: '我的{year}年',
+    allTrips: '我的旅行',
     places: '目的地',
     arrived: '已到达', // On a passport stamp.
+    guess: '这是哪里？', // While the name of a place is hidden.
     other: '其他',
     km: '公里',
     counts: {

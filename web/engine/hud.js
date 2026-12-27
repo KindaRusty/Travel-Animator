@@ -95,11 +95,12 @@ export function mapTexts(film, { project, measure, text, visible, tx, covered, f
     ctx.fillRect(0, 0, width, topShade);
   }
   /** Archipelago names: kept whole inside the frame; hidden together with the islands when those leave it. */
-  function islandLabels() {
+  function islandLabels(t) {
     const { ctx } = film,
       { width, height } = film.stage;
     for (const c of film.countries)
-      if (c.mesh.visible)
+      // Nor do they tell a name that is still to be guessed.
+      if (c.mesh.visible && !film.legs.some(leg => leg.b.c === c && t >= leg.t0 && t < leg.told))
         for (const q of c.labels) {
           if (!visible(q.at)) continue;
           const inside = Math.max(
@@ -168,27 +169,34 @@ export function mapTexts(film, { project, measure, text, visible, tx, covered, f
       sramp(t, leg.t0 + 0.2, leg.t0 + 0.5) *
       (1 - sramp(t, leg.t1 - 0.2, leg.t1));
     text(`+${film.number.format(Math.round(leg.km * k))} km`, MID, 1410, 64, 800, { a: fa });
-    const na = a * sramp(t, leg.t1, leg.t1 + 0.3) * (1 - sramp(t, leg.t2 - 0.2, leg.t2));
+    // While the name is to be guessed, the question stands in its place.
+    const asks = t < leg.told,
+      come = Math.max(leg.t1, asks ? 0 : leg.told),
+      go = asks ? leg.told : leg.t2,
+      na = a * sramp(t, come, come + 0.3) * (1 - sramp(t, go - 0.2, go));
     if (na > 0) {
-      const big = leg.dom || leg.runs.length ? leg.b.city : leg.b.country,
+      const name = leg.dom || leg.runs.length ? leg.b.city : leg.b.country,
+        big = asks ? film.words.guess : name,
         s = 80,
-        fl = show.flags ? 104 : 0,
+        fl = show.flags && !asks ? 104 : 0,
         w = Math.min(measure(big, s, 800), 760),
         x = MID - (w + fl) / 2,
-        dy = (1 - easeOut(ramp(t, leg.t1, leg.t1 + 0.4))) * 30;
+        dy = (1 - easeOut(ramp(t, come, come + 0.4))) * 30;
       ctx.save();
       ctx.globalAlpha = na;
-      if (show.flags) flag(leg.b.code, x, 1352 + dy, 80);
+      if (fl) flag(leg.b.code, x, 1352 + dy, 80);
       ctx.restore();
       text(big, x + fl, 1411 + dy, s, 800, { a: na, align: 'left', max: 760, shadow: 28 });
     }
     const seen = [],
       when = {};
-    for (const q of legs)
-      if (t >= q.t1 && q.b.code !== film.home && !seen.includes(q.b.code)) {
+    for (const q of legs) {
+      const known = Math.max(q.t1, q.told);
+      if (t >= known && q.b.code !== film.home && !seen.includes(q.b.code)) {
         seen.push(q.b.code);
-        when[q.b.code] = q.t1;
+        when[q.b.code] = known;
       }
+    }
     const fw = Math.min(48, 860 / Math.max(1, seen.length) - 14),
       tot = seen.length * (fw + 14) - 14;
     if (show.flags && film.abroad.length > 1 && open > 0)

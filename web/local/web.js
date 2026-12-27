@@ -73,9 +73,9 @@ export function prepareWeb(registration) {
     async share(id, name) {
       const file = await video(id, name);
       if (!file) return false;
-      // Closing the share menu is no error.
+      // Closing the share menu is no error, nor is a second press while it opens.
       await navigator.share({ files: [asFile(file, name)] }).catch(e => {
-        if (e.name !== 'AbortError') throw e;
+        if (!['AbortError', 'InvalidStateError'].includes(e.name)) throw e;
       });
       return true;
     },

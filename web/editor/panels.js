@@ -17,6 +17,7 @@ import { jobHtml, pollJob } from '/web/editor/export-job.js';
 import { soundPanel } from '/web/editor/sound.js';
 import { nm, pname, shown, state, stop } from '/web/editor/state.js';
 import { fillSwatches, lookPanel, picks } from '/web/editor/style-panel.js';
+import { watchPanel } from '/web/editor/watch.js';
 import { badge, clock, marksel, secs, thumbOf } from '/web/editor/timeline.js';
 import { useFont } from '/web/engine/files.js';
 import { LANGS, locale, t as T } from '/web/i18n.js';
@@ -39,6 +40,7 @@ import {
 import { ART } from '/web/studio/art.js';
 import { $, esc, guard, list, num, size } from '/web/studio/base.js';
 import { videoButtons } from '/web/studio/files/exported.js';
+import { trying } from '/web/studio/trying.js';
 import { titlesFor } from '/web/studio/trip/titles.js';
 import { TUNES } from '/web/tunes.js';
 
@@ -167,6 +169,10 @@ const panels = {
         `${SHOWN.filter(k => state.project.show[k]).length}/${SHOWN.length}`,
       ) +
       SHOWN.map(k => toggle(T('show.' + k), state.project.show[k], 'show', k)).join('') +
+      (trying.on || state.project.show.guess
+        ? toggle(T('show.guess'), state.project.show.guess, 'show', 'guess') +
+          `<p class="note">${T('show.guessNote')}</p>`
+        : '') +
       `${state.project.show.outro ? outroPanel() : ''}`
     );
   },
@@ -346,6 +352,9 @@ export const buttons = () => {
 export const TABS = Object.keys(panels);
 /** Redraws the side panel for the current tab. */
 export function draw() {
+  if (!state.project) return; // Left meanwhile.
+  const watching = state.tab === 'watch';
+  $('#editor').classList.toggle('watch', watching);
   $('#tabs').innerHTML = TABS.map(
     k =>
       `<button role="tab" data-tab="${k}" data-icon="${k}" aria-selected="${k === state.tab}">${T('tab.' + k)}</button>`,
@@ -360,10 +369,13 @@ export function draw() {
           : '');
   const y = $('#panel').scrollTop;
   $('#panel').innerHTML =
-    `<div class="cols${state.tab === 'trip' && state.sel >= 0 ? ' trip' : ''}">${panels[state.tab]()}</div>`;
+    `<div class="cols${state.tab === 'trip' && state.sel >= 0 ? ' trip' : ''}">${watching ? watchPanel() : panels[state.tab]()}</div>`;
   group($('#panel .cols'));
   $('#panel').scrollTop = y;
   if (key) $('#panel').querySelector(key)?.focus();
+  // On a phone the looks are one row that scrolls sideways.
+  if (watching)
+    $('#panel .chips [aria-pressed=true]')?.scrollIntoView({ block: 'nearest', inline: 'center' });
   buttons();
   marksel();
   fillSwatches();
@@ -388,6 +400,7 @@ function foldable(section, h3) {
     if (open) unfolded.add(id);
     localStorage.setItem(FOLDS, [...unfolded].join());
     set(open);
+    fillSwatches();
   };
   set(unfolded.has(id));
 }
