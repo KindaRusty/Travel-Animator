@@ -460,7 +460,7 @@ export default {
   'show.cities': '地図上の都市名',
   'show.outro': 'エンディング画面',
   'show.guess': 'どこか当てよう',
-  'show.guessNote': '新しい場所では、写真を何枚か見せてから名前を表示します。',
+  'show.guessNote': '新しい場所では、写真を何枚か見せてから名前と写真の説明を表示します。',
   'text.title': '文字',
   'text.heading': 'タイトル',
   'text.sub': '上の小見出し',

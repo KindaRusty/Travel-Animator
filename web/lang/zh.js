@@ -449,7 +449,7 @@ export default {
   'show.cities': '地图上的城市名',
   'show.outro': '片尾画面',
   'show.guess': '猜猜在哪里',
-  'show.guessNote': '到达新地点时，先放几张照片再显示地名，让观众猜一猜。',
+  'show.guessNote': '到达新地点时，先放几张照片，再显示地名和照片说明，让观众猜一猜。',
   'text.title': '文字',
   'text.heading': '标题',
   'text.sub': '上方小标题',

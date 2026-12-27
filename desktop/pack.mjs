@@ -16,6 +16,7 @@ const copy = (from, to = from, filter) =>
 for (const f of ['server.js', 'server', 'package.json', 'web'])
   copy(f, f, from => !from.includes('__pycache__'));
 for (const f of [
+  'earth4k.webp',
   'earth16k.webp',
   'region.webp',
   'japan.webp',

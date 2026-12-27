@@ -1,11 +1,12 @@
 // The ending screen: route map, totals, photos and message.
 import { arcColor, lineColor } from '/web/engine/colors.js';
-import { drawIslands, drawLand, middleOf, placeNames } from '/web/engine/flat-map.js';
-import { arcPos, toLL, unwrap } from '/web/engine/geo.js';
+import { drawIslands, drawLand, flatWay, middleOf, placeNames } from '/web/engine/flat-map.js';
+import { unwrap } from '/web/engine/geo.js';
 import { clamp, easeBack, easeOut, KEEP, lerp, mix, ramp, sramp } from '/web/engine/math.js';
 import { MID, PAGE, place } from '/web/engine/stage.js';
 import { MAX_OUTRO_PHOTOS } from '/web/shared.js';
 
+const STEPS = 60; // Of a way on the map.
 const lum = c => {
   const n = parseInt(c.slice(1), 16);
   return (0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255)) / 255;
@@ -31,6 +32,7 @@ export function endingScreen(
     const { stops, outroOptions } = film,
       { lon0: middle, gap } = middleOf(stops);
     lon0 = middle;
+    for (const leg of film.legs) leg.flat = flatWay(leg, STEPS, lon0);
     const span = clamp((360 - gap) * 1.35, 24, 360),
       latSpan = stops.map(s => s.lat).concat(stops.some(s => s.code === 'VN') ? [8] : []);
     latC = (Math.max(...latSpan) + Math.min(...latSpan)) / 2 + 1;
@@ -273,12 +275,12 @@ export function endingScreen(
         const k = clamp(prog - i);
         if (k <= 0) return;
         let px, py;
-        for (let j = 0; j <= 60 * k; j++) {
-          const [la, lo] = toLL(arcPos(leg, j / 60)),
+        for (let j = 0; j <= STEPS * k; j++) {
+          const [la, lo, up] = leg.flat[j],
             x = mx(lo),
-            y = my(la) - (leg.curve ? 0 : Math.sin((Math.PI * j) / 60) * leg.ang * ppdM * 6.1);
+            y = my(la) - up * ppdM * 6.1;
           if (j && Math.abs(x - px) < 300) {
-            ctx.strokeStyle = leg.curve ? lineColor(colors, leg.way.line) : arcColor(colors, j / 60);
+            ctx.strokeStyle = leg.curve ? lineColor(colors, leg.way.line) : arcColor(colors, j / STEPS);
             ctx.lineWidth = 4.5;
             ctx.beginPath();
             ctx.moveTo(px, py);

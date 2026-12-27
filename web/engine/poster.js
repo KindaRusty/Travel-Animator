@@ -1,8 +1,8 @@
 // The whole trip as one still picture: a large flat map with the route, the title, the places in order and the numbers.
 // Made from the same project, colors and texts as the video.
 import { arcColor, lineColor } from '/web/engine/colors.js';
-import { drawIslands, drawLand, middleOf, placeNames } from '/web/engine/flat-map.js';
-import { arcPos, toLL, unwrap } from '/web/engine/geo.js';
+import { drawIslands, drawLand, flatWay, middleOf, placeNames } from '/web/engine/flat-map.js';
+import { unwrap } from '/web/engine/geo.js';
 import { ridesOf } from '/web/engine/hud.js';
 import { textIn } from '/web/shared.js';
 import { clamp, mix } from '/web/engine/math.js';
@@ -74,14 +74,9 @@ export function drawPoster(film, kind, findCountry) {
     smallY = titleY - titleSize * 1.12,
     mapH = smallY - W * 0.07;
 
-  // Route points in degrees; flights are lifted a little so that a way there and back show as two.
+  // Route points in degrees.
   const { lon0, gap } = middleOf(stops),
-    lines = legs.map(leg =>
-      Array.from({ length: 81 }, (_, j) => {
-        const [la, lo] = toLL(arcPos(leg, j / 80));
-        return [la, unwrap(lo, lon0), leg.curve ? 0 : Math.sin((Math.PI * j) / 80) * leg.ang * 5.4];
-      }),
-    ),
+    lines = legs.map(leg => flatWay(leg, 80, lon0).map(([la, lo, up]) => [la, lo, up * 5.4])),
     points = lines
       .filter((_, i) => !legs[i].gone)
       .flat()

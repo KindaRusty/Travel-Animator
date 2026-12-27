@@ -246,7 +246,6 @@ export function mediaLoader(film) {
           return {
             ...(isVideo(q) ? await videoCard(q) : { img: await loadPhoto(q) }),
             text: tx(q.caption) || stop.city,
-            named: !tx(q.caption), // By its place, which may still be a riddle.
             thumb: q.thumb,
             frame: q.frame || film.frameKind,
             id: q.id,

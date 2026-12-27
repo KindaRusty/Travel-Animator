@@ -19,6 +19,7 @@ const PLACES = {
   lci: ['Lào Cai', 'VN', 22.49, 103.97],
   tyo: ['Tokyo', 'JP', 35.68, 139.69],
   par: ['Paris', 'FR', 48.85, 2.35],
+  nyc: ['New York', 'US', 40.71, -74.01],
   nan: ['Nam Ninh', 'CN', 22.82, 108.37],
   kmg: ['Côn Minh', 'CN', 24.88, 102.83],
   pnh: ['Phnom Penh', 'KH', 11.56, 104.92],
@@ -55,8 +56,8 @@ after(async () => {
   await srv?.stop();
 });
 
-/** Creates a project and opens the drawing page; `errors` collects page errors. */
-async function open([start, stops], show = {}, prepare = () => {}) {
+/** Creates a project and opens the drawing page; `errors` collects page errors. `caption` goes below a photo of the first stop. */
+async function open([start, stops], show = {}, prepare = () => {}, caption = '') {
   const place = k => {
     const [name, code, lat, lon] = PLACES[k];
     return { id: k, name: { vi: name, en: name }, code, lat, lon };
@@ -67,6 +68,14 @@ async function open([start, stops], show = {}, prepare = () => {}) {
   p.start = start;
   p.stops = stops;
   Object.assign(p.show, show);
+  if (caption) {
+    const photo = await browser.newPage(),
+      data = await photo.screenshot({ type: 'jpeg' }),
+      { file } = (await srv.api(`/api/projects/${p.id}/upload?kind=image`, 'POST', data)).body;
+    await photo.close();
+    p.stops = structuredClone(stops);
+    p.stops[0].media = [{ id: 'm1', file, name: 'a.jpg', caption: { vi: caption }, blur: [] }];
+  }
   assert.equal((await srv.api('/api/projects/' + p.id, 'PUT', p)).status, 200);
   const page = await browser.newPage(),
     errors = [],
@@ -398,7 +407,8 @@ test(
   '"Guess where" hides the name of a new place until later, and never in the numbers',
   { timeout: 200000 },
   async () => {
-    const { page, errors, ev } = await open(SEVEN, { guess: true });
+    const caption = 'Old gate',
+      { page, errors, ev } = await open(SEVEN, { guess: true }, undefined, caption);
     const words = t =>
       page.evaluate(t => {
         const said = [],
@@ -417,10 +427,34 @@ test(
       late = await words(L.t1 + (L.t2 - L.t1) * 0.8);
     assert.ok(early.includes('?') && !early.some(s => s.includes(place)), early.join());
     assert.ok(late.includes(place) && !late.includes('?'), late.join());
+    assert.ok(!early.includes(caption) && late.includes(caption), 'a caption gives the place away');
     assert.deepEqual(errors, []);
     await page.close();
   },
 );
+test('a flight past the pole is one arc on the flat map', { timeout: 200000 }, async () => {
+  const { page, errors } = await open(['han', [S('par', 'plane')]]);
+  const [polar, plain] = await page.evaluate(
+    async places => {
+      const { flatWay } = await import('/web/engine/flat-map.js'),
+        { legBetween, toLL, arcPos, toVec } = await import('/web/engine/geo.js'),
+        stop = ([, code, lat, lon]) => ({ code, lat, lon, v: toVec(lat, lon), by: 'plane' });
+      return places.map(([a, b, lon0]) => {
+        const leg = legBetween(stop(a), stop(b));
+        return { way: flatWay(leg, 60, lon0), shortest: toLL(arcPos(leg, 0.5))[0] };
+      });
+    },
+    [
+      [PLACES.han, PLACES.nyc, 16],
+      [PLACES.han, PLACES.par, 54],
+    ],
+  );
+  assert.ok(polar.shortest > 80 && Math.max(...polar.way.map(([lat]) => lat)) < 75);
+  for (let j = 1; j <= 60; j++) assert.ok(Math.abs(polar.way[j][1] - polar.way[j - 1][1]) < 4, 'a jump');
+  assert.ok(Math.abs(plain.way[30][0] - plain.shortest) < 1e-9, 'other flights keep the shortest way');
+  assert.deepEqual(errors, []);
+  await page.close();
+});
 test(
   'which map of the globe is opened: the large one only where it is needed',
   { timeout: 300000 },

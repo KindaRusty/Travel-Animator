@@ -454,7 +454,7 @@ export default {
   'show.cities': 'Tên thành phố trên bản đồ',
   'show.outro': 'Màn hình kết',
   'show.guess': 'Đoán xem ở đâu',
-  'show.guessNote': 'Khi tới nơi mới, tên nơi đó hiện ra sau vài tấm ảnh để người xem đoán.',
+  'show.guessNote': 'Khi tới nơi mới, tên nơi đó và chú thích ảnh hiện ra sau vài tấm ảnh để người xem đoán.',
   'text.title': 'Chữ',
   'text.heading': 'Tiêu đề',
   'text.sub': 'Dòng nhỏ phía trên',

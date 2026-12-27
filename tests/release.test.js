@@ -40,6 +40,17 @@ test('private keys are ignored by git', () => {
     assert.equal(execFileSync('git', ['check-ignore', f], { cwd: ROOT }).toString().trim(), f);
 });
 
+test('the apps are packed with every map file that the drawing engine asks for', () => {
+  const engine = path.join(ROOT, 'web/engine'),
+    code = fs.readdirSync(engine).map(f => fs.readFileSync(path.join(engine, f), 'utf8')),
+    files = new Set(code.join('\n').match(/(?<=\/assets\/)[\w/]+\.\w+/g));
+  assert.ok(files.size);
+  for (const script of ['desktop/pack.mjs', 'tools/build-www.mjs']) {
+    const packs = fs.readFileSync(path.join(ROOT, script), 'utf8');
+    for (const f of files) assert.ok(packs.includes(`'${f}'`), `${script} leaves out ${f}`);
+  }
+});
+
 test('git leaves out no source file', () => {
   // A rule for private photos once hid the folder web/studio/photos.
   const hidden = execFileSync('git', ['ls-files', '-oi', '--exclude-standard', 'web', 'server', 'tests'], {

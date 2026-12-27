@@ -472,7 +472,8 @@ export default {
   'show.cities': 'City names on the map',
   'show.outro': 'Ending screen',
   'show.guess': 'Guess where',
-  'show.guessNote': 'At a new place its name comes after a few photos, so that viewers can guess.',
+  'show.guessNote':
+    'At a new place its name and the captions come after a few photos, so that viewers can guess.',
   'text.title': 'Text',
   'text.heading': 'Title',
   'text.sub': 'Small line above',

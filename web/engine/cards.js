@@ -343,8 +343,8 @@ export function photoCards(film, { project, paint }) {
         );
     return k;
   }
-  /** Words of a photo at time `t`: none while the name of the place is to be guessed. */
-  const wordsOf = (leg, c, t) => (c.named && t < leg.told ? '' : c.text);
+  /** Words of a photo at time `t`: none while the place is to be guessed, as a caption often names it too. */
+  const wordsOf = (leg, c, t) => (t < leg.told ? '' : c.text);
   /** Full screen photos and videos shown one after another, `run.from` to `run.to` of a stop. */
   function fullPhotos(leg, run, t) {
     const { ctx, theme } = film,

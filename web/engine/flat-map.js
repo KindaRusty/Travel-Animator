@@ -1,6 +1,9 @@
 // The flat map behind the ending screen and the poster: land, islands, and names that keep out of each other's way.
-import { bbox, polysOf, unwrap } from '/web/engine/geo.js';
-import { mix, overlap, rgba } from '/web/engine/math.js';
+import { arcPos, bbox, polysOf, toLL, unwrap } from '/web/engine/geo.js';
+import { lerp, mix, overlap, rgba } from '/web/engine/math.js';
+
+const POLAR = 75, // Degrees. The shortest way past a pole is a box with corners on this map: up, along the edge, down.
+  BOW = 0.22; // Height of the arc drawn instead, by its width.
 
 /** The meridian in the middle of the trip, and the widest empty gap around the world, in degrees. */
 export function middleOf(stops) {
@@ -15,6 +18,27 @@ export function middleOf(stops) {
     }
   });
   return { lon0, gap };
+}
+/**
+ * The way of a leg on this map in `n` steps: [latitude, longitude, lift]. The lift of flights lets a way there and back
+ * show as two; its unit is for the caller to choose.
+ */
+export function flatWay(leg, n, lon0) {
+  const way = Array.from({ length: n + 1 }, (_, j) => {
+    const [lat, lon] = toLL(arcPos(leg, j / n));
+    return [lat, unwrap(lon, lon0), leg.curve ? 0 : Math.sin((Math.PI * j) / n) * leg.ang];
+  });
+  const [[lat1, lon1], [lat2, lon2]] = [way[0], way[n]],
+    polar = way.find(([lat]) => Math.abs(lat) > POLAR);
+  if (leg.curve || !polar || Math.max(Math.abs(lat1), Math.abs(lat2)) > POLAR) return way;
+  const side = Math.sign(polar[0]),
+    room = POLAR - Math.max(lat1 * side, lat2 * side),
+    bow = side * Math.min(room, Math.abs(lon2 - lon1) * BOW);
+  return way.map((_, j) => [
+    lerp(lat1, lat2, j / n) + Math.sin((Math.PI * j) / n) * bow,
+    lerp(lon1, lon2, j / n),
+    0,
+  ]);
 }
 /**
  * Draws land, with the visited countries in the color of the project. `x` and `y` turn degrees into pixels, `ppd` is

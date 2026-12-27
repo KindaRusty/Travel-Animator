@@ -93,7 +93,7 @@ npm install
 pip install imageio-ffmpeg --target tools/pylib
 ```
 
-The map pictures, the ambient sounds and the list of places (about 45 MB) are too large for the repository. Install the Windows app once and copy its folder `_internal\app\assets` here as `assets`. (To build the website or the Android app, also save [earth4k.webp](https://kindarusty.github.io/app/assets/earth4k.webp) there.) Then:
+The map pictures, the ambient sounds and the list of places (about 45 MB) are too large for the repository. Install the Windows app once and copy its folder `_internal\app\assets` here as `assets`. (Version 1.4.5 and older come without [earth4k.webp](https://kindarusty.github.io/app/assets/earth4k.webp): save that one there too.) Then:
 
 ```powershell
 npm start
