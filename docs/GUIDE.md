@@ -179,7 +179,7 @@ Projects made before the names in the code became English (December 2026) still 
 ## Current limits
 
 - Vehicles: plane, train, car, bus, motorbike, ship and walking. You bend the routes yourself; they do not follow real roads.
-- Close-up maps are sharp only from Myanmar to Japan. Other places work, but close views are blurry.
+- Close-up maps are sharp in Asia from Singapore and Myanmar to Japan, in Europe up to southern Scandinavia, and near both coasts of the United States. Other places work, but close views are blurry.
 - Photos are on the beat of the built-in, Calm and Sunny music by themselves. For Lo-fi and your own song switch **Photos appear on the beat** on; a song whose tempo changes will drift off it.
 
 ## Fonts, music and licences

@@ -128,11 +128,11 @@ test('a lower volume is heard as one, and the layers of the preview add up to th
 test('the sharp parts of the map are cut where the engine puts them', () => {
   const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8'),
     boxes = (text, open) =>
-      [...text.matchAll(new RegExp(`'?(\\w+)'?: \\${open}(\\d+), (\\d+), (\\d+), (\\d+)`, 'g'))].map(m =>
-        m.slice(1).join(),
+      [...text.matchAll(new RegExp(`'?(\\w+)'?: \\${open}(-?\\d+), (-?\\d+), (-?\\d+), (-?\\d+)`, 'g'))].map(
+        m => m.slice(1).join(),
       );
   const engine = boxes(read('web/engine/scene.js'), '[');
-  assert.equal(engine.length, 2);
+  assert.equal(engine.length, 7);
   assert.deepEqual(engine, boxes(read('tools/map_pictures.py'), '('));
 });
 

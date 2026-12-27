@@ -20,6 +20,7 @@ const PLACES = {
   tyo: ['Tokyo', 'JP', 35.68, 139.69],
   par: ['Paris', 'FR', 48.85, 2.35],
   nyc: ['New York', 'US', 40.71, -74.01],
+  syd: ['Sydney', 'AU', -33.87, 151.21],
   nan: ['Nam Ninh', 'CN', 22.82, 108.37],
   kmg: ['Côn Minh', 'CN', 24.88, 102.83],
   pnh: ['Phnom Penh', 'KH', 11.56, 104.92],
@@ -478,9 +479,9 @@ test(
       return { forVideo, forPreview: got.filter(Boolean) };
     };
     const home = ['han', [S('hue', 'train')]],
-      abroad = ['han', [S('par', 'plane')]];
+      abroad = ['han', [S('syd', 'plane')]];
     assert.deepEqual(await globes(home, () => {}), { forVideo: ['earth16k'], forPreview: ['earth4k'] });
-    // The sharp parts of the map end before Europe.
+    // Australia has no sharp part of the map.
     assert.deepEqual((await globes(abroad, () => {})).forPreview, ['earth4k', 'half/earth16k']);
     // Phones with little memory would be closed by the system.
     assert.deepEqual(await globes(abroad, () => (window.LITE = true)), {

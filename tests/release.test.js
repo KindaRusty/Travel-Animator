@@ -49,6 +49,11 @@ test('the apps are packed with every map file that the drawing engine asks for',
     const packs = fs.readFileSync(path.join(ROOT, script), 'utf8');
     for (const f of files) assert.ok(packs.includes(`'${f}'`), `${script} leaves out ${f}`);
   }
+  // The sharp parts are asked for by name; the version without a server takes the whole folder of half sizes.
+  const packs = fs.readFileSync(path.join(ROOT, 'desktop/pack.mjs'), 'utf8'),
+    parts = /SHARP_PARTS = {([^}]*)}/.exec(fs.readFileSync(path.join(engine, 'scene.js'), 'utf8'))[1];
+  for (const [, name] of parts.matchAll(/(\w+):/g))
+    assert.ok(packs.includes(`'${name}'`), `pack.mjs leaves out ${name}`);
 });
 
 test('git leaves out no source file', () => {

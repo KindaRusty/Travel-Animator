@@ -10,7 +10,15 @@ import { THEMES } from '/web/engine/themes.js';
 
 // Parts of the map with a sharper picture: west, south, east, north. The same numbers as in
 // tools/map_pictures.py. The first is always there, the others come with a trip that goes there.
-const SHARP_PARTS = { region: [96, 8, 132, 46], japan: [128, 29, 148, 47] };
+const SHARP_PARTS = {
+  region: [96, 8, 132, 46],
+  japan: [128, 29, 148, 47],
+  malaysia: [96, 0, 120, 10],
+  westeurope: [-11, 35, 16, 61],
+  easteurope: [13, 34, 32, 61],
+  uswest: [-126, 31, -109, 51],
+  useast: [-92, 24, -69, 47],
+};
 
 /** A color as a shader takes it. */
 const paint3 = c => {
