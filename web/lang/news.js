@@ -3,6 +3,30 @@
 // of the editor, a page, or the name of a way to begin. A new release puts its entry on top (docs/RELEASING.md).
 export const NEWS = [
   {
+    version: '1.4.7',
+    date: '2026-12-29',
+    items: [
+      {
+        en: 'New theme “Real Earth”: mountains with a sunny and a shady side, water that mirrors the sun, drifting clouds and air around the globe',
+        vi: 'Bộ kiểu mới “Trái Đất thật”: núi có mặt nắng và mặt tối, biển phản chiếu mặt trời, mây trôi và lớp khí quyển quanh địa cầu',
+        ja: '新しいテーマ「リアルな地球」：日なたと日陰のある山、太陽を映す海、流れる雲、地球を包む大気',
+        zh: '新主题“真实地球”：山有向阳面和背阴面，海面映出阳光，云在飘动，地球外有一层大气',
+      },
+      {
+        en: 'Colour filters for the map, in any theme: Cinema, Cold frontier, Golden hour, Vivid, Black and white. Photos and texts keep their colours',
+        vi: 'Bộ lọc màu cho bản đồ, dùng với mọi bộ kiểu: Điện ảnh, Miền lạnh, Nắng vàng, Rực rỡ, Đen trắng. Ảnh và chữ giữ nguyên màu',
+        ja: '地図のカラーフィルター（どのテーマでも使えます）：シネマ、寒冷の地、黄金の光、鮮やか、白黒。写真と文字の色はそのままです',
+        zh: '地图色彩滤镜，适用于任何主题：电影感、寒境、金色时光、鲜艳、黑白。照片和文字的颜色不变',
+      },
+      {
+        en: 'Routes are drawn faster during an export, and only the sharp maps a trip needs are loaded for it',
+        vi: 'Đường đi được vẽ nhanh hơn khi xuất video, và chỉ nạp những bản đồ nét mà chuyến đi cần',
+        ja: '書き出し中のルートの描画が速くなり、くっきりした地図は旅に必要な分だけ読み込むようになりました',
+        zh: '导出时路线绘制更快，并且只载入行程需要的清晰地图',
+      },
+    ],
+  },
+  {
     version: '1.4.6',
     date: '2026-12-27',
     items: [

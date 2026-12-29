@@ -1,5 +1,5 @@
 <p align="center">
-  <a href="https://kindarusty.github.io/"><img src="docs/images/banner.png" alt="Four frames of one trip, drawn in the four themes of Travel Animator" width="100%"></a>
+  <a href="https://kindarusty.github.io/"><img src="docs/images/banner.png" alt="Four frames of one trip, drawn in four themes of Travel Animator" width="100%"></a>
 </p>
 
 <h1 align="center">
@@ -40,7 +40,7 @@ Travel Animator draws the route on a 3D globe, moves the camera from stop to sto
 
 **Seven ways to travel.** Plane, train, car, bus, motorbike, ship and walking. Bend a route by dragging it.
 
-**Four themes.** Each has its own globe, colours, photo frame and entrance, and every part can be changed. Add passport stamps, pins, flags or hearts on arrival.
+**Five themes.** Each has its own globe, colours, photo frame and entrance, and every part can be changed. A colour filter, as in films, changes the map in any of them. Add passport stamps, pins, flags or hearts on arrival.
 
 **From photos to a trip.** Choose the photos of a trip: the app reads where and when they were taken, sorts them into stops, leaves out blurred and repeated ones, and proposes the route.
 
@@ -93,7 +93,7 @@ npm install
 pip install imageio-ffmpeg --target tools/pylib
 ```
 
-The map pictures, the ambient sounds and the list of places (about 60 MB) are too large for the repository. Install the Windows app once (a version after 1.4.5, older ones lack some of the pictures) and copy its folder `_internal\app\assets` here as `assets`. Then:
+The map pictures, the ambient sounds and the list of places (about 65 MB) are too large for the repository. Install the Windows app once (1.4.7 or later, older ones lack some of the pictures) and copy its folder `_internal\app\assets` here as `assets`. Then:
 
 ```powershell
 npm start
