@@ -1521,8 +1521,11 @@ video {
   gap: 8px;
   max-width: 560px;
 }
-.cols .picks:not(.enter) {
+.cols .picks:not(.enter, .look, .filter) {
   grid-template-columns: repeat(4, 1fr);
+}
+.picks + .note {
+  margin-top: 8px;
 }
 .picks:is(.frame, .pin, .stamp) {
   max-width: 440px;

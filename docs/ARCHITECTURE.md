@@ -75,6 +75,7 @@ All are small calculations on the device. Nothing is sent, and there is no train
 | `web/studio/photos/photo-pick.js`, `clip-pick.js` | the best photos of many, the best part of a video |
 | `web/studio/photos/focus.js` | a crop around what stands out |
 | `web/studio/photos/mood.js`, `palette.js` | a style, or colours, from the photos |
+| `web/engine/real-earth.js`, `web/engine/grade.js` | the shading of the theme Real Earth, whose pictures `tools/relief.py` makes, and the colour filters |
 | `web/engine/tone.js` | even light for photos |
 | `web/studio/beats.js` | tempo and first beat of a song |
 | `web/studio/trip/titles.js`, `web/studio/photos/captions.js` | titles and captions |

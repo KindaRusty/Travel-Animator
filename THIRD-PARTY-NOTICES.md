@@ -27,7 +27,7 @@ Videos you make with Travel Animator belong to you. None of these licences appli
 
 | Data | Source and terms |
 |---|---|
-| Earth imagery | NASA Blue Marble / Visible Earth. NASA does not sponsor or endorse this product. |
+| Earth imagery, clouds, height of the land | NASA Blue Marble / Visible Earth; heights from the GEBCO_08 Grid. NASA does not sponsor or endorse this product. |
 | Borders and major cities | Natural Earth, public domain. The Paracel and Spratly Islands are added by this project. |
 | Place names | [GeoNames](https://www.geonames.org), [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Merged with Natural Earth, and Vietnamese names adjusted. The Japanese and Chinese names are chosen from the same list. The lights of towns on the night side of the globe are drawn from its positions and populations. |
 

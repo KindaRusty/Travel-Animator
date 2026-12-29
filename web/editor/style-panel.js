@@ -6,6 +6,7 @@ import { t as T } from '/web/i18n.js';
 import {
   enterOf,
   ENTERS,
+  FILTERS,
   frameOf,
   FRAMES,
   isVideo,
@@ -14,6 +15,7 @@ import {
   PINS,
   STAMP_INKS,
   STAMPS,
+  SUNLIT,
 } from '/web/shared.js';
 import { $, $$, esc } from '/web/studio/base.js';
 import { myStyles } from '/web/studio/my-styles.js';
@@ -66,7 +68,15 @@ export function lookPanel() {
     picks('look', named('look', Object.keys(LOOKS)), LOOKS[s.look] ? s.look : 'night', drawn('looks')) +
     `<p class="note">${T('style.kept')}</p>` +
     kept() +
-    (LOOKS[s.look] && s.look !== 'night'
+    foldOnPhone('filter', T('style.filter'), T('filter.' + (s.filter || 'none'))) +
+    picks(
+      'filter',
+      named('filter', ['none', ...Object.keys(FILTERS)]),
+      s.filter || 'none',
+      drawn('filters'),
+    ) +
+    `<p class="note">${T('style.filterNote')}</p>` +
+    (LOOKS[s.look] && !SUNLIT.includes(s.look)
       ? ''
       : `${foldOnPhone('light', T('style.light'), T('light.' + (s.light || 'day')))}${press(named('light', Object.keys(LIGHTS)), s.light || 'day', 'light')}`) +
     foldOnPhone('frame', T('style.frame'), T('frame.' + frameOf(s))) +

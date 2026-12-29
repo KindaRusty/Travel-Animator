@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { toVec } from '/web/engine/geo.js';
 import { KEEP } from '/web/engine/math.js';
 import { THEMES } from '/web/engine/themes.js';
-import { LOOKS } from '/web/shared.js';
+import { FILTERS, LOOKS } from '/web/shared.js';
 
 const W = 180,
   H = 240;
@@ -11,7 +11,7 @@ const W = 180,
 /** Draws the pictures with the tools of the film. */
 export function swatchPictures(
   film,
-  { gl, scene, cam, sun, dress, cover, caption, drawCard, MARKERS, stampPicture },
+  { gl, scene, cam, sun, dress, develop, lookAt, cover, caption, drawCard, MARKERS, stampPicture },
 ) {
   /** A picture of its own that `paint` fills through `film.ctx`. */
   function picture(paint) {
@@ -29,10 +29,9 @@ export function swatchPictures(
     }
     return c.toDataURL('image/jpeg', 0.85);
   }
-  /** The globe over a place, with a sample name plate, pin, route and number. */
-  function lookPicture(ctx, city, colors) {
-    const { theme, font } = film,
-      globe = gl.domElement,
+  /** The globe as it has just been drawn. */
+  function globePicture(ctx) {
+    const globe = gl.domElement,
       tall = film.stage.id === 'tall',
       h = tall ? globe.height * 0.75 : Math.min(globe.height, (globe.width * H) / W),
       w = tall ? globe.width : (h * W) / H;
@@ -47,6 +46,11 @@ export function swatchPictures(
       W,
       H,
     );
+  }
+  /** The globe over a place, with a sample name plate, pin, route and number. */
+  function lookPicture(ctx, city, colors) {
+    const { theme, font } = film;
+    globePicture(ctx);
     const shade = ctx.createLinearGradient(0, 160, 0, H);
     shade.addColorStop(0, `rgba(${theme.scrim},0)`);
     shade.addColorStop(1, `rgba(${theme.scrim},.95)`);
@@ -127,7 +131,7 @@ export function swatchPictures(
   return function swatches({ frames, pins, stamps }) {
     if (!film.trip) return null;
     const { theme, colors, stops } = film,
-      out = { looks: {}, frames: {}, pins: {}, stamps: {} },
+      out = { looks: {}, filters: {}, frames: {}, pins: {}, stamps: {} },
       at = stops.find(q => q.cards.length) || stops[0],
       over = toVec(at.lat, at.lon);
     for (const c of film.countries) c.mesh.visible = false;
@@ -140,6 +144,7 @@ export function swatchPictures(
       .copy(over)
       .add(new THREE.Vector3(0, 0.5, 0))
       .normalize();
+    lookAt(over, 4, 0);
     for (const [id, look] of Object.entries(LOOKS)) {
       dress(id);
       film.theme = THEMES[id];
@@ -149,6 +154,11 @@ export function swatchPictures(
     film.theme = theme;
     film.colors = colors;
     dress(Object.hasOwn(LOOKS, film.trip.style.look) ? film.trip.style.look : 'night', film.light !== 'day');
+    for (const id of ['none', ...Object.keys(FILTERS)]) {
+      gl.render(scene, cam);
+      develop(id);
+      out.filters[id] = picture(globePicture);
+    }
     for (const id of pins) out.pins[id] = picture(ctx => pinPicture(ctx, id, at.code));
     for (const id of stamps) out.stamps[id] = picture(ctx => shapePicture(ctx, id));
     for (const id of frames) out.frames[id] = picture(ctx => framePicture(ctx, id, at.cards[0], at.city));

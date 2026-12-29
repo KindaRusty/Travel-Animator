@@ -8,6 +8,7 @@ import {
   EXPOSURES,
   FORMATS,
   FRAMES,
+  FILTERS,
   LIGHTS,
   LOOKS,
   MAX_OUTRO_PHOTOS,
@@ -156,6 +157,7 @@ function checkStyle(style) {
     !known(ENTERS, style.enter) ||
     !known(PINS, style.pin) ||
     !known(LIGHTS, style.light) ||
+    !known(FILTERS, style.filter) ||
     !known(EXPOSURES, style.exposure)
   )
     return ['p.look'];

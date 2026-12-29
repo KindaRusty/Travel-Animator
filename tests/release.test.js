@@ -52,7 +52,7 @@ test('the apps are packed with every map file that the drawing engine asks for',
   // The sharp parts are asked for by name; the version without a server takes the whole folder of half sizes.
   const packs = fs.readFileSync(path.join(ROOT, 'desktop/pack.mjs'), 'utf8'),
     parts = /SHARP_PARTS = {([^}]*)}/.exec(fs.readFileSync(path.join(engine, 'scene.js'), 'utf8'))[1];
-  for (const [, name] of parts.matchAll(/(\w+):/g))
+  for (const [, name] of [...parts.matchAll(/(\w+):/g), ['', 'relief']])
     assert.ok(packs.includes(`'${name}'`), `pack.mjs leaves out ${name}`);
 });
 

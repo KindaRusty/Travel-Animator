@@ -7,7 +7,7 @@ const SURFACE = `
     gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.);
   }`;
 /** Fades the sharp part of the map into the globe around it. */
-const EDGES = 'smoothstep(0., .05, min(min(u.x, 1. - u.x), min(u.y, 1. - u.y)))';
+export const EDGES = 'smoothstep(0., .05, min(min(u.x, 1. - u.x), min(u.y, 1. - u.y)))';
 
 /**
  * The globe in the colors of the picture. `part` is true for a sharp part of the map; `lit` has a dark side for day

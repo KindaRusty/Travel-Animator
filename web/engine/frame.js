@@ -14,6 +14,7 @@ export function frameDrawing(
     placeCamera,
     preview,
     gl,
+    develop,
     scene,
     cam,
     bg,
@@ -76,6 +77,7 @@ export function frameDrawing(
       }
     }
     gl.render(scene, cam);
+    develop(film.filter);
     ctx.drawImage(gl.domElement, 0, 0, film.stage.width, film.stage.height);
     // The same picture as on `ctx` so far. Reading that one back makes phones wait, so the preview does without.
     const globe = preview ? gl.domElement : ctx.canvas;

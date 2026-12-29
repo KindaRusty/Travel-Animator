@@ -40,6 +40,11 @@ export const styleActs = {
       if (v === 'day') delete p.style.light;
       else p.style.light = v;
     }),
+  filter: v =>
+    update(p => {
+      if (v === 'none') delete p.style.filter;
+      else p.style.filter = v;
+    }),
   exposure: () =>
     update(
       p => {

@@ -15,8 +15,19 @@ const copy = (from, to = from, filter) =>
 
 for (const f of ['server.js', 'server', 'package.json', 'web'])
   copy(f, f, from => !from.includes('__pycache__'));
-for (const f of ['earth4k.webp', 'ambience', 'places.json', 'cjk.json', 'lights.bin']) copy(`assets/${f}`);
-for (const f of ['earth16k', 'region', 'japan', 'malaysia', 'westeurope', 'easteurope', 'uswest', 'useast']) {
+for (const f of ['earth4k.webp', 'clouds.webp', 'ambience', 'places.json', 'cjk.json', 'lights.bin'])
+  copy(`assets/${f}`);
+for (const f of [
+  'earth16k',
+  'relief',
+  'region',
+  'japan',
+  'malaysia',
+  'westeurope',
+  'easteurope',
+  'uswest',
+  'useast',
+]) {
   copy(`assets/${f}.webp`);
   copy(`assets/half/${f}.webp`);
 }

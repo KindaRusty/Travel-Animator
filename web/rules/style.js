@@ -25,6 +25,21 @@ export const STYLE = {
 const LOOK_COLORS = ['country', 'flight', 'rail', 'road', 'sea', 'text', 'frame', 'frameText'];
 export const LOOKS = {
   night: { name: 'Pink Night', photo: 'polaroid', enter: 'pop', colors: STYLE },
+  real: {
+    name: 'Real Earth',
+    photo: 'thin',
+    enter: 'fade',
+    colors: {
+      country: '#fff0b8',
+      flight: ['#ffffff', '#ffeb99', '#ffc928'],
+      rail: '#ff9d4d',
+      road: '#fff3c4',
+      sea: '#9be4ff',
+      text: '#ffffff',
+      frame: '#f6f5f1',
+      frameText: '#23262b',
+    },
+  },
   postcard: {
     name: 'Postcard',
     photo: 'stamp',
@@ -97,8 +112,17 @@ export const FORMATS = {
 export const formatId = project =>
   Object.hasOwn(FORMATS, project.export?.format ?? '') ? project.export.format : 'tall';
 export const formatOf = project => FORMATS[formatId(project)];
-/** Light on the globe in the first look; absent = `day`. */
+/** Light on the globe in the looks of SUNLIT; absent = `day`. */
 export const LIGHTS = { day: 'Always bright', cycle: 'Day and night', night: 'Night with town lights' };
+export const SUNLIT = ['night', 'real'];
+/** Color filters for the map (`style.filter`; none when absent), drawn by web/engine/grade.js. */
+export const FILTERS = {
+  film: 'Cinema',
+  cold: 'Cold frontier',
+  gold: 'Golden hour',
+  vivid: 'Vivid',
+  mono: 'Black and white',
+};
 /** Exposure of the photos: as they are when absent, or evened out by web/engine/tone.js. */
 export const EXPOSURES = { auto: 'Even out light' };
 /** Markers of a place on the map. The first is the default. */

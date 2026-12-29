@@ -3,13 +3,15 @@ import * as THREE from 'three';
 import { townLights } from '/web/engine/daylight.js';
 import { mapPicture, outer, smallChip } from '/web/engine/files.js';
 import { patchGeometry } from '/web/engine/geo.js';
+import { colorFilters } from '/web/engine/grade.js';
 import { RAD } from '/web/engine/math.js';
+import { realEarth } from '/web/engine/real-earth.js';
 import { PAGE } from '/web/engine/stage.js';
 import { haloShader, nightSurface, paintedSurface } from '/web/engine/shaders.js';
 import { THEMES } from '/web/engine/themes.js';
 
 // Parts of the map with a sharper picture: west, south, east, north. The same numbers as in
-// tools/map_pictures.py. The first is always there, the others come with a trip that goes there.
+// tools/map_pictures.py. Each comes with a trip that goes there.
 const SHARP_PARTS = {
   region: [96, 8, 132, 46],
   japan: [128, 29, 148, 47],
@@ -91,11 +93,15 @@ export async function createScene(film, quality, rough = false) {
     preview = quality < 1,
     chip = gl.capabilities.maxTextureSize;
   /** Sends a map picture to the graphics chip. Its copy in memory, 80 to 500 MB, is not needed after that. */
-  const sent = (bitmap, around = false) => {
+  const sent = (bitmap, around = false, grey = false) => {
     const tex = new THREE.Texture(bitmap);
+    if (grey) {
+      tex.format = THREE.RedFormat;
+      tex.wrapT = THREE.MirroredRepeatWrapping;
+    }
     if (around) tex.wrapS = THREE.RepeatWrapping;
     tex.flipY = false;
-    tex.anisotropy = 16;
+    tex.anisotropy = grey ? 4 : 16;
     tex.needsUpdate = true;
     gl.initTexture(tex);
     bitmap.close();
@@ -126,7 +132,7 @@ export async function createScene(film, quality, rough = false) {
       );
     mesh.renderOrder = 1;
     scene.add(mesh);
-    return { mesh, looks: { night: mesh.material } };
+    return { mesh, box, looks: { night: mesh.material } };
   };
   const globeMap = sent(await globePicture, true);
   const earth = new THREE.Mesh(
@@ -150,8 +156,7 @@ export async function createScene(film, quality, rough = false) {
     }),
   );
   scene.add(halo);
-  // A preview loads only the parts its trip touches (sharpenMap). Never two maps at a time: opened, they are 850 MB.
-  const parts = preview ? {} : { region: await sharpPart('region', SHARP_PARTS.region) };
+  const parts = {}; // The sharp ones its trip touches. Never two at a time: opened, two maps can take 850 MB.
   let begin,
     closed = false,
     line = new Promise(ok => (begin = ok));
@@ -216,9 +221,16 @@ export async function createScene(film, quality, rough = false) {
   /** The first look with a dark side. */
   const sunlit = (base, part) =>
     new THREE.ShaderMaterial({ transparent: part, uniforms: base.uniforms, ...nightSurface(part, true) });
+  const real = realEarth(scene, sun, preview, async name =>
+    sent(await mapPicture(`${name === 'clouds' ? '/assets/' : folder}${name}.webp`, chip), true, true),
+  );
+  /** Loads what a look needs besides the map. */
+  const furnish = async id => id === 'real' && !lite && real.load();
   /** Materials of the globe and its glow in a look, made when first needed. */
   function materials(id) {
     if (globeLooks[id]) return globeLooks[id];
+    if (id === 'real')
+      return (globeLooks.real = { earth: real.ground(earth.material.uniforms.map), halo: real.halo() });
     if (id === 'lit') {
       const { earth: base, halo: glow } = globeLooks.night;
       return (globeLooks.lit = { earth: sunlit(base, false), halo: glow });
@@ -261,17 +273,21 @@ export async function createScene(film, quality, rough = false) {
   }
   /** Tells the lights how large the drawing is. */
   const lightSize = height => lights && (lights.size.value = height);
-  /** Dresses the globe and sky in a look; `lit` = with day and night, which only the first look has. */
+  /** Dresses the globe and sky in a look; `lit` = with day and night, for the looks that have them. */
   function dress(id, lit = false) {
-    const look = lit ? 'lit' : id,
+    const look = lit && id === 'night' ? 'lit' : id,
       m = materials(look);
     dressed = [id, lit];
     if (lights) lights.points.visible = lit;
     earth.material = m.earth;
     for (const part of Object.values(parts))
-      part.mesh.material = part.looks[look] ||= lit
-        ? sunlit(part.looks.night, true)
-        : painted(id, part.looks.night, true);
+      part.mesh.material = part.looks[look] ||=
+        look === 'real'
+          ? real.ground(part.looks.night.uniforms.map, part.box)
+          : look === 'lit'
+            ? sunlit(part.looks.night, true)
+            : painted(id, part.looks.night, true);
+    real.show(look === 'real');
     halo.material = m.halo;
     scene.background = sky(id);
     stars.visible = THEMES[id].stars;
@@ -292,6 +308,9 @@ export async function createScene(film, quality, rough = false) {
     scene,
     cam,
     dress,
+    furnish,
+    lookAt: real.look,
+    develop: colorFilters(gl),
     lightUp,
     lightSize,
     frameMap,
@@ -299,6 +318,7 @@ export async function createScene(film, quality, rough = false) {
     later,
     begin: () => begin(),
     preview,
+    rough,
     sun,
     superSample,
     inPage,

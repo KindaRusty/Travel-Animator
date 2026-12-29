@@ -10,7 +10,7 @@ export const UP = -116,
   PILL = 68;
 
 /** The tools the other parts draw with, on `film.ctx`. */
-export function drawingTools(film, { cam, preview, inPage, project }) {
+export function drawingTools(film, { cam, preview, project }) {
   // Shadows ignore the canvas transform, so they are scaled by hand to look the same at preview size.
   for (const k of ['shadowBlur', 'shadowOffsetY']) {
     const d = Object.getOwnPropertyDescriptor(CanvasRenderingContext2D.prototype, k);
@@ -41,10 +41,7 @@ export function drawingTools(film, { cam, preview, inPage, project }) {
       disc = b * b - (o.lengthSq() - 0.9995);
     return disc < 0 || -b - Math.sqrt(disc) > len - 0.004;
   }
-  /**
-   * The part of the screen [x, y, width, height] a line needs, glow included; null when it is all outside.
-   * The export of the Windows version always takes the whole screen: its frames are compared with references.
-   */
+  /** The part of the screen [x, y, width, height] a line needs, glow included; null when it is all outside. */
   function lineArea(spots) {
     let [x0, y0, x1, y1] = [1e9, 1e9, -1e9, -1e9];
     for (const p of spots)
@@ -62,9 +59,7 @@ export function drawingTools(film, { cam, preview, inPage, project }) {
     const [left, right] = side(x0, x1, film.stage.width),
       [top, bottom] = side(y0, y1, film.stage.height);
     if (right <= left || bottom <= top) return null;
-    return preview || inPage
-      ? [left, top, right - left, bottom - top]
-      : [0, 0, film.stage.width, film.stage.height];
+    return [left, top, right - left, bottom - top];
   }
   /** The points of a leg up to fraction `k`, and where they are on screen; null behind the globe. */
   function lineOf(leg, k) {
@@ -78,35 +73,25 @@ export function drawingTools(film, { cam, preview, inPage, project }) {
   function arcs(list) {
     if (film.hidden === 'line') return;
     list = list.filter(([, k, a]) => k > 0 && a > 0);
-    if (!preview) {
-      for (const [leg, k, a] of list) {
-        const line = lineOf(leg, k),
-          area = lineArea(line.spots);
-        if (!area) continue; // Nothing of this line is on screen.
-        lg.clearRect(...area);
-        trace(line);
-        glow(area, a);
-      }
-      return;
-    }
-    // The glow is most of the work, so the preview makes one for all lines of the same opacity: the present one, and
+    // The glow is much of the work, so the preview makes one for all lines of the same opacity: the present one, and
     // those behind it.
     const shades = new Map();
     for (const [leg, k, a] of list) {
-      const shade = a.toFixed(2);
-      if (!shades.has(shade)) shades.set(shade, []);
-      shades.get(shade).push(lineOf(leg, k));
+      const shade = preview ? a.toFixed(2) : leg;
+      if (!shades.has(shade)) shades.set(shade, { a, all: [] });
+      shades.get(shade).all.push(lineOf(leg, k));
     }
-    for (const [a, all] of shades) {
+    for (const { a, all } of shades.values()) {
       const lines = all.filter(line => lineArea(line.spots)),
         area = lines.length && lineArea(lines.flatMap(line => line.spots));
       if (!area) continue;
-      lg.clearRect(...area);
+      // All of it: scaled down, the edge of an area takes in what lies beside it, which would be left from another frame.
+      lg.clearRect(0, 0, film.stage.width, film.stage.height);
       lines.forEach(trace);
-      glow(area, +a);
+      glow(area, a);
     }
   }
-  const FEWER = 4; // Pieces of a line that the preview draws as one.
+  const FEWER = 4; // Pieces of a line that are drawn as one.
   /** Draws a line on the layer. */
   function trace({ leg, pts, spots }) {
     lg.lineCap = 'round';
@@ -114,30 +99,20 @@ export function drawingTools(film, { cam, preview, inPage, project }) {
       rail = kind === 'rail',
       solid = rail || kind === 'arc' || kind === 'road';
     lg.lineWidth = rail ? 10 : kind === 'road' ? 14 : 7;
-    let prev = null,
-      line = [];
+    const line = [];
     for (const [i, p] of spots.entries()) {
-      if (solid && preview) {
+      if (solid && i % FEWER === 0 && i < spots.length - 1) {
         // One color, or that of the piece.
-        if (i % FEWER === 0 && i < spots.length - 1) {
-          lg.strokeStyle =
-            kind === 'arc' ? pts[Math.min(i + 2, pts.length - 1)].c : lineColor(film.colors, kind);
-          lg.beginPath();
-          let on = false;
-          for (const q of spots.slice(i, i + FEWER + 1)) {
-            if (q) on ? lg.lineTo(q.x, q.y) : lg.moveTo(q.x, q.y);
-            on = !!q;
-          }
-          lg.stroke();
-        }
-      } else if (solid && p && prev) {
-        lg.strokeStyle = kind === 'arc' ? pts[i].c : lineColor(film.colors, kind);
+        lg.strokeStyle =
+          kind === 'arc' ? pts[Math.min(i + 2, pts.length - 1)].c : lineColor(film.colors, kind);
         lg.beginPath();
-        lg.moveTo(prev.x, prev.y);
-        lg.lineTo(p.x, p.y);
+        let on = false;
+        for (const q of spots.slice(i, i + FEWER + 1)) {
+          if (q) on ? lg.lineTo(q.x, q.y) : lg.moveTo(q.x, q.y);
+          on = !!q;
+        }
         lg.stroke();
       }
-      prev = p;
       if (p) line.push(p);
     }
     const stroke = (color, width, dash, cap) => {
@@ -165,7 +140,7 @@ export function drawingTools(film, { cam, preview, inPage, project }) {
       [x, y, w, h] = area,
       from = area.map(v => v * film.renderScale),
       small = area.map(v => v / 4);
-    sg.clearRect(...small);
+    sg.clearRect(0, 0, soft.width, soft.height);
     sg.filter = 'blur(4px)';
     sg.drawImage(layer, ...from, ...small);
     ctx.save();

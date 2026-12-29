@@ -13,7 +13,17 @@ import { STAMP_AT } from '/web/engine/stamps.js';
 import { THEMES } from '/web/engine/themes.js';
 import { ISLANDS } from '/web/islands.js';
 import { VIDEO_TEXT } from '/web/lang/video.js';
-import { enterOf, frameOf, FULL_FADE, LIGHTS, LOOKS, outroSeconds, timing } from '/web/shared.js';
+import {
+  enterOf,
+  FILTERS,
+  frameOf,
+  FULL_FADE,
+  LIGHTS,
+  LOOKS,
+  outroSeconds,
+  SUNLIT,
+  timing,
+} from '/web/shared.js';
 
 const FLAGS = '/node_modules/flag-icons/flags/4x3/',
   TELL = 0.6; // Part of the stay after which a hidden name is told.
@@ -24,7 +34,10 @@ export function projectReader(film, parts) {
       scene,
       gl,
       preview,
+      rough,
       dress,
+      furnish,
+      later,
       lightUp,
       lightSize,
       superSample,
@@ -55,11 +68,14 @@ export function projectReader(film, parts) {
     film.frameKind = frameOf(style);
     film.enterKind = enterOf(style);
     film.pin = style.pin || 'dot';
-    film.light = look === 'night' && Object.hasOwn(LIGHTS, style.light) ? style.light : 'day';
+    film.light = SUNLIT.includes(look) && Object.hasOwn(LIGHTS, style.light) ? style.light : 'day';
+    film.filter = Object.hasOwn(FILTERS, style.filter ?? '') ? style.filter : '';
     if (film.light !== 'day') {
       await lightUp();
       lightSize(PAGE * superSample() * film.renderScale);
     }
+    if (rough) later(() => furnish(look));
+    else await furnish(look);
     dress(look, film.light !== 'day');
     film.trip = project;
     film.still = false;

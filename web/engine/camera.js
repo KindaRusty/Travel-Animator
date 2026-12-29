@@ -5,7 +5,7 @@ import { arcPos, slerp, toLL, toVec } from '/web/engine/geo.js';
 import { clamp, easeIO, flyEase, lerp, ramp, smooth, sramp } from '/web/engine/math.js';
 
 /** Moves the camera along the trip. */
-export function createCamera(film, { cam, sun }) {
+export function createCamera(film, { cam, sun, lookAt }) {
   /** Camera position, target and tilt at time `t`. */
   function placeCamera(t) {
     const { legs, outroStart } = film;
@@ -63,6 +63,7 @@ export function createCamera(film, { cam, sun }) {
       .addScaledVector(north, -D * Math.sin(tilt));
     cam.up.copy(north);
     cam.lookAt(f);
+    lookAt(n, D, t);
     let w = 0;
     for (const q of legs)
       if (q.b.cards.length) w += sramp(t, q.t1 + 0.1, q.t1 + 0.75) * (1 - sramp(t, q.t2 - 0.15, q.t2 + 0.6));
@@ -73,7 +74,8 @@ export function createCamera(film, { cam, sun }) {
     cam.updateMatrixWorld();
     const right = new THREE.Vector3().crossVectors(north, n);
     if (film.light !== 'day') return placeSun(sun.value, film, t, n, north, right);
-    sun.value.copy(n).addScaledVector(north, 0.55).addScaledVector(right, -0.35).normalize();
+    const [up, side] = film.theme.sun || [0.55, -0.35];
+    sun.value.copy(n).addScaledVector(north, up).addScaledVector(right, side).normalize();
   }
   /** Screen position of a point on the globe. */
   function project(v) {

@@ -17,6 +17,22 @@ export const THEMES = {
     outro: { bg: ['#071a2c', '#080b22', '#1d0b2b'], light: false },
     map: { land: 'rgba(120,150,215,.24)', line: 'rgba(150,180,240,.28)', panel: '#0c1330' },
   },
+  // Shaded by web/engine/real-earth.js. `sun` = how far north and east of the camera it stands: low enough for shadows.
+  real: {
+    light: false,
+    stars: true,
+    bloom: 0.2,
+    glow: 'lighter',
+    sun: [0.85, -1.1],
+    fill: 0.08,
+    border: 0.45,
+    scrim: '5,8,12',
+    textShadow: 'rgba(0,3,8,.8)',
+    cardShadow: 'rgba(0,2,6,.65)',
+    pill: { bg: 'rgba(12,15,20,.86)', line: 'rgba(255,255,255,.26)', ink: '#fff' },
+    outro: { bg: ['#10161d', '#0a0e13', '#1a1a12'], light: false },
+    map: { land: 'rgba(170,185,200,.22)', line: 'rgba(190,205,220,.3)', panel: '#10161d' },
+  },
   postcard: {
     light: false,
     stars: false,

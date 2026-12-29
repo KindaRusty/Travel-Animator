@@ -26,7 +26,7 @@ if (started === page) throw new Error('index.html: app.js not found');
 fs.writeFileSync(out('index.html'), started);
 
 fs.rmSync(out('assets'), { recursive: true, force: true });
-for (const f of ['half', 'ambience', 'earth4k.webp', 'cjk.json', 'lights.bin'])
+for (const f of ['half', 'ambience', 'earth4k.webp', 'clouds.webp', 'cjk.json', 'lights.bin'])
   fs.cpSync(from('assets', f), out('assets', f), { recursive: true, filter: f => !f.endsWith('.jpg') });
 
 // The place list in columns: a third less to download. web/places.js puts the rows together again.

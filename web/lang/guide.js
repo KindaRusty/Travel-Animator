@@ -458,19 +458,19 @@ export const GUIDE = [
         press: '#panel .picks.look',
         vi: [
           'Đổi bộ kiểu',
-          'Chọn một trong bốn bộ ở mục {style.look}: {look.night}, {look.postcard}, {look.paper}, {look.sea}. Quả địa cầu, màu và khung ảnh đổi theo.',
+          'Chọn một trong năm bộ ở mục {style.look}: {look.night}, {look.real}, {look.postcard}, {look.paper}, {look.sea}. Quả địa cầu, màu và khung ảnh đổi theo. {style.filter} bên dưới đổi riêng màu bản đồ.',
         ],
         en: [
           'Change the theme',
-          'Choose one of four under {style.look}: {look.night}, {look.postcard}, {look.paper}, {look.sea}. The globe, the colours and the photo frame change with it.',
+          'Choose one of five under {style.look}: {look.night}, {look.real}, {look.postcard}, {look.paper}, {look.sea}. The globe, the colours and the photo frame change with it. {style.filter} below changes only the colours of the map.',
         ],
         ja: [
           'テーマを変える',
-          '{style.look}で{look.night}、{look.postcard}、{look.paper}、{look.sea}の4つから選びます。地球、色、写真のフレームが一緒に変わります。',
+          '{style.look}で{look.night}、{look.real}、{look.postcard}、{look.paper}、{look.sea}の5つから選びます。地球、色、写真のフレームが一緒に変わります。その下の{style.filter}は地図の色だけを変えます。',
         ],
         zh: [
           '更换主题',
-          '在{style.look}里选择：{look.night}、{look.postcard}、{look.paper}、{look.sea}。地球、颜色和相框会随之改变。',
+          '在{style.look}里选择：{look.night}、{look.real}、{look.postcard}、{look.paper}、{look.sea}。地球、颜色和相框会随之改变。下方的{style.filter}只改变地图的色彩。',
         ],
       },
       {
@@ -480,19 +480,19 @@ export const GUIDE = [
         need: 'night',
         vi: [
           'Ngày, đêm và đèn thành phố',
-          'Chọn trong mục {style.light}. {light.cycle} cho mặt trời đi theo hành trình, {light.night} cho đèn thành phố sáng lên. Mục này chỉ có ở bộ kiểu {look.night}.',
+          'Chọn trong mục {style.light}. {light.cycle} cho mặt trời đi theo hành trình, {light.night} cho đèn thành phố sáng lên. Mục này chỉ có ở bộ kiểu {look.night} và {look.real}.',
         ],
         en: [
           'Day, night and town lights',
-          'Choose under {style.light}. With {light.cycle} the sun follows the trip, with {light.night} the towns light up. Only the theme {look.night} has this.',
+          'Choose under {style.light}. With {light.cycle} the sun follows the trip, with {light.night} the towns light up. Only the themes {look.night} and {look.real} have this.',
         ],
         ja: [
           '昼と夜、街の明かり',
-          '{style.light}で選びます。{light.cycle}では太陽が旅を追いかけ、{light.night}では街に明かりがともります。テーマが{look.night}のときだけ使えます。',
+          '{style.light}で選びます。{light.cycle}では太陽が旅を追いかけ、{light.night}では街に明かりがともります。テーマが{look.night}か{look.real}のときに使えます。',
         ],
         zh: [
           '白天、黑夜和城市灯光',
-          '在{style.light}里选择。{light.cycle}让太阳跟着行程走，{light.night}会点亮城市灯光。只有{look.night}主题有这一项。',
+          '在{style.light}里选择。{light.cycle}让太阳跟着行程走，{light.night}会点亮城市灯光。只有{look.night}和{look.real}主题有这一项。',
         ],
       },
       {

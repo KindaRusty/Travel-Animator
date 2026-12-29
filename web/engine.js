@@ -42,6 +42,7 @@ function emptyFilm(canvas, quality) {
     frameKind: 'polaroid',
     enterKind: 'pop',
     light: 'day', // Or day and night: web/engine/daylight.js.
+    filter: '', // Of the colors: web/engine/grade.js.
     hours: [], // Local time at the start and end of each leg, for that.
     pin: 'dot', // Marker of a place on the map.
     outroOptions: {},

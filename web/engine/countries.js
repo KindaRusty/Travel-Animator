@@ -85,13 +85,14 @@ export function countryShapes(film) {
         r.forEach(([x, y], i) => (i ? path.lineTo(X(x), Y(y)) : path.moveTo(X(x), Y(y))));
         path.closePath();
       }
-    g.fillStyle = rgba(colors.country, 0.34);
+    g.fillStyle = rgba(colors.country, film.theme.fill ?? 0.34);
     g.fill(path, 'evenodd');
     g.lineJoin = 'round';
     g.strokeStyle = colors.line;
     g.shadowColor = colors.glow;
-    g.shadowBlur = 30 * fine;
-    g.lineWidth = 5 * fine;
+    const bold = film.theme.border ?? 1;
+    g.shadowBlur = 30 * fine * bold;
+    g.lineWidth = 5 * fine * bold;
     g.stroke(path);
     g.stroke(path);
     g.shadowBlur = 0;

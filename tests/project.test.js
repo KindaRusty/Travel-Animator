@@ -317,10 +317,11 @@ test('ending screen and sound effects: valid data accepted, invalid rejected', (
 
 test('looks, frames, entrances: validation, defaults, own choices are kept', () => {
   const p = project();
-  Object.assign(p.style, { look: 'paper', photo: 'full', enter: 'fade' });
+  Object.assign(p.style, { look: 'paper', photo: 'full', enter: 'fade', filter: 'cold' });
   assert.equal(problem(p), null);
   for (const [k, v] of [
     ['look', 'dark'],
+    ['filter', 'sepia'],
     ['photo', 'constructor'],
     ['enter', 1],
   ])

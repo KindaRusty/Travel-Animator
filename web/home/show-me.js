@@ -6,7 +6,7 @@ import { refresh } from '/web/editor/preview.js';
 import { state } from '/web/editor/state.js';
 import { reveal } from '/web/editor/timeline.js';
 import { t as T, uiLang } from '/web/i18n.js';
-import { isVideo, WAYS } from '/web/shared.js';
+import { isVideo, SUNLIT, WAYS } from '/web/shared.js';
 import { $, $$, clamp, say } from '/web/studio/base.js';
 
 const PATIENCE = 20000, // The first project of a visit takes a while to open.
@@ -41,7 +41,7 @@ const NEEDS = {
     press: '#panel [data-act=show][data-v=outro]',
   },
   night: {
-    has: () => state.project.style.look === 'night' && {},
+    has: () => SUNLIT.includes(state.project.style.look ?? 'night') && {},
     at: 'style',
     press: '#panel [data-act=look][data-v=night]',
   },

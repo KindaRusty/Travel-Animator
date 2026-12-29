@@ -1,5 +1,5 @@
 // Route and country colors taken from the photos of the trip.
-import { LOOKS } from '../../shared.js';
+import { LOOKS, SUNLIT } from '../../shared.js';
 
 const toHsl = (r, g, b) => {
   r /= 255;
@@ -59,7 +59,7 @@ export function hues(data) {
  */
 export function colorsFrom(found, style) {
   if (!found.length) return null;
-  const light = Object.hasOwn(LOOKS, style.look ?? '') && style.look !== 'night', // All but one have a bright map.
+  const light = Object.hasOwn(LOOKS, style.look ?? '') && !SUNLIT.includes(style.look), // The others have a bright map.
     // Yellow and green look brighter than blue and red at the same number.
     level = h => (light ? 0.3 : 0.66) - (h > 40 && h < 190 ? (light ? 0.05 : 0.06) : 0);
   const paint = (h, s) =>

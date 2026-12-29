@@ -58,7 +58,7 @@ after(async () => {
 });
 
 /** Creates a project and opens the drawing page; `errors` collects page errors. `caption` goes below a photo of the first stop. */
-async function open([start, stops], show = {}, prepare = () => {}, caption = '') {
+async function open([start, stops], show = {}, prepare = () => {}, caption = '', style = {}) {
   const place = k => {
     const [name, code, lat, lon] = PLACES[k];
     return { id: k, name: { vi: name, en: name }, code, lat, lon };
@@ -69,6 +69,7 @@ async function open([start, stops], show = {}, prepare = () => {}, caption = '')
   p.start = start;
   p.stops = stops;
   Object.assign(p.show, show);
+  Object.assign(p.style, style);
   if (caption) {
     const photo = await browser.newPage(),
       data = await photo.screenshot({ type: 'jpeg' }),
@@ -456,6 +457,53 @@ test('a flight past the pole is one arc on the flat map', { timeout: 200000 }, a
   assert.deepEqual(errors, []);
   await page.close();
 });
+test(
+  'Real Earth and the color filters: what they load, the same picture twice, the colors they give',
+  { timeout: 300000 },
+  async () => {
+    // Color and light of the map in the middle of the first flight, drawn twice.
+    const look = async style => {
+      const got = [],
+        { page, errors } = await open(
+          ['han', [S('hue', 'train')]],
+          {},
+          p => p.on('request', r => got.push(/assets\/(?:half\/)?(relief|clouds)\.webp/.exec(r.url())?.[1])),
+          '',
+          style,
+        );
+      const [a, b] = await page.evaluate(() => {
+        const g = document.querySelector('#out').getContext('2d'),
+          L = window.EVENTS.legs[0];
+        return [0, 1].map(() => {
+          window.frame(window.EVENTS.duration, 0.1);
+          window.frame(L.t0 + 0.2, 0.1);
+          const { data } = g.getImageData(100, 400, 880, 500);
+          let [vivid, hash] = [0, 0];
+          for (let i = 0; i < data.length; i += 4) {
+            vivid +=
+              Math.max(data[i], data[i + 1], data[i + 2]) - Math.min(data[i], data[i + 1], data[i + 2]);
+            hash = (Math.imul(hash, 31) + data[i] * 65536 + data[i + 1] * 256 + data[i + 2]) | 0;
+          }
+          return { vivid: vivid / (data.length / 4), hash };
+        });
+      });
+      assert.deepEqual(errors, []);
+      assert.equal(a.hash, b.hash);
+      await page.close();
+      return { ...a, got: got.filter(Boolean).sort() };
+    };
+    const plain = await look({}),
+      real = await look({ look: 'real' }),
+      grey = await look({ look: 'real', filter: 'mono' }),
+      strong = await look({ filter: 'vivid' });
+    assert.deepEqual(plain.got, []);
+    assert.deepEqual(real.got, ['clouds', 'relief']);
+    assert.notEqual(plain.hash, real.hash);
+    assert.ok(grey.vivid < real.vivid / 2, `${grey.vivid} of ${real.vivid}`);
+    assert.ok(strong.vivid > plain.vivid * 1.1, `${strong.vivid} of ${plain.vivid}`);
+  },
+);
+
 test(
   'which map of the globe is opened: the large one only where it is needed',
   { timeout: 300000 },
