@@ -852,7 +852,7 @@ export default {
   'past.help': 'Hoặc lấy một chuyến cũ từ dòng thời gian của Google Maps. File được đọc ngay trên máy này.',
   'past.which': 'Chuyến đi',
   'past.wrong': 'File này không phải dòng thời gian của Google Maps (thường tên là Timeline.json).',
-  'past.none': 'Không thấy chuyến nào xa nhà hơn 60 km trong file này.',
+  'past.none': 'Không thấy chuyến nào xa nhà hơn 30 km trong file này.',
 
   // While a large Timeline file is read
   'past.reading': 'Đang đọc file…',

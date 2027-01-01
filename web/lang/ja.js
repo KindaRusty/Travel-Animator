@@ -862,7 +862,7 @@ export default {
   'past.help': 'Googleマップのタイムラインから過去の旅を読み込めます。ファイルはこの端末で読み取ります。',
   'past.which': '旅',
   'past.wrong': 'Googleマップのタイムラインのファイル（通常は Timeline.json）ではありません。',
-  'past.none': 'このファイルには、自宅から60 km以上離れた旅が見つかりません。',
+  'past.none': 'このファイルには、自宅から30 km以上離れた旅が見つかりません。',
 
   // While a large Timeline file is read
   'past.reading': 'ファイルを読み取っています…',

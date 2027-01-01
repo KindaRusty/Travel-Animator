@@ -888,7 +888,7 @@ export default {
   'past.help': 'Or take a past trip from your Google Maps Timeline. The file is read on this device.',
   'past.which': 'Trip',
   'past.wrong': 'This is not a Timeline file from Google Maps (usually named Timeline.json).',
-  'past.none': 'No trip more than 60 km from home was found in this file.',
+  'past.none': 'No trip more than 30 km from home was found in this file.',
 
   // While a large Timeline file is read
   'past.reading': 'Reading the file…',

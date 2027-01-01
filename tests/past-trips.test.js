@@ -106,3 +106,71 @@ test('someone who moved to another country is at home there', () => {
   );
   assert.equal(trips[0].home.lat, 39.9);
 });
+
+/** A file of an Android phone: [spot, first hour, last hour], [spot, spot, first hour, last hour, vehicle] or { points }. */
+const fileOf = parts => ({
+  semanticSegments: parts.map(p => {
+    const at = q => ({ latLng: `${q[0]}°, ${q[1]}°` });
+    if (p.points)
+      return {
+        startTime: stamp(p.points[0][1]),
+        timelinePath: p.points.map(([q, h]) => ({ point: at(q).latLng, time: stamp(h) })),
+      };
+    const [from, to] = p.length > 4 ? p.slice(2) : p.slice(1),
+      time = { startTime: stamp(from), endTime: stamp(to) };
+    return p.length > 4
+      ? { ...time, activity: { start: at(p[0]), end: at(p[1]), topCandidate: { type: p[4] } } }
+      : { ...time, visit: { topCandidate: { placeLocation: at(p[0]) } } };
+  }),
+});
+const H = [21.03, 105.85],
+  PORT = [21.22, 105.8],
+  LYON = [45.76, 4.84],
+  LYON_PORT = [45.726, 5.09],
+  WALL = [45.9, 6.13],
+  LAKE = [45.57, 5.92],
+  PARIS = [48.86, 2.35],
+  short = ({ stops, back }) =>
+    [...stops, back].map(s => `${s.lat.toFixed(1)} ${s.by} ${s.date.slice(8)}`).join(', ');
+
+test('airports are no stops, days out are, and a car at 200 km an hour is a train', () => {
+  const day = 24,
+    trips = pastTrips(
+      readTimeline(
+        fileOf([
+          [H, 0, 9 * day],
+          [H, PORT, 9 * day, 9 * day + 1, 'IN_PASSENGER_VEHICLE'],
+          [LYON_PORT, 10 * day, 10 * day + 7],
+          [PORT, LYON_PORT, 9 * day + 4, 9 * day + 16, 'FLYING'],
+          [LYON, 10 * day + 8, 12 * day + 8],
+          // A visit of two hours out of town.
+          [WALL, 12 * day + 10, 12 * day + 12],
+          [LYON, 12 * day + 14, 13 * day + 8],
+          // Only points: the phone named no visit.
+          { points: [0, 0.5, 1, 1.5, 2].map(h => [[LAKE[0], LAKE[1] + h / 100], 13 * day + 10 + h]) },
+          [LYON, 13 * day + 14, 15 * day],
+          [LYON, PARIS, 15 * day, 15 * day + 2, 'IN_PASSENGER_VEHICLE'],
+          [PARIS, 15 * day + 2, 17 * day],
+          [PARIS, H, 17 * day, 17 * day + 14, 'FLYING'],
+          [H, 17 * day + 15, 30 * day],
+        ]),
+      ),
+    );
+  assert.equal(trips.length, 1);
+  assert.equal(
+    short(trips[0]),
+    '45.8 plane 11, 45.9 null 13, 45.8 null 13, 45.6 null 14, 45.8 null 14, 48.9 train 16, 21.0 plane 18',
+  );
+});
+
+test('a town 50 km away is a trip, work at the same distance is not', () => {
+  const near = [20.6, 105.9],
+    parts = often => {
+      const list = [];
+      for (let d = 0; d < 40; d++)
+        list.push([H, d * 24, d * 24 + 8], ...(often(d) ? [[near, d * 24 + 9, d * 24 + 17]] : []));
+      return fileOf([...list, [H, 960, 970]]);
+    };
+  assert.equal(pastTrips(readTimeline(parts(d => d === 20))).length, 1);
+  assert.equal(pastTrips(readTimeline(parts(d => d % 7 < 5))).length, 0);
+});

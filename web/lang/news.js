@@ -3,6 +3,24 @@
 // of the editor, a page, or the name of a way to begin. A new release puts its entry on top (docs/RELEASING.md).
 export const NEWS = [
   {
+    version: '1.4.8',
+    date: '2027-01-01',
+    items: [
+      {
+        en: 'The Timeline of Google Maps gives more trips: from 30 km away from home instead of 60, with days out to sights along the way',
+        vi: 'Dòng thời gian của Google Maps cho ra nhiều chuyến hơn: tính từ 30 km xa nhà thay vì 60, và giữ cả những chỗ đi chơi trong ngày',
+        ja: 'Google マップのタイムラインから見つかる旅が増えました：自宅から60 kmではなく30 kmから対象になり、旅先からの日帰りの外出も残ります',
+        zh: '从 Google 地图的时间轴能找到更多行程：离家 30 公里起就算，不再是 60 公里，途中的一日游也会保留',
+      },
+      {
+        en: 'Waiting at an airport is no longer a stop, and fast trains that Google took for a car are trains again',
+        vi: 'Chỗ chờ ở sân bay không còn bị tính là điểm dừng, và tàu cao tốc mà Google nhầm là ô tô được sửa lại thành tàu',
+        ja: '空港での待ち時間は立ち寄り先に数えなくなりました。Google が車と間違えた高速鉄道は、電車に直ります',
+        zh: '在机场候机不再算作一站；被 Google 误认为汽车的高铁会改回火车',
+      },
+    ],
+  },
+  {
     version: '1.4.7',
     date: '2026-12-29',
     items: [

@@ -97,19 +97,19 @@ export const GUIDE = [
         press: '#newtext',
         vi: [
           'Lấy chuyến đi cũ từ Google Maps',
-          'Trong cửa sổ {type.btn} có nút {past.btn}. Xuất file dòng thời gian trên điện thoại trước, rồi mở file đó. App tìm mọi chuyến xa nhà hơn 60 km để bạn chọn.',
+          'Trong cửa sổ {type.btn} có nút {past.btn}. Xuất file dòng thời gian trên điện thoại trước, rồi mở file đó. App tìm mọi chuyến xa nhà hơn 30 km để bạn chọn.',
         ],
         en: [
           'Bring back past trips from Google Maps',
-          'The window {type.btn} has a button {past.btn}. First export the Timeline on your phone, then open that file. The app finds every trip more than 60 km from home for you to choose from.',
+          'The window {type.btn} has a button {past.btn}. First export the Timeline on your phone, then open that file. The app finds every trip more than 30 km from home for you to choose from.',
         ],
         ja: [
           'Googleマップから過去の旅を取り込む',
-          '{type.btn}のウィンドウに{past.btn}があります。先にスマホでタイムラインを書き出し、そのファイルを開きます。家から60km以上離れた旅がすべて見つかり、選べます。',
+          '{type.btn}のウィンドウに{past.btn}があります。先にスマホでタイムラインを書き出し、そのファイルを開きます。家から30km以上離れた旅がすべて見つかり、選べます。',
         ],
         zh: [
           '从 Google 地图找回旧行程',
-          '{type.btn}窗口里有{past.btn}按钮。先在手机上导出时间轴，再打开该文件。应用会找出离家超过 60 公里的每趟旅行供你选择。',
+          '{type.btn}窗口里有{past.btn}按钮。先在手机上导出时间轴，再打开该文件。应用会找出离家超过 30 公里的每趟旅行供你选择。',
         ],
       },
     ],

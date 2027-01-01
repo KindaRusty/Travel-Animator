@@ -843,7 +843,7 @@ export default {
   'past.help': '也可以从谷歌地图的时间轴导入以前的行程。文件只在本设备上读取。',
   'past.which': '行程',
   'past.wrong': '这不是谷歌地图的时间轴文件（通常名为 Timeline.json）。',
-  'past.none': '此文件中没有离家超过 60 公里的行程。',
+  'past.none': '此文件中没有离家超过 30 公里的行程。',
 
   // While a large Timeline file is read
   'past.reading': '正在读取文件…',

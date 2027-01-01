@@ -4,9 +4,13 @@ import { far } from '../photos/photo-groups.js';
 
 const HOUR = 3600e3,
   DAY = 24 * HOUR,
-  AWAY = 60, // Kilometres from home where a trip begins.
+  AWAY = 30, // Kilometres from home where a trip begins.
   TOWN = 25, // Visits this near each other are one place.
-  PASSING = 3 * HOUR; // Shorter stays are changes of trains and airports.
+  PASSING = 3 * HOUR, // Shorter stays are changes of trains,
+  OUTING = HOUR, // but not on the way out of a town and back to it.
+  HALT = 3, // Kilometres someone moves about in at one sight.
+  AIRPORT = 4, // Kilometres around the end of a flight.
+  BY_RAIL = 100; // Kilometres an hour, as the crow flies, that no road allows.
 
 const WAYS = [
   ['plane', /fly/],
@@ -38,20 +42,57 @@ function dayAt(text, minutes, lon) {
   return new Date(Date.parse(text) + shift).toISOString().slice(0, 10);
 }
 
+/** The vehicle of a journey. The phone often takes a fast train for a car. */
+function wayAt(type, km, hours) {
+  const way = wayOf(type);
+  return km > 50 && hours > 0 && km / hours > BY_RAIL && !['plane', 'train'].includes(way)
+    ? km / hours > 350
+      ? 'plane'
+      : 'train'
+    : way;
+}
+
+/** Sights the phone did not name: an hour or more of recorded points around one spot, at a time without a visit. */
+function halts(points, visits) {
+  const found = [];
+  let first = null,
+    last = null,
+    v = 0;
+  const close = () => {
+    if (!first || last.at - first.at < OUTING) return;
+    while (v < visits.length && visits[v].to <= first.at) v++;
+    if (v < visits.length && visits[v].from < last.at) return;
+    found.push({ lat: first.lat, lon: first.lon, from: first.at, to: last.at, day: first.day });
+  };
+  for (const p of points) {
+    if (!first || far(first, p) > HALT) {
+      close();
+      first = p;
+    }
+    last = p;
+  }
+  close();
+  return found;
+}
+
 /**
- * { visits: [{ lat, lon, from, to, day }], moves: [{ from, way, km }] } in the order of time, from the parsed file.
- * Empty when it is another kind of file.
+ * { visits: [{ lat, lon, from, to, day }], moves: [{ from, mid, way, km, a, b }] } in the order of time, from the parsed
+ * file; `a` and `b` are the ends of a journey, where they are known. Empty when it is another kind of file.
  */
 export function readTimeline(data) {
   const visits = [],
-    moves = [];
+    moves = [],
+    points = [];
   const visit = (at, from, to, minutes) => {
     const [a, b] = [Date.parse(from), Date.parse(to)];
     if (at && b >= a) visits.push({ ...at, from: a, to: b, day: dayAt(from, minutes, at.lon) });
   };
-  const move = (type, from, a, b) => {
-    const at = Date.parse(from);
-    if (Number.isFinite(at)) moves.push({ from: at, way: wayOf(type), km: a && b ? far(a, b) : 0 });
+  const move = (type, from, to, a, b) => {
+    const at = Date.parse(from),
+      took = Date.parse(to) - at || 0,
+      km = a && b ? far(a, b) : 0;
+    if (Number.isFinite(at))
+      moves.push({ from: at, mid: at + took / 2, way: wayAt(type, km, took / HOUR), km, a, b });
   };
   const segments = Array.isArray(data) ? data : data?.semanticSegments;
   for (const s of Array.isArray(segments) ? segments : []) {
@@ -64,7 +105,22 @@ export function readTimeline(data) {
         s.startTimeTimezoneUtcOffsetMinutes,
       );
     if (s?.activity)
-      move(s.activity.topCandidate?.type, s.startTime, spot(s.activity.start), spot(s.activity.end));
+      move(
+        s.activity.topCandidate?.type,
+        s.startTime,
+        s.endTime,
+        spot(s.activity.start),
+        spot(s.activity.end),
+      );
+    for (const p of Array.isArray(s?.timelinePath) ? s.timelinePath : []) {
+      // An iPhone counts the minutes from the start of the part.
+      const at = p?.time
+          ? Date.parse(p.time)
+          : Date.parse(s.startTime) + p?.durationMinutesOffsetFromStartTime * 60e3,
+        here = spot(p?.point);
+      if (here && Number.isFinite(at))
+        points.push({ ...here, at, day: dayAt(p.time || s.startTime, undefined, here.lon) });
+    }
   }
   // Google Takeout, until 2024.
   const time = (d, end) =>
@@ -72,9 +128,23 @@ export function readTimeline(data) {
   for (const o of Array.isArray(data?.timelineObjects) ? data.timelineObjects : []) {
     const { placeVisit: p, activitySegment: q } = o || {};
     if (p) visit(spot(p.location), time(p.duration, 'start'), time(p.duration, 'end'));
-    if (q) move(q.activityType, time(q.duration, 'start'), spot(q.startLocation), spot(q.endLocation));
+    if (q)
+      move(
+        q.activityType,
+        time(q.duration, 'start'),
+        time(q.duration, 'end'),
+        spot(q.startLocation),
+        spot(q.endLocation),
+      );
   }
   const inOrder = (a, b) => a.from - b.from;
+  visits.sort(inOrder);
+  visits.push(
+    ...halts(
+      points.sort((a, b) => a.at - b.at),
+      visits,
+    ),
+  );
   return { visits: visits.sort(inOrder), moves: moves.sort(inOrder) };
 }
 
@@ -96,35 +166,55 @@ function homes(visits) {
   return v => best.get(monthOf(v.from));
 }
 
-/** The vehicle that covered most of the way between two times. */
-function wayBetween(moves, from, to) {
-  const km = {};
-  for (const m of moves) if (m.way && m.from >= from && m.from < to) km[m.way] = (km[m.way] || 0) + m.km;
-  return Object.keys(km).sort((a, b) => km[b] - km[a])[0] || null;
+/** Places near home where someone goes more than once a week, for work or school, belong to home. */
+function daily(visits) {
+  const days = new Map(),
+    keyOf = v => `${Math.round(v.lat * 10)},${Math.round(v.lon * 10)}`;
+  for (const v of visits) (days.get(keyOf(v)) || days.set(keyOf(v), new Set()).get(keyOf(v))).add(v.day);
+  const weeks = (visits.at(-1).to - visits[0].from) / (7 * DAY);
+  return v => days.get(keyOf(v)).size > Math.max(10, weeks);
 }
+
+/**
+ * The vehicle that covered most of the `km` between two times. Null when the file knows little of the way: a taxi to
+ * the station says nothing about the train.
+ */
+function wayBetween(moves, from, to, km) {
+  const by = {};
+  for (const m of moves) if (m.way && m.mid >= from && m.mid < to) by[m.way] = (by[m.way] || 0) + m.km;
+  const way = Object.keys(by).sort((a, b) => by[b] - by[a])[0];
+  return by[way] > km / 3 ? way : null;
+}
+
+/** Less than half a day at an airport and nowhere else in town: a change of planes, or the night before one. */
+const waiting = (town, moves) =>
+  town.time < DAY / 2 &&
+  moves.some(
+    m => m.way === 'plane' && [m.a, m.b].some(end => end && town.visits.every(v => far(v, end) < AIRPORT)),
+  );
+
 /** Visits one after the other in the same town as one stop, without the ones where nobody stayed. */
-function stopsOf(visits) {
+function stopsOf(visits, moves) {
   const towns = [];
   for (const v of visits) {
-    const last = towns.at(-1);
+    const last = towns.at(-1),
+      time = v.to - v.from;
     if (last && far(last, v) < TOWN) {
-      last.time += v.to - v.from;
+      last.time += time;
       last.to = v.to;
+      last.visits.push(v);
       // The longest visit names the town.
-      if (v.to - v.from > last.longest)
-        Object.assign(last, { lat: v.lat, lon: v.lon, longest: v.to - v.from });
-    } else
-      towns.push({
-        lat: v.lat,
-        lon: v.lon,
-        day: v.day,
-        from: v.from,
-        to: v.to,
-        time: v.to - v.from,
-        longest: v.to - v.from,
-      });
+      if (time > last.longest) Object.assign(last, { lat: v.lat, lon: v.lon, longest: time });
+    } else towns.push({ ...v, time, longest: time, visits: [v] });
   }
-  const stayed = towns.filter(t => t.time >= PASSING);
+  // A day out: from a town where the person stayed to somewhere else, and back to it.
+  const stays = t => t.time >= PASSING && !waiting(t, moves),
+    outing = (t, i) => {
+      const before = towns.slice(0, i).findLast(stays),
+        after = towns.slice(i + 1).find(stays);
+      return t.time >= OUTING && before && after && far(before, after) < TOWN && far(before, t) > AWAY;
+    },
+    stayed = towns.filter((t, i) => stays(t) || (!waiting(t, moves) && outing(t, i)));
   // A town left and entered again after a change of trains is one stop.
   return (stayed.length ? stayed : towns).filter((t, i, all) => !i || far(all[i - 1], t) >= TOWN);
 }
@@ -136,23 +226,25 @@ function stopsOf(visits) {
 export function pastTrips({ visits, moves }) {
   if (!visits.length) return [];
   const homeOf = homes(visits),
+    often = daily(visits),
     trips = [];
   let home = null,
     away = [];
   const close = end => {
     if (home && away.length && away.at(-1).to - away[0].from >= PASSING) {
-      let left = home.to;
+      let last = home;
       const leg = ({ lat, lon, day, from, to }) => {
-        const by = wayBetween(moves, left, from);
-        left = to;
+        const by = wayBetween(moves, last.to, from, far(last, { lat, lon }));
+        last = { lat, lon, to };
         return { lat, lon, date: day, by };
       };
-      trips.push({ home, stops: stopsOf(away).map(leg), back: end && leg(end) });
+      trips.push({ home, stops: stopsOf(away, moves).map(leg), back: end && leg(end) });
     }
     away = [];
   };
   for (const v of visits) {
-    if (far(homeOf(v), v) > AWAY) away.push(v);
+    const km = far(homeOf(v), v);
+    if (km > AWAY && (km > 2 * AWAY || !often(v))) away.push(v);
     else {
       close(v);
       home = v;
