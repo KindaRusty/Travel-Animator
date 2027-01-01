@@ -437,6 +437,60 @@ test('settings: one or two video languages', { timeout: 120000 }, async () => {
   assert.equal(await toggle(), 0);
 });
 
+test('trips of a Timeline file: tick one or several, corrections stay', { timeout: 120000 }, async () => {
+  const HANOI = '21.03°, 105.85°',
+    time = day => new Date(Date.UTC(2024, 2, 1) + day * 86400000).toISOString().replace('Z', '+07:00'),
+    visit = (latLng, from, to) => ({
+      startTime: time(from),
+      endTime: time(to),
+      visit: { topCandidate: { placeLocation: { latLng } } },
+    }),
+    file = path.join(tmp, 'Timeline.json');
+  fs.writeFileSync(
+    file,
+    JSON.stringify({
+      semanticSegments: [
+        visit(HANOI, 0, 9),
+        visit('16.46°, 107.59°', 9.5, 11),
+        visit(HANOI, 11.5, 20),
+        visit('10.78°, 106.70°', 20.5, 23),
+        visit(HANOI, 23.5, 30),
+      ],
+    }),
+  );
+  await page.goto(S.base);
+  await page.reload();
+  await click('#newtext');
+  const [chooser] = await Promise.all([page.waitForFileChooser(), click('#past')]);
+  await chooser.accept([file]);
+  const legs = n =>
+    page.waitForFunction(
+      n => document.querySelectorAll('.proposal li').length === n && !document.querySelector('#ok').disabled,
+      { timeout: 30000 },
+      n,
+    );
+  await legs(2); // The latest trip, there and back.
+  assert.equal(await page.$$eval('#pasttrips li', l => l.length), 2);
+  await click('#pastall');
+  await legs(4);
+  assert.equal(await page.$eval('#pastsum', e => e.textContent), '2 trips found, 2 chosen');
+  // A leg taken out stays out when its trip is ticked again; the earliest trip comes first.
+  await click('.proposal li:first-child [data-do=remove]');
+  await legs(3);
+  await click('[data-trip="1"]');
+  await legs(2);
+  await click('[data-trip="1"]');
+  await legs(3);
+  await click('#ok');
+  await page.waitForSelector('#editor:not([hidden])', { timeout: 60000 });
+  const p = await stored();
+  assert.equal(p.stops.length, 3);
+  assert.deepEqual(
+    p.stops.map(s => s.date),
+    ['2024-03-12', '2024-03-21', '2024-03-24'],
+  );
+});
+
 test('the pages of the menu, and a new thing opened from the news', { timeout: 120000 }, async () => {
   await page.goto(S.base);
   await page.reload();

@@ -841,7 +841,10 @@ export default {
   // A past trip from the Timeline of Google Maps
   'past.btn': '打开时间轴文件',
   'past.help': '也可以从谷歌地图的时间轴导入以前的行程。文件只在本设备上读取。',
-  'past.which': '行程',
+  'past.found': '找到 {n} 趟行程，已选 {on} 趟',
+  'past.all': '全选',
+  'past.clear': '全部取消',
+  'past.many': '视频里还能放 {n} 段。超出的部分不会添加。',
   'past.wrong': '这不是谷歌地图的时间轴文件（通常名为 Timeline.json）。',
   'past.none': '此文件中没有离家超过 30 公里的行程。',
 

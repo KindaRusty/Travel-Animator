@@ -3,6 +3,7 @@ import { openMade } from '/web/editor/photos.js';
 import { pairNow, placeOf, state } from '/web/editor/state.js';
 import { addLegs, askPlace, showLegs } from '/web/editor/stops.js';
 import { reveal } from '/web/editor/timeline.js';
+import { MAX_STOPS } from '/web/shared.js';
 import { api, say, uid } from '/web/studio/base.js';
 import { describeTrip } from '/web/studio/trip/trip-from-text.js';
 
@@ -14,7 +15,12 @@ const asLegs = trip =>
 export async function legsFromText() {
   const pid = state.project.id,
     count = state.project.stops.length,
-    trip = await describeTrip({ hasLegs: count > 0, start: placeOf(count - 1), askPlace });
+    trip = await describeTrip({
+      hasLegs: count > 0,
+      room: MAX_STOPS - count,
+      start: placeOf(count - 1),
+      askPlace,
+    });
   if (!trip || state.project?.id !== pid) return;
   const legs = asLegs(trip);
   showLegs(legs, trip.replace);

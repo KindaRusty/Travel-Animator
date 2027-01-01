@@ -850,7 +850,10 @@ export default {
   // A past trip from the Timeline of Google Maps
   'past.btn': 'Mở file dòng thời gian',
   'past.help': 'Hoặc lấy một chuyến cũ từ dòng thời gian của Google Maps. File được đọc ngay trên máy này.',
-  'past.which': 'Chuyến đi',
+  'past.found': 'Tìm thấy {n} chuyến, đã chọn {on}',
+  'past.all': 'Chọn tất cả',
+  'past.clear': 'Bỏ chọn hết',
+  'past.many': 'Một video chứa được thêm {n} chặng. Các chặng sau đó sẽ không được thêm.',
   'past.wrong': 'File này không phải dòng thời gian của Google Maps (thường tên là Timeline.json).',
   'past.none': 'Không thấy chuyến nào xa nhà hơn 30 km trong file này.',
 

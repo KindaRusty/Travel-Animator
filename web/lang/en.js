@@ -886,7 +886,10 @@ export default {
   // A past trip from the Timeline of Google Maps
   'past.btn': 'Open a Timeline file',
   'past.help': 'Or take a past trip from your Google Maps Timeline. The file is read on this device.',
-  'past.which': 'Trip',
+  'past.found': { one: '{n} trip found, {on} chosen', other: '{n} trips found, {on} chosen' },
+  'past.all': 'Choose all',
+  'past.clear': 'Choose none',
+  'past.many': 'There is room for {n} legs in the video. The ones after that are left out.',
   'past.wrong': 'This is not a Timeline file from Google Maps (usually named Timeline.json).',
   'past.none': 'No trip more than 30 km from home was found in this file.',
 

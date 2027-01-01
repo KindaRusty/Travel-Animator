@@ -860,7 +860,10 @@ export default {
   // A past trip from the Timeline of Google Maps
   'past.btn': 'タイムラインのファイルを開く',
   'past.help': 'Googleマップのタイムラインから過去の旅を読み込めます。ファイルはこの端末で読み取ります。',
-  'past.which': '旅',
+  'past.found': '{n}件の旅が見つかりました（{on}件を選択中）',
+  'past.all': 'すべて選ぶ',
+  'past.clear': '選択をすべて外す',
+  'past.many': 'この動画に追加できるのは{n}区間までです。それより後の区間は追加されません。',
   'past.wrong': 'Googleマップのタイムラインのファイル（通常は Timeline.json）ではありません。',
   'past.none': 'このファイルには、自宅から30 km以上離れた旅が見つかりません。',
 

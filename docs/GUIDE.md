@@ -98,7 +98,7 @@ If you keep a Timeline in Google Maps, **Open a Timeline file** in the same wind
 
 Files of Google Takeout from before 2024 work too, one month each. The names of these menus may change.
 
-The app works out where you lived in each month. Every time you were more than 30 km from there is one trip, with its places, days and vehicles; choose one from the list and correct it as above. A place near home where you go more than once a week is not a trip. Stays of less than three hours count as changes of trains, and waiting at an airport is left out; a day out of an hour or more from the town where you stayed is kept. Places without a visit in the file are found from the recorded points. A drive faster than any road allows is taken for a train. The file is read on your device and not kept.
+The app works out where you lived in each month. Every time you were more than 30 km from there is one trip, with its places, days and vehicles; tick one or several in the list, several become one video in the order of their days, and correct the legs as above. A place near home where you go more than once a week is not a trip. Stays of less than three hours count as changes of trains, and waiting at an airport is left out; a day out of an hour or more from the town where you stayed is kept. Places without a visit in the file are found from the recorded points. A drive faster than any road allows is taken for a train. The file is read on your device and not kept.
 
 ## What the app proposes
 

@@ -1,9 +1,9 @@
 // "Type your plan": the person writes or pastes the trip in plain words and sees its legs at once, ready to be
 // corrected. The words are read by web/trip-text.js, on this device.
-import { fault, WAYS, textIn } from '/web/shared.js';
+import { MAX_STOPS, WAYS, textIn } from '/web/shared.js';
 import { locale, mark, t as T, uiLang } from '/web/i18n.js';
 import { $, api, dialog, esc, guard, list, pickFile, say } from '../base.js';
-import { pastTrips, readTimeline } from './past-trips.js';
+import { joined, nameTrip, rows, tripsIn } from './past-list.js';
 import { far, likelyWay } from '../photos/photo-groups.js';
 
 const nameOf = place => (place ? textIn(place.name, uiLang()) : '');
@@ -25,7 +25,7 @@ function days(legs) {
 }
 /** Legs of what was read. Vehicles nobody named follow from the distances. */
 function legsOf({ from, stops }, start, fresh) {
-  const legs = stops.map(s => ({ ...s, way: !!s.by }));
+  const legs = stops.map(s => Object.assign(s, { way: s.way ?? !!s.by }));
   // A list of places without a vehicle to the first one begins there.
   if (fresh && !from && legs.length > 1 && !legs[0].way) from = legs.shift().place;
   if (!fresh) {
@@ -33,36 +33,6 @@ function legsOf({ from, stops }, start, fresh) {
     else if (near(legs[0]?.place, start)) legs.shift();
   }
   return { start: fresh ? from || start : start, legs };
-}
-/** The trips in a Timeline file of Google Maps, the latest first. */
-async function tripsIn(file) {
-  let data = null;
-  if (file.size > 3e7) say('past.reading', null, 60000); // Seconds on a phone.
-  try {
-    data = JSON.parse(await file.text());
-  } catch {
-    // Another kind of file.
-  }
-  $('#toast').hidden = true;
-  const { visits, moves } = readTimeline(data);
-  if (!visits.length) throw fault('past.wrong');
-  const trips = pastTrips({ visits, moves });
-  if (!trips.length) throw fault('past.none');
-  return trips;
-}
-/** The nearest town of the list for every stop of a past trip: the same shape as a trip read from words. */
-async function namedTrip({ home, stops, back }) {
-  const town = async ({ lat, lon }) => {
-    const { name, code, ...at } = await api(`/api/places?lat=${lat.toFixed(3)}&lon=${lon.toFixed(3)}`);
-    return { name, code, lat: at.lat, lon: at.lon };
-  };
-  const from = await town(home),
-    legs = [];
-  for (const { by, date, ...at } of back ? [...stops, back] : stops) {
-    const place = await town(at);
-    if (!near(place, legs.at(-1)?.place || from)) legs.push({ place, by, date });
-  }
-  return { from, stops: legs };
 }
 function row(leg, i) {
   return (
@@ -77,10 +47,17 @@ function row(leg, i) {
   );
 }
 /**
- * Asks for a trip in words. `fresh` = for a new project: also its name and where it starts. Resolves with
+ * Asks for a trip in words. `fresh` = for a new project: also its name and where it starts; `room` = how many legs
+ * still fit in the open one. Resolves with
  * { start, name, replace, legs: [{ place, by, date }] } or null.
  */
-export async function describeTrip({ fresh = false, hasLegs = false, start = null, askPlace }) {
+export async function describeTrip({
+  fresh = false,
+  hasLegs = false,
+  room = MAX_STOPS,
+  start = null,
+  askPlace,
+}) {
   const known = start;
   let words = '',
     legs = [],
@@ -88,8 +65,7 @@ export async function describeTrip({ fresh = false, hasLegs = false, start = nul
     began = '', // The first day, asked for when the text only counts days.
     replace = false,
     name = '',
-    past = [], // Trips of a Timeline file, and the one that is shown.
-    pastAt = 0,
+    past = [], // Trips of a Timeline file (past-list.js).
     scroll = 0;
   /** What a text or a past trip says. */
   const take = read => {
@@ -122,7 +98,8 @@ export async function describeTrip({ fresh = false, hasLegs = false, start = nul
         `<label class="field" id="daybox" hidden><span${mark('type.dayOne')}></span><input type="date" id="dayone"></label>` +
         `<div class="row wrap" id="pastrow"><span class="note"${mark('past.help')}></span>` +
         `<button class="btn" id="past" data-icon="openfile"${mark('past.btn')}></button></div>` +
-        `<label class="field" id="pastbox" hidden><span${mark('past.which')}></span><select id="pasttrip"></select></label>` +
+        `<div class="past" id="pastbox" hidden><div class="row wrap"><b id="pastsum"></b><button class="btn" id="pastall"></button></div>` +
+        `<ul id="pasttrips"></ul></div>` +
         (fresh
           ? `<div class="two"><label class="field"><span${mark('new.name')}></span><input id="aname" maxlength="120"></label>` +
             `<div class="field"><span${mark('new.from')}></span><button class="pick" id="astart"></button></div></div>`
@@ -131,14 +108,17 @@ export async function describeTrip({ fresh = false, hasLegs = false, start = nul
           ? `<div class="row wrap"><span${mark('auto.has')}></span><div class="seg" id="amode">` +
             `<button data-v=""${mark('auto.after')}></button><button data-v="1"${mark('auto.replace')}></button></div></div>`
           : '') +
-        `<ol class="proposal compact"></ol><div class="foot stick"><b class="left" id="asum" role="status"></b>` +
+        `<ol class="proposal compact"></ol><p class="note" id="toomany" hidden></p><div class="foot stick"><b class="left" id="asum" role="status"></b>` +
         `<button class="btn" data-close${mark('btn.cancel')}></button>` +
         `<button class="btn main" id="ok"${mark('auto.create')}></button></div></div>`,
       (d, close) => {
         const box = d.querySelector('.proposal'),
           plan = d.querySelector('#plan'),
           title = d.querySelector('#aname');
+        const most = () => (replace ? MAX_STOPS : room);
+        // Several trips are named after their days.
         const suggested = () =>
+          (past.filter(t => t.on).length > 1 && days(legs)) ||
           [start, legs.findLast(l => !near(l.place, start))?.place].filter(Boolean).map(nameOf).join(' – ');
         let typedName = name;
         const leave = what => {
@@ -156,7 +136,9 @@ export async function describeTrip({ fresh = false, hasLegs = false, start = nul
               ? T('type.none')
               : '';
           d.querySelector('#ok').disabled = !legs.length;
-          d.querySelector('#samples').hidden = !!plan.value.trim() || legs.length > 0;
+          d.querySelector('#toomany').hidden = legs.length <= most();
+          d.querySelector('#toomany').textContent = T('past.many', { n: most() });
+          d.querySelector('#samples').hidden = !!plan.value.trim() || legs.length > 0 || past.length > 0;
           for (const b of d.querySelectorAll('[data-sample]')) b.textContent = T(SAMPLES[b.dataset.sample]);
           d.querySelector('#unknown').innerHTML = unknown.length
             ? `<span class="note">${T('type.unknown')}</span>` +
@@ -175,41 +157,49 @@ export async function describeTrip({ fresh = false, hasLegs = false, start = nul
           for (const b of d.querySelectorAll('#amode button'))
             b.setAttribute('aria-pressed', !!b.dataset.v === replace);
         };
-        /** Lists the trips of the file; days tell them apart until one is opened and its places get names. */
         const showPast = () => {
+          const on = past.filter(t => t.on).length;
           d.querySelector('#pastbox').hidden = !past.length;
-          const s = d.querySelector('#pasttrip');
-          s.innerHTML = past
-            .map(t => [...t.stops, ...(t.back ? [t.back] : [])])
-            .map(
-              (l, i) =>
-                `<option value="${i}">${esc(`${days(l)} (${T('count.stops', { n: l.length })})`)}</option>`,
-            )
-            .join('');
-          s.value = pastAt;
+          d.querySelector('#pastsum').textContent = T('past.found', { n: past.length, on });
+          d.querySelector('#pastall').textContent = T(on < past.length ? 'past.all' : 'past.clear');
+          const at = document.activeElement?.dataset.trip;
+          d.querySelector('#pasttrips').innerHTML = rows(past, days);
+          if (at) d.querySelector(`[data-trip="${at}"]`)?.focus();
         };
-        const openPast = async i => {
-          const me = ++asking,
-            read = await namedTrip(past[i]);
+        /** The legs of the ticked trips, after every change of the ticks. */
+        const takePast = async () => {
+          const me = ++asking;
+          plan.value = '';
+          showPast();
+          d.querySelector('#ok').disabled = true;
+          for (const trip of past.filter(t => t.on)) await nameTrip(trip);
           if (me !== asking || !d.open || !plan.isConnected) return;
-          pastAt = i;
-          take(read);
+          showPast();
+          take(joined(past));
           paint();
         };
         d.querySelector('#past').onclick = guard(async () => {
           // Phones may not know the ending and would offer no file at all.
           const [file] = await pickFile(matchMedia('(pointer: coarse)').matches ? '' : '.json');
           if (!file || !plan.isConnected) return;
-          past = await tripsIn(file);
-          plan.value = '';
-          pastAt = 0;
-          showPast();
-          await openPast(0);
+          const mine = (past = await tripsIn(file));
+          await takePast();
+          // The names of the others come one by one.
+          for (const trip of mine) {
+            await nameTrip(trip);
+            if (past !== mine || !plan.isConnected) return;
+            showPast();
+          }
         });
-        d.querySelector('#pasttrip').onchange = guard(e =>
-          // After an error the list shows the trip that is still on screen.
-          openPast(+e.target.value).finally(() => (e.target.value = pastAt)),
-        );
+        d.querySelector('#pasttrips').onchange = guard(e => {
+          past[e.target.dataset.trip].on = e.target.checked;
+          return takePast();
+        });
+        d.querySelector('#pastall').onclick = guard(() => {
+          const on = past.some(t => !t.on);
+          for (const trip of past) trip.on = on;
+          return takePast();
+        });
         d.relang = () => {
           showPast();
           paint();
@@ -224,6 +214,9 @@ export async function describeTrip({ fresh = false, hasLegs = false, start = nul
             const me = ++asking,
               read = await api('/api/trip', 'POST', { text: plan.value }).catch(() => null);
             if (me !== asking || !read || !d.open || !plan.isConnected) return;
+            // Words take the place of the trips.
+            for (const trip of past) trip.on = false;
+            showPast();
             take(read);
             paint();
           }, 350);
@@ -254,7 +247,7 @@ export async function describeTrip({ fresh = false, hasLegs = false, start = nul
           if (!b) return;
           const i = +b.closest('li').dataset.i;
           if (b.dataset.do === 'place') return leave({ i });
-          legs.splice(i, 1);
+          legs.splice(i, 1)[0].gone = true;
           paint();
           (box.children[Math.min(i, legs.length - 1)]?.querySelector('[data-do=remove]') || plan).focus();
         };
@@ -278,7 +271,12 @@ export async function describeTrip({ fresh = false, hasLegs = false, start = nul
     );
     if (!asked) return null;
     if (asked.ok)
-      return { start, name, replace, legs: legs.map(({ place, by, date }) => ({ place, by, date })) };
+      return {
+        start,
+        name,
+        replace,
+        legs: legs.slice(0, replace ? MAX_STOPS : room).map(({ place, by, date }) => ({ place, by, date })),
+      };
     if (asked.unknown !== undefined) {
       const { at } = unknown[asked.unknown],
         found = await askPlace('tl.add', 'place.find');
