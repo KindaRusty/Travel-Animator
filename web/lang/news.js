@@ -3,6 +3,18 @@
 // of the editor, a page, or the name of a way to begin. A new release puts its entry on top (docs/RELEASING.md).
 export const NEWS = [
   {
+    version: '1.4.9',
+    date: '2027-01-01',
+    items: [
+      {
+        en: 'A Timeline file of Google Maps now shows all its trips in a list, with the places of each: tick one, several or all, and they become one video in the order of their days',
+        vi: 'File dòng thời gian của Google Maps giờ hiện danh sách mọi chuyến kèm tên nơi đến: tích một, vài hoặc tất cả chuyến để ghép thành một video theo thứ tự ngày',
+        ja: 'Google マップのタイムラインのファイルを開くと、すべての旅が行き先付きの一覧で表示されます。1つでも複数でも全部でも選べ、日付順に1本の動画になります',
+        zh: '打开 Google 地图的时间轴文件后，所有行程会连同地点一起列出：勾选一趟、几趟或全部，按日期顺序合成一个视频',
+      },
+    ],
+  },
+  {
     version: '1.4.8',
     date: '2027-01-01',
     items: [
